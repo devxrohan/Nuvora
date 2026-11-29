@@ -1,0 +1,66 @@
+package com.devxrohan.nuvora
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun AppSidebar(destinations: List<Destination>, selected: Destination, railFocus: FocusRequester, enterContent: () -> Boolean, open: (Destination) -> Unit) {
+    if (destinations.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(10.dp)
+    val active = if (selected in destinations) selected else destinations.first()
+    val railWidth = televisionBrowseMetrics().railWidth
+
+    Box(Modifier.width(railWidth).fillMaxHeight().background(colors.surfaceContainer)) {
+        Column(
+            Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 7.dp, vertical = 10.dp)
+                .verticalScroll(rememberScrollState()).selectableGroup().focusRestorer().focusGroup(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            destinations.forEach { destination ->
+                val current = destination == active
+                val color = if (current) colors.onSurface else colors.onSurfaceVariant
+                val initial = if (current) Modifier.focusRequester(railFocus) else Modifier
+                Box(
+                    initial.size(46.dp).clip(shape)
+                        .onPreviewKeyEvent { event ->
+                            event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && enterContent()
+                        }
+                        .background(if (current) colors.surfaceContainerHighest else Color.Transparent)
+                        .tvFocusHighlight(shape)
+                        .selectable(selected = current, role = Role.Tab) { open(destination) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DestinationIcon(destination, description = appStringResource(destination.label), tint = color)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { withFrameNanos { }; railFocus.requestFocus() }
+}
