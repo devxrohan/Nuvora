@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automatski"</string>
+    <string name="ui_action_off">"Isključeno"</string>
+    <string name="ui_action_on">"Uključeno"</string>
+    <string name="ui_action_pause">"Pauziraj"</string>
+    <string name="ui_action_resume">"Nastavi"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Hardversko dekodiranje"</string>
+    <string name="ui_download_notification_completed">"Preuzeto"</string>
+    <string name="ui_download_notification_paused_action">"Pauziraj"</string>
+    <string name="ui_download_notification_running">"Preuzimanje"</string>
+    <string name="ui_error_message">"Pogreška: %1$s"</string>
+    <string name="ui_gesture_brightness">"Svjetlina"</string>
+    <string name="ui_gesture_none">"Nijedan"</string>
+    <string name="ui_gesture_volume">"Glasnoća"</string>
+    <string name="ui_named_extension_settings">"%1$s postavke"</string>
+    <string name="ui_player_next_episode">"Sljedeće"</string>
+    <string name="ui_player_source_title">"Izvori"</string>
+    <string name="ui_player_subtitles_title">"Titlovi"</string>
+    <string name="ui_player_tracks_title">"Zapisi"</string>
+    <string name="ui_quality_any">"Bez preferencije"</string>
+    <string name="ui_remove_repo_question">"Ukloni %1$s?"</string>
+    <string name="ui_resize_fit">"Prilagodi"</string>
+    <string name="ui_resize_stretch">"Rastegni"</string>
+    <string name="ui_resize_zoom">"Uvećaj"</string>
+    <string name="ui_season_name">"Sezona %1$d: %2$s"</string>
+    <string name="ui_season_number">"Sezona %1$d"</string>
+    <string name="ui_loading">"Učitavanje..."</string>
+</resources>
