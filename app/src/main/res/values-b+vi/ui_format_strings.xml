@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Tự động"</string>
+    <string name="ui_action_off">"Tắt"</string>
+    <string name="ui_action_on">"Bật"</string>
+    <string name="ui_action_pause">"Tạm dừng"</string>
+    <string name="ui_action_resume">"Tiếp tục"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Giải mã phần cứng"</string>
+    <string name="ui_download_notification_completed">"Đã tải"</string>
+    <string name="ui_download_notification_paused_action">"Tạm dừng"</string>
+    <string name="ui_download_notification_running">"Đang tải xuống"</string>
+    <string name="ui_error_message">"Lỗi: %1$s"</string>
+    <string name="ui_gesture_brightness">"Độ sáng"</string>
+    <string name="ui_gesture_none">"Không có"</string>
+    <string name="ui_gesture_volume">"Âm lượng"</string>
+    <string name="ui_named_extension_settings">"Cài đặt cho %1$s"</string>
+    <string name="ui_player_next_episode">"Tiếp theo"</string>
+    <string name="ui_player_source_title">"Nguồn"</string>
+    <string name="ui_player_subtitles_title">"Phụ đề"</string>
+    <string name="ui_player_tracks_title">"Kênh"</string>
+    <string name="ui_quality_any">"Bất kỳ (không ưu tiên)"</string>
+    <string name="ui_remove_repo_question">"Xóa %1$s?"</string>
+    <string name="ui_resize_fit">"Vừa vặn"</string>
+    <string name="ui_resize_stretch">"Kéo giãn"</string>
+    <string name="ui_resize_zoom">"Thu phóng"</string>
+    <string name="ui_season_name">"Phần %1$d: %2$s"</string>
+    <string name="ui_season_number">"Mùa %1$d"</string>
+    <string name="ui_loading">"Đang tải..."</string>
+</resources>
