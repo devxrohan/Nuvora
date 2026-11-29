@@ -1,0 +1,100 @@
+[
+  {
+    "name": "CNC Repo(All Language)",
+    "url": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+    "icon": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/cnc.png",
+    "previews": [
+      {
+        "name": "CastleTvProvider",
+        "url": "https://github.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/raw/refs/heads/master/Logos/CastleTvProvider/icon.png"
+      },
+      {
+        "name": "CNC Verse",
+        "url": "https://github.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/raw/refs/heads/master/Logos/CNC%20Verse/icon.png"
+      },
+      {
+        "name": "CNC Verse Mobile",
+        "url": "https://github.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/raw/refs/heads/master/Logos/CNC%20Verse%20Mobile/logo.jpeg"
+      },
+      {
+        "name": "MovieBoxProviderIN",
+        "url": "https://github.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/raw/refs/heads/master/Logos/MovieBoxProviderIN/icon.png"
+      }
+    ],
+    "plugins": [
+      "AniKoto",
+      "AnimeSuge",
+      "CastleTvProvider",
+      "CineDozeProvider",
+      "CineTvProvider",
+      "CineVoodProvider",
+      "CNC Verse",
+      "CNC Verse Mobile",
+      "CricifyProvider",
+      "DesiSerialsProvider",
+      "JioTVPlusProvider",
+      "MovieBoxProviderIN",
+      "MovieLinkBDProvider",
+      "SKTechProvider",
+      "SonyLIVProvider",
+      "StreamFlixProvider",
+      "VegaMoviesProvider"
+    ]
+  },
+  {
+    "name": "Phisher Repo",
+    "url": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+    "icon": "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/Icons/RepoIcon.png",
+    "previews": [
+      {
+        "name": "AllMovieLandProvider",
+        "url": "https://raw.githubusercontent.com/LikDev-256/likdev256-tamil-providers/master/AllMovieLandProvider/icon.png"
+      },
+      {
+        "name": "AniKoto",
+        "url": "https://anikototv.bz/AnikotoTheme/assets/images/favicon.png"
+      },
+      {
+        "name": "Animeav1",
+        "url": "https://raw.githubusercontent.com/phisher98/Utils/refs/heads/main/Icons/animeav1.png"
+      },
+      {
+        "name": "AnimeCloud",
+        "url": "https://raw.githubusercontent.com/phisher98/Utils/refs/heads/main/Icons/AnimeCloud.jpg"
+      }
+    ],
+    "plugins": [
+      "AllMovieLandProvider",
+      "Anikage",
+      "AniKoto",
+      "Animeav1",
+      "AnimeCloud",
+      "AnimeDekhoProvider",
+      "Animedubhindi",
+      "Animekhor",
+      "Animenosub",
+      "Animesalt",
+      "AniPm",
+      "AniSnatch",
+      "AniVortex",
+      "BanglaPlex",
+      "Chikianimation",
+      "Cinefreak",
+      "Cinemacity",
+      "Coflix",
+      "FourKHDHub",
+      "HDhub4u",
+      "Hdmovie2",
+      "Hindmoviez",
+      "IPTVPlayer",
+      "IStreamFlare",
+      "MovieNestBD",
+      "Movies4u",
+      "MoviesDrive",
+      "Moviesmod",
+      "MultiMoviesProvider",
+      "Piratexplay",
+      "UHDmoviesProvider"
+    ]
+  }
+]
