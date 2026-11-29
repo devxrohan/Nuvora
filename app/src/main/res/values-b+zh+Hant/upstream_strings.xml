@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"設定"</string>
+    <string name="nuvora_general" formatted="false">"一般"</string>
+    <string name="nuvora_apptheme" formatted="false">"應用程式主題"</string>
+    <string name="nuvora_language" formatted="false">"語言"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"預設啟動畫面"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"記錄觀看紀錄"</string>
+    <string name="nuvora_titleposition" formatted="false">"標題位置"</string>
+    <string name="nuvora_dark" formatted="false">"深色"</string>
+    <string name="nuvora_light" formatted="false">"淺色"</string>
+    <string name="nuvora_system" formatted="false">"跟隨系統"</string>
+    <string name="nuvora_home" formatted="false">"首頁"</string>
+    <string name="nuvora_search" formatted="false">"搜尋"</string>
+    <string name="nuvora_explore" formatted="false">"探索"</string>
+    <string name="nuvora_library" formatted="false">"媒體庫"</string>
+    <string name="nuvora_enabled" formatted="false">"啟用"</string>
+    <string name="nuvora_disabled" formatted="false">"停用"</string>
+    <string name="nuvora_cancel" formatted="false">"取消"</string>
+    <string name="nuvora_save" formatted="false">"儲存"</string>
+    <string name="nuvora_appdata" formatted="false">"應用程式資料"</string>
+    <string name="nuvora_about" formatted="false">"關於"</string>
+    <string name="nuvora_player" formatted="false">"播放器"</string>
+    <string name="nuvora_close" formatted="false">"關閉"</string>
+    <string name="nuvora_languagename" formatted="false">"繁體中文"</string>
+</resources>

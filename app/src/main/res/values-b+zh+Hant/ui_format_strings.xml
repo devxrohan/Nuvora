@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"自動"</string>
+    <string name="ui_action_off">"停用"</string>
+    <string name="ui_action_on">"開啟"</string>
+    <string name="ui_action_pause">"暫停"</string>
+    <string name="ui_action_resume">"繼續"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"硬體解碼"</string>
+    <string name="ui_download_notification_completed">"已下載"</string>
+    <string name="ui_download_notification_paused_action">"暫停"</string>
+    <string name="ui_download_notification_running">"下載中"</string>
+    <string name="ui_error_message">"錯誤: %1$s"</string>
+    <string name="ui_gesture_brightness">"亮度"</string>
+    <string name="ui_gesture_none">"無"</string>
+    <string name="ui_gesture_volume">"音量"</string>
+    <string name="ui_named_extension_settings">"%1$s 設定"</string>
+    <string name="ui_player_next_episode">"下一個"</string>
+    <string name="ui_player_source_title">"來源"</string>
+    <string name="ui_player_subtitles_title">"字幕"</string>
+    <string name="ui_player_tracks_title">"音軌/字幕軌"</string>
+    <string name="ui_quality_any">"不限（无偏好）"</string>
+    <string name="ui_remove_repo_question">"移除 %1$s？"</string>
+    <string name="ui_resize_fit">"適應"</string>
+    <string name="ui_resize_stretch">"拉伸"</string>
+    <string name="ui_resize_zoom">"縮放"</string>
+    <string name="ui_season_name">"第 %1$d 季：%2$s"</string>
+    <string name="ui_season_number">"第 %1$d 季"</string>
+    <string name="ui_loading">"載入中..."</string>
+</resources>
