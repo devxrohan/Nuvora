@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"自動"</string>
+    <string name="ui_action_off">"オフ"</string>
+    <string name="ui_action_on">"オン"</string>
+    <string name="ui_action_pause">"一時停止"</string>
+    <string name="ui_action_resume">"再開"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"ハードウェア・デコーディング"</string>
+    <string name="ui_download_notification_completed">"ダウンロード済み"</string>
+    <string name="ui_download_notification_paused_action">"一時停止"</string>
+    <string name="ui_download_notification_running">"ダウンロード中"</string>
+    <string name="ui_error_message">"エラー: %1$s"</string>
+    <string name="ui_gesture_brightness">"明るさ"</string>
+    <string name="ui_gesture_none">"なし"</string>
+    <string name="ui_gesture_volume">"音量"</string>
+    <string name="ui_named_extension_settings">"%1$s の設定"</string>
+    <string name="ui_player_next_episode">"次へ"</string>
+    <string name="ui_player_source_title">"ソース"</string>
+    <string name="ui_player_subtitles_title">"字幕"</string>
+    <string name="ui_player_tracks_title">"トラック"</string>
+    <string name="ui_quality_any">"指定なし"</string>
+    <string name="ui_remove_repo_question">"%1$s を削除しますか？"</string>
+    <string name="ui_resize_fit">"フィット"</string>
+    <string name="ui_resize_stretch">"ストレッチ"</string>
+    <string name="ui_resize_zoom">"ズーム"</string>
+    <string name="ui_season_name">"シーズン%1$d：%2$s"</string>
+    <string name="ui_season_number">"シーズン %1$d"</string>
+    <string name="ui_loading">"読み込み中..."</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"設定"</string>
+    <string name="nuvora_general" formatted="false">"全般"</string>
+    <string name="nuvora_apptheme" formatted="false">"アプリのテーマ"</string>
+    <string name="nuvora_language" formatted="false">"言語"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"デフォルトのホーム画面"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"視聴履歴を記録する"</string>
+    <string name="nuvora_titleposition" formatted="false">"タイトルの位置"</string>
+    <string name="nuvora_dark" formatted="false">"ダーク"</string>
+    <string name="nuvora_light" formatted="false">"ライト"</string>
+    <string name="nuvora_system" formatted="false">"システム"</string>
+    <string name="nuvora_home" formatted="false">"ホーム"</string>
+    <string name="nuvora_search" formatted="false">"検索"</string>
+    <string name="nuvora_explore" formatted="false">"探索"</string>
+    <string name="nuvora_library" formatted="false">"ライブラリ"</string>
+    <string name="nuvora_enabled" formatted="false">"有効"</string>
+    <string name="nuvora_disabled" formatted="false">"無効"</string>
+    <string name="nuvora_cancel" formatted="false">"キャンセル"</string>
+    <string name="nuvora_save" formatted="false">"保存"</string>
+    <string name="nuvora_appdata" formatted="false">"アプリのデータ"</string>
+    <string name="nuvora_about" formatted="false">"アプリについて"</string>
+    <string name="nuvora_player" formatted="false">"プレイヤー"</string>
+    <string name="nuvora_close" formatted="false">"閉じる"</string>
+    <string name="nuvora_languagename" formatted="false">"日本語"</string>
+</resources>
