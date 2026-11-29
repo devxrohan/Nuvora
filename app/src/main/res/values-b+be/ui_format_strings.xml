@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Аўта"</string>
+    <string name="ui_action_off">"Выкл"</string>
+    <string name="ui_action_on">"Укл"</string>
+    <string name="ui_action_pause">"Паўза"</string>
+    <string name="ui_action_resume">"Працягнуць"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Апаратнае дэкадаванне"</string>
+    <string name="ui_download_notification_completed">"Загружана"</string>
+    <string name="ui_download_notification_paused_action">"Паўза"</string>
+    <string name="ui_download_notification_running">"Загрузка"</string>
+    <string name="ui_error_message">"Памылка: %1$s"</string>
+    <string name="ui_gesture_brightness">"Яркасць"</string>
+    <string name="ui_gesture_none">"Няма"</string>
+    <string name="ui_gesture_volume">"Гучнасць"</string>
+    <string name="ui_named_extension_settings">"Налады %1$s"</string>
+    <string name="ui_player_next_episode">"Наступны"</string>
+    <string name="ui_player_source_title">"Крыніцы"</string>
+    <string name="ui_player_subtitles_title">"Субтытры"</string>
+    <string name="ui_player_tracks_title">"Дарожкі"</string>
+    <string name="ui_quality_any">"Любая (без пераваг)"</string>
+    <string name="ui_remove_repo_question">"Выдаліць %1$s?"</string>
+    <string name="ui_resize_fit">"Запоўніць"</string>
+    <string name="ui_resize_stretch">"Расцягнуць"</string>
+    <string name="ui_resize_zoom">"Зум"</string>
+    <string name="ui_season_name">"Сезон %1$d: %2$s"</string>
+    <string name="ui_season_number">"Сезон %1$d"</string>
+    <string name="ui_loading">"Загрузка..."</string>
+</resources>

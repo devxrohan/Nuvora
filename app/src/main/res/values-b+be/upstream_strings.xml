@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Налады"</string>
+    <string name="nuvora_general" formatted="false">"Агульныя"</string>
+    <string name="nuvora_apptheme" formatted="false">"Тэма праграмы"</string>
+    <string name="nuvora_language" formatted="false">"Мова"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Галоўны экран па змаўчанні"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Запісваць гісторыю праглядаў"</string>
+    <string name="nuvora_titleposition" formatted="false">"Пазіцыя назвы"</string>
+    <string name="nuvora_dark" formatted="false">"Цёмная"</string>
+    <string name="nuvora_light" formatted="false">"Светлая"</string>
+    <string name="nuvora_system" formatted="false">"Сістэмная"</string>
+    <string name="nuvora_home" formatted="false">"Галоўная"</string>
+    <string name="nuvora_search" formatted="false">"Пошук"</string>
+    <string name="nuvora_explore" formatted="false">"Даследаваць"</string>
+    <string name="nuvora_library" formatted="false">"Бібліятэка"</string>
+    <string name="nuvora_enabled" formatted="false">"Уключана"</string>
+    <string name="nuvora_disabled" formatted="false">"Выключана"</string>
+    <string name="nuvora_cancel" formatted="false">"Адмена"</string>
+    <string name="nuvora_save" formatted="false">"Захаваць"</string>
+    <string name="nuvora_appdata" formatted="false">"Даныя праграмы"</string>
+    <string name="nuvora_about" formatted="false">"Пра праграму"</string>
+    <string name="nuvora_player" formatted="false">"Плэер"</string>
+    <string name="nuvora_close" formatted="false">"Закрыць"</string>
+    <string name="nuvora_languagename" formatted="false">"Беларуская"</string>
+</resources>
