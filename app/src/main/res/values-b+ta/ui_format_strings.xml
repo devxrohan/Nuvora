@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"தானியங்கி"</string>
+    <string name="ui_action_off">"ஆஃப்"</string>
+    <string name="ui_action_on">"ஆன்"</string>
+    <string name="ui_action_pause">"நிறுத்தி வை"</string>
+    <string name="ui_action_resume">"தொடரவும்"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"ஹார்டுவேர் டிகோடிங்"</string>
+    <string name="ui_download_notification_completed">"பதிவிறக்கம் செய்யப்பட்டது"</string>
+    <string name="ui_download_notification_paused_action">"நிறுத்தி வை"</string>
+    <string name="ui_download_notification_running">"பதிவிறக்கம் செய்யப்படுகிறது"</string>
+    <string name="ui_error_message">"பிழை: %1$s"</string>
+    <string name="ui_gesture_brightness">"பிரகாசம்"</string>
+    <string name="ui_gesture_none">"எதுவுமில்லை"</string>
+    <string name="ui_gesture_volume">"ஒலி அளவு"</string>
+    <string name="ui_named_extension_settings">"%1$s அமைப்புகள்"</string>
+    <string name="ui_player_next_episode">"அடுத்தது"</string>
+    <string name="ui_player_source_title">"மூலங்கள்"</string>
+    <string name="ui_player_subtitles_title">"துணைத்தலைப்புகள்"</string>
+    <string name="ui_player_tracks_title">"டிராக்குகள்"</string>
+    <string name="ui_quality_any">"விருப்பம் ஏதுமில்லை"</string>
+    <string name="ui_remove_repo_question">"%1$s-ஐ நீக்கவா?"</string>
+    <string name="ui_resize_fit">"பொருத்து"</string>
+    <string name="ui_resize_stretch">"நீட்டு"</string>
+    <string name="ui_resize_zoom">"ஜூம்"</string>
+    <string name="ui_season_name">"சீசன் %1$d: %2$s"</string>
+    <string name="ui_season_number">"சீசன் %1$d"</string>
+    <string name="ui_loading">"ஏற்றப்படுகிறது..."</string>
+</resources>
