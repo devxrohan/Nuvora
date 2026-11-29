@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Auto"</string>
+    <string name="ui_action_off">"Off"</string>
+    <string name="ui_action_on">"On"</string>
+    <string name="ui_action_pause">"Pause"</string>
+    <string name="ui_action_remove">"Remove"</string>
+    <string name="ui_action_resume">"Resume"</string>
+    <string name="ui_app_watchlist_empty">"Your watchlist is empty"</string>
+    <string name="ui_app_watchlist_empty_filter">"No saved titles in this category"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_connect_account">"Connect %1$s"</string>
+    <string name="ui_decode_hardware">"Hardware Decoding"</string>
+    <string name="ui_decode_hardware_first">"Prefer hardware over software"</string>
+    <string name="ui_decode_software_first">"Prefer software over hardware"</string>
+    <string name="ui_download_empty">"No downloads"</string>
+    <string name="ui_download_notification_completed">"Download complete"</string>
+    <string name="ui_download_notification_paused_action">"Pause"</string>
+    <string name="ui_download_notification_running">"Downloading"</string>
+    <string name="ui_download_queue_empty">"The queue is empty"</string>
+    <string name="ui_download_remove_many_prompt">"Remove %1$d downloads?"</string>
+    <string name="ui_download_remove_prompt">"Remove this download?"</string>
+    <string name="ui_download_storage_summary">"%1$s downloaded · %2$s available"</string>
+    <string name="ui_error_message">"Error: %1$s"</string>
+    <string name="ui_extension_uninstall_prompt">"Uninstall %1$s?"</string>
+    <string name="ui_gesture_brightness">"Brightness"</string>
+    <string name="ui_gesture_none">"None"</string>
+    <string name="ui_gesture_volume">"Volume"</string>
+    <string name="ui_named_extension_settings">"%1$s Settings"</string>
+    <string name="ui_newest_first">"Newest first"</string>
+    <string name="ui_oldest_first">"Oldest first"</string>
+    <string name="ui_player_audio_title">"Audio"</string>
+    <string name="ui_player_next_episode">"Next episode"</string>
+    <string name="ui_player_source_title">"Source"</string>
+    <string name="ui_player_subtitles_title">"Subtitles"</string>
+    <string name="ui_player_tracks_title">"Tracks"</string>
+    <string name="ui_player_video_title">"Video"</string>
+    <string name="ui_quality_any">"Any (no preference)"</string>
+    <string name="ui_quality_at_or_above">"At or above"</string>
+    <string name="ui_quality_at_or_below">"At or below"</string>
+    <string name="ui_quality_sort">"Sort only"</string>
+    <string name="ui_remove_repo_question">"Remove %1$s?"</string>
+    <string name="ui_resize_fit">"Fit"</string>
+    <string name="ui_resize_stretch">"Stretch"</string>
+    <string name="ui_resize_zoom">"Zoom"</string>
+    <string name="ui_resume_from_position">"Resume from %1$s"</string>
+    <string name="ui_season_episode">"S%1$d E%2$d"</string>
+    <string name="ui_season_name">"Season %1$d: %2$s"</string>
+    <string name="ui_season_number">"Season %1$d"</string>
+    <string name="ui_seconds_count">"%1$d seconds"</string>
+    <string name="ui_selected_count">"%1$d selected"</string>
+    <plurals name="ui_title_count">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
+    <plurals name="ui_episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="ui_loading">"Loading..."</string>
+</resources>

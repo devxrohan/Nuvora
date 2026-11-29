@@ -1,0 +1,11 @@
+<resources>
+    <string name="nuvora_watchlist">Watchlist</string>
+    <string name="nuvora_download_destination">Downloads</string>
+    <string name="nuvora_title_below">Below poster</string>
+    <string name="nuvora_title_overlay">Inside poster</string>
+    <string name="nuvora_extensions">Extensions</string>
+    <string name="nuvora_cloudstream_extensions">CloudStream Extensions</string>
+    <string name="nuvora_stremio_addons">Stremio Add-ons</string>
+    <string name="nuvora_nuvio_plugins">Nuvio Plugins</string>
+    <string name="nuvora_accounts">Accounts &amp; integrations</string>
+</resources>

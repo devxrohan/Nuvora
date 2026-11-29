@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_link_unavailable_title">Playback unavailable</string>
+    <string name="player_replay_current">Replay</string>
+    <string name="detail_coming_soon">Coming soon</string>
+</resources>

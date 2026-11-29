@@ -1,0 +1,3 @@
+<resources>
+    <string name="ui_remove_repository_cascade">This also uninstalls the extensions installed from this repository.</string>
+</resources>

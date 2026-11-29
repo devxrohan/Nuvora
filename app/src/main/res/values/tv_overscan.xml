@@ -1,0 +1,5 @@
+<resources>
+    <string name="ui_tv_overscan">Overscan</string>
+    <string name="ui_tv_overscan_hint">Inset the TV interface when the screen cuts off its edges.</string>
+    <string name="ui_tv_overscan_value">%1$d dp</string>
+</resources>
