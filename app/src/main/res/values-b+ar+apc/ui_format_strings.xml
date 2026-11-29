@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"تلقائي"</string>
+    <string name="ui_action_off">"مطفى"</string>
+    <string name="ui_action_on">"شغال"</string>
+    <string name="ui_action_pause">"توقف"</string>
+    <string name="ui_action_resume">"كمل"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"فك التشفير العتادي"</string>
+    <string name="ui_download_notification_completed">"محمل"</string>
+    <string name="ui_download_notification_paused_action">"توقف"</string>
+    <string name="ui_download_notification_running">"عم يحمل"</string>
+    <string name="ui_error_message">"خطأ: %1$s"</string>
+    <string name="ui_gesture_brightness">"السطوع"</string>
+    <string name="ui_gesture_none">"ولا شي"</string>
+    <string name="ui_gesture_volume">"الصوت"</string>
+    <string name="ui_named_extension_settings">"إعدادات %1$s"</string>
+    <string name="ui_player_next_episode">"التالي"</string>
+    <string name="ui_player_source_title">"مصادر"</string>
+    <string name="ui_player_subtitles_title">"الترجمة"</string>
+    <string name="ui_player_tracks_title">"مسارات"</string>
+    <string name="ui_quality_any">"أي نوع (لا يوجد تفضيل)"</string>
+    <string name="ui_remove_repo_question">"حذف %1$s؟"</string>
+    <string name="ui_resize_fit">"قياس"</string>
+    <string name="ui_resize_stretch">"مط"</string>
+    <string name="ui_resize_zoom">"زووم"</string>
+    <string name="ui_season_name">"الموسم %1$d: %2$s"</string>
+    <string name="ui_season_number">"الموسم %1$d"</string>
+    <string name="ui_loading">"عم يحمل..."</string>
+</resources>
