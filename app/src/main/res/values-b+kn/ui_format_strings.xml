@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"ಸ್ವಯಂ"</string>
+    <string name="ui_action_off">"ಆಫ್"</string>
+    <string name="ui_action_on">"ಆನ್"</string>
+    <string name="ui_action_pause">"ವಿರಾಮಗೊಳಿಸಿ"</string>
+    <string name="ui_action_resume">"ಪುನರಾರಂಭಿಸಿ"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"ಹಾರ್ಡ್‌ವೇರ್ ಡಿಕೋಡಿಂಗ್"</string>
+    <string name="ui_download_notification_completed">"ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ"</string>
+    <string name="ui_download_notification_paused_action">"ವಿರಾಮಗೊಳಿಸಿ"</string>
+    <string name="ui_download_notification_running">"ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ"</string>
+    <string name="ui_error_message">"ದೋಷ: %1$s"</string>
+    <string name="ui_gesture_brightness">"ಪ್ರಕಾಶಮಾನ"</string>
+    <string name="ui_gesture_none">"ಯಾವುದೂ ಇಲ್ಲ"</string>
+    <string name="ui_gesture_volume">"ಧ್ವನಿ"</string>
+    <string name="ui_named_extension_settings">"%1$s ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
+    <string name="ui_player_audio_title">"ಆಡಿಯೋ"</string>
+    <string name="ui_player_next_episode">"ಮುಂದಿನದು"</string>
+    <string name="ui_player_source_title">"ಮೂಲಗಳು"</string>
+    <string name="ui_player_subtitles_title">"ಉಪಶೀರ್ಷಿಕೆಗಳು"</string>
+    <string name="ui_player_tracks_title">"ಟ್ರ್ಯಾಕ್‌ಗಳು"</string>
+    <string name="ui_quality_any">"ಯಾವುದಾದರೂ (ಆದ್ಯತೆ ಇಲ್ಲ)"</string>
+    <string name="ui_remove_repo_question">"%1$s ತೆಗೆದುಹಾಕುವುದೇ?"</string>
+    <string name="ui_resize_fit">"ಫಿಟ್"</string>
+    <string name="ui_resize_stretch">"ಸ್ಟ್ರೆಚ್"</string>
+    <string name="ui_resize_zoom">"ಜೂಮ್"</string>
+    <string name="ui_season_episode">"S%1$d E%2$d"</string>
+    <string name="ui_season_name">"ಸೀಸನ್ %1$d: %2$s"</string>
+    <string name="ui_season_number">"ಸೀಸನ್ %1$d"</string>
+    <string name="ui_loading">"ಲೋಡ್ ಆಗುತ್ತಿದೆ..."</string>
+</resources>

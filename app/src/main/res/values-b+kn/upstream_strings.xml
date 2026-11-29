@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
+    <string name="nuvora_general" formatted="false">"ಸಾಮಾನ್ಯ"</string>
+    <string name="nuvora_apptheme" formatted="false">"ಆಪ್ ಥೀಮ್"</string>
+    <string name="nuvora_language" formatted="false">"ಭಾಷೆ"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"ಡೀಫಾಲ್ಟ್ ಮುಖಪುಟ"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"ವೀಕ್ಷಣೆಯ ಇತಿಹಾಸವನ್ನು ದಾಖಲಿಸಿ"</string>
+    <string name="nuvora_titleposition" formatted="false">"ಶೀರ್ಷಿಕೆಯ ಸ್ಥಾನ"</string>
+    <string name="nuvora_dark" formatted="false">"ಡಾರ್ಕ್"</string>
+    <string name="nuvora_light" formatted="false">"ಲೈಟ್"</string>
+    <string name="nuvora_system" formatted="false">"ಸಿಸ್ಟಮ್"</string>
+    <string name="nuvora_home" formatted="false">"ಮುಖಪುಟ"</string>
+    <string name="nuvora_search" formatted="false">"ಹುಡುಕಿ"</string>
+    <string name="nuvora_explore" formatted="false">"ಅನ್ವೇಷಿಸಿ"</string>
+    <string name="nuvora_library" formatted="false">"ಸಂಗ್ರಹ"</string>
+    <string name="nuvora_enabled" formatted="false">"ಸಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ"</string>
+    <string name="nuvora_disabled" formatted="false">"ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ"</string>
+    <string name="nuvora_cancel" formatted="false">"ರದ್ದುಮಾಡಿ"</string>
+    <string name="nuvora_save" formatted="false">"ಉಳಿಸಿ"</string>
+    <string name="nuvora_appdata" formatted="false">"ಆಪ್ ಡೇಟಾ"</string>
+    <string name="nuvora_about" formatted="false">"ಬಗ್ಗೆ"</string>
+    <string name="nuvora_player" formatted="false">"ಪ್ಲೇಯರ್"</string>
+    <string name="nuvora_close" formatted="false">"ಮುಚ್ಚಿ"</string>
+    <string name="nuvora_languagename" formatted="false">"ಕನ್ನಡ"</string>
+</resources>
