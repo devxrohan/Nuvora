@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_text_api_key">"API ਕੁੰਜੀ"</string>
+    <string name="app_text_choose_an_option">"ਵਿਕਲਪ"</string>
+    <string name="app_text_clear_all">"ਸਭ ਸਾਫ਼ ਕਰੋ"</string>
+    <string name="app_text_clear_watch_history">"ਸਾਰਾ ਇਤਿਹਾਸ ਸਾਫ਼ ਕਰੋ"</string>
+    <string name="app_text_close_options">"ਬੰਦ ਕਰੋ"</string>
+    <string name="app_text_default_player">"ਡਿਫੌਲਟ ਪਲੇਅਰ"</string>
+    <string name="app_text_default_resize_mode">"ਡਿਫੌਲਟ ਰੀਸਾਈਜ਼ ਮੋਡ"</string>
+    <string name="app_text_delete_download">"ਡਾਊਨਲੋਡ ਮਿਟਾਓ"</string>
+    <string name="app_text_details">"ਵੇਰਵੇ ਦੇਖੋ"</string>
+    <string name="app_text_double_tap_to_seek">"ਸੀਕ ਕਰਨ ਲਈ ਦੋ ਵਾਰ ਟੈਪ ਕਰੋ"</string>
+    <string name="app_text_download_video">"ਡਾਊਨਲੋਡ"</string>
+    <string name="app_text_full_screen_browsing">"ਫੁੱਲ ਸਕ੍ਰੀਨ"</string>
+    <string name="app_text_left_gesture">"ਖੱਬਾ ਜੈਸਚਰ"</string>
+    <string name="app_text_manage_extensions">"ਐਕਸਟੈਂਸ਼ਨਾਂ ਦਾ ਪ੍ਰਬੰਧਨ ਕਰੋ"</string>
+    <string name="app_text_more_info">"ਵੇਰਵੇ ਦੇਖੋ"</string>
+    <string name="app_text_no_downloadable_sources_available">"ਡਾਊਨਲੋਡ ਉਪਲਬਧ ਨਹੀਂ ਹੈ"</string>
+    <string name="app_text_no_episodes">"ਕੋਈ ਐਪੀਸੋਡ ਨਹੀਂ ਮਿਲਿਆ"</string>
+    <string name="app_text_no_episodes_this_season">"ਕੋਈ ਐਪੀਸੋਡ ਨਹੀਂ ਮਿਲਿਆ"</string>
+    <string name="app_text_no_extensions_installed">"ਕੋਈ ਐਕਸਟੈਂਸ਼ਨ ਸਥਾਪਤ ਨਹੀਂ"</string>
+    <string name="app_text_no_results">"ਕੋਈ ਨਤੀਜਾ ਨਹੀਂ ਮਿਲਿਆ।"</string>
+    <string name="app_text_no_sources_match_these_filters">"ਮੌਜੂਦਾ ਫਿਲਟਰਾਂ ਨਾਲ ਕੋਈ ਲਿੰਕ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ।"</string>
+    <string name="app_text_no_subtitles_found">"ਕੋਈ ਸਬਟਾਈਟਲ ਟ੍ਰੈਕ ਨਹੀਂ ਮਿਲਿਆ"</string>
+    <string name="app_text_no_titles_found">"ਕੋਈ ਨਤੀਜਾ ਨਹੀਂ ਮਿਲਿਆ।"</string>
+    <string name="app_text_off">"ਬੰਦ"</string>
+    <string name="app_text_on">"ਚਾਲੂ"</string>
+    <string name="app_text_play_a_file_saved_on_this_device">"ਡਿਵਾਈਸ ਤੋਂ ਕੋਈ ਵੀ ਵੀਡੀਓ ਚਲਾਓ"</string>
+    <string name="app_text_play_now">"ਹੁਣੇ ਚਲਾਓ"</string>
+    <string name="app_text_playing">"ਚੱਲ ਰਿਹਾ ਹੈ"</string>
+    <string name="app_text_remove_repository">"ਰਿਪੋਜ਼ਟਰੀ ਹਟਾਓ"</string>
+    <string name="app_text_reset_to_default">"ਡਿਫੌਲਟ 'ਤੇ ਰੀਸੈੱਟ ਕਰੋ"</string>
+    <string name="app_text_right_gesture">"ਸੱਜਾ ਜੈਸਚਰ"</string>
+    <string name="app_text_seek_duration">"ਸੀਕ ਦੀ ਮਿਆਦ"</string>
+    <string name="app_text_select_download_source">"ਸਰੋਤ ਚੁਣੋ"</string>
+    <string name="app_text_select_provider">"ਪ੍ਰਦਾਤਾ ਚੁਣੋ"</string>
+    <string name="app_text_show_details">"ਵੇਰਵੇ ਦਿਖਾਓ"</string>
+    <string name="app_text_skip">"ਛੱਡੋ"</string>
+    <string name="app_text_sources">"ਸਰੋਤ"</string>
+    <string name="app_text_start_over">"ਦੁਬਾਰਾ ਸ਼ੁਰੂ ਕਰੋ"</string>
+    <string name="app_text_subtitle_options">"ਸਬਟਾਈਟਲ ਵਿਕਲਪ"</string>
+    <string name="app_text_volume">"ਆਵਾਜ਼"</string>
+    <string name="ui_add_repository">"ਰਿਪੋਜ਼ਟਰੀ ਸ਼ਾਮਲ ਕਰੋ"</string>
+    <string name="ui_episodes">"ਐਪੀਸੋਡ"</string>
+    <string name="ui_home_play">"ਚਲਾਓ"</string>
+    <string name="ui_view_all">"ਸਭ ਦੇਖੋ"</string>
+</resources>

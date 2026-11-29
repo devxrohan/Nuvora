@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"ਸੈਟਿੰਗਾਂ"</string>
+    <string name="nuvora_general" formatted="false">"ਆਮ"</string>
+    <string name="nuvora_apptheme" formatted="false">"ਐਪ ਥੀਮ"</string>
+    <string name="nuvora_language" formatted="false">"ਭਾਸ਼ਾ"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"ਡਿਫੌਲਟ ਹੋਮ ਸਕ੍ਰੀਨ"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"ਦੇਖਣ ਦਾ ਇਤਿਹਾਸ ਰਿਕਾਰਡ ਕਰੋ"</string>
+    <string name="nuvora_titleposition" formatted="false">"ਸਿਰਲੇਖ ਦੀ ਥਾਂ"</string>
+    <string name="nuvora_dark" formatted="false">"ਡਾਰਕ"</string>
+    <string name="nuvora_light" formatted="false">"ਲਾਈਟ"</string>
+    <string name="nuvora_system" formatted="false">"ਸਿਸਟਮ"</string>
+    <string name="nuvora_home" formatted="false">"ਹੋਮ"</string>
+    <string name="nuvora_search" formatted="false">"ਖੋਜ"</string>
+    <string name="nuvora_explore" formatted="false">"ਖੋਜੋ"</string>
+    <string name="nuvora_library" formatted="false">"ਲਾਇਬ੍ਰੇਰੀ"</string>
+    <string name="nuvora_enabled" formatted="false">"ਸਮਰੱਥ"</string>
+    <string name="nuvora_disabled" formatted="false">"ਅਯੋਗ"</string>
+    <string name="nuvora_cancel" formatted="false">"ਰੱਦ ਕਰੋ"</string>
+    <string name="nuvora_save" formatted="false">"ਸੇਵ ਕਰੋ"</string>
+    <string name="nuvora_appdata" formatted="false">"ਐਪ ਡਾਟਾ"</string>
+    <string name="nuvora_about" formatted="false">"ਬਾਰੇ"</string>
+    <string name="nuvora_player" formatted="false">"ਪਲੇਅਰ"</string>
+    <string name="nuvora_close" formatted="false">"ਬੰਦ ਕਰੋ"</string>
+    <string name="nuvora_languagename" formatted="false">"ਪੰਜਾਬੀ"</string>
+</resources>
