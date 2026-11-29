@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"אוטומטי"</string>
+    <string name="ui_action_off">"כבוי"</string>
+    <string name="ui_action_on">"פעיל"</string>
+    <string name="ui_action_pause">"השהה"</string>
+    <string name="ui_action_resume">"המשך"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"פענוח חומרה"</string>
+    <string name="ui_download_notification_completed">"הורד"</string>
+    <string name="ui_download_notification_paused_action">"השהה"</string>
+    <string name="ui_download_notification_running">"מוריד"</string>
+    <string name="ui_error_message">"שגיאה: %1$s"</string>
+    <string name="ui_gesture_brightness">"בהירות"</string>
+    <string name="ui_gesture_none">"ללא"</string>
+    <string name="ui_gesture_volume">"עוצמת שמע"</string>
+    <string name="ui_named_extension_settings">"הגדרות %1$s"</string>
+    <string name="ui_player_next_episode">"הבא"</string>
+    <string name="ui_player_source_title">"מקורות"</string>
+    <string name="ui_player_subtitles_title">"כתוביות"</string>
+    <string name="ui_player_tracks_title">"רצועות"</string>
+    <string name="ui_quality_any">"ללא העדפה"</string>
+    <string name="ui_remove_repo_question">"להסיר את %1$s?"</string>
+    <string name="ui_resize_fit">"התאמה"</string>
+    <string name="ui_resize_stretch">"מתיחה"</string>
+    <string name="ui_resize_zoom">"זום"</string>
+    <string name="ui_season_name">"עונה %1$d: %2$s"</string>
+    <string name="ui_season_number">"עונה %1$d"</string>
+    <string name="ui_loading">"טוען..."</string>
+</resources>

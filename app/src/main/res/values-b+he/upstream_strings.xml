@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"הגדרות"</string>
+    <string name="nuvora_general" formatted="false">"כללי"</string>
+    <string name="nuvora_apptheme" formatted="false">"ערכת נושא"</string>
+    <string name="nuvora_language" formatted="false">"שפה"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"מסך הבית המחדל"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"תעד היסטוריית צפייה"</string>
+    <string name="nuvora_titleposition" formatted="false">"מיקום הכותרת"</string>
+    <string name="nuvora_dark" formatted="false">"כהה"</string>
+    <string name="nuvora_light" formatted="false">"בהיר"</string>
+    <string name="nuvora_system" formatted="false">"מערכת"</string>
+    <string name="nuvora_home" formatted="false">"בית"</string>
+    <string name="nuvora_search" formatted="false">"חיפוש"</string>
+    <string name="nuvora_explore" formatted="false">"חקירה"</string>
+    <string name="nuvora_library" formatted="false">"ספרייה"</string>
+    <string name="nuvora_enabled" formatted="false">"מופעל"</string>
+    <string name="nuvora_disabled" formatted="false">"מושבת"</string>
+    <string name="nuvora_cancel" formatted="false">"ביטול"</string>
+    <string name="nuvora_save" formatted="false">"שמור"</string>
+    <string name="nuvora_appdata" formatted="false">"נתוני אפליקציה"</string>
+    <string name="nuvora_about" formatted="false">"אודות"</string>
+    <string name="nuvora_player" formatted="false">"נגן"</string>
+    <string name="nuvora_close" formatted="false">"סגור"</string>
+    <string name="nuvora_languagename" formatted="false">"עברית"</string>
+</resources>
