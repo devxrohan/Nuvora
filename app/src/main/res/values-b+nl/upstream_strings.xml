@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Instellingen"</string>
+    <string name="nuvora_general" formatted="false">"Algemeen"</string>
+    <string name="nuvora_apptheme" formatted="false">"App-thema"</string>
+    <string name="nuvora_language" formatted="false">"Taal"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Standaard startscherm"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Kijkgeschiedenis bijhouden"</string>
+    <string name="nuvora_titleposition" formatted="false">"Titelpositie"</string>
+    <string name="nuvora_dark" formatted="false">"Donker"</string>
+    <string name="nuvora_light" formatted="false">"Licht"</string>
+    <string name="nuvora_system" formatted="false">"Systeem"</string>
+    <string name="nuvora_home" formatted="false">"Home"</string>
+    <string name="nuvora_search" formatted="false">"Zoeken"</string>
+    <string name="nuvora_explore" formatted="false">"Ontdekken"</string>
+    <string name="nuvora_library" formatted="false">"Bibliotheek"</string>
+    <string name="nuvora_enabled" formatted="false">"Ingeschakeld"</string>
+    <string name="nuvora_disabled" formatted="false">"Uitgeschakeld"</string>
+    <string name="nuvora_cancel" formatted="false">"Annuleren"</string>
+    <string name="nuvora_save" formatted="false">"Opslaan"</string>
+    <string name="nuvora_appdata" formatted="false">"App-gegevens"</string>
+    <string name="nuvora_about" formatted="false">"Over"</string>
+    <string name="nuvora_player" formatted="false">"Speler"</string>
+    <string name="nuvora_close" formatted="false">"Sluiten"</string>
+    <string name="nuvora_languagename" formatted="false">"Nederlands"</string>
+</resources>

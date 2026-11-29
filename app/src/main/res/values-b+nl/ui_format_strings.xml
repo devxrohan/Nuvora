@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automatisch"</string>
+    <string name="ui_action_off">"Uit"</string>
+    <string name="ui_action_on">"Aan"</string>
+    <string name="ui_action_pause">"Pauzeren"</string>
+    <string name="ui_action_resume">"Hervatten"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Hardwaredecodering"</string>
+    <string name="ui_download_notification_completed">"Gedownload"</string>
+    <string name="ui_download_notification_paused_action">"Pauzeren"</string>
+    <string name="ui_download_notification_running">"Downloaden"</string>
+    <string name="ui_error_message">"Fout: %1$s"</string>
+    <string name="ui_gesture_brightness">"Helderheid"</string>
+    <string name="ui_gesture_none">"Geen"</string>
+    <string name="ui_gesture_volume">"Volume"</string>
+    <string name="ui_named_extension_settings">"%1$s instellingen"</string>
+    <string name="ui_player_next_episode">"Volgende"</string>
+    <string name="ui_player_source_title">"Bronnen"</string>
+    <string name="ui_player_subtitles_title">"Ondertitels"</string>
+    <string name="ui_player_tracks_title">"Sporen"</string>
+    <string name="ui_quality_any">"Geen voorkeur"</string>
+    <string name="ui_remove_repo_question">"%1$s verwijderen?"</string>
+    <string name="ui_resize_fit">"Passend"</string>
+    <string name="ui_resize_stretch">"Uitrekken"</string>
+    <string name="ui_resize_zoom">"Zoom"</string>
+    <string name="ui_season_name">"Seizoen %1$d: %2$s"</string>
+    <string name="ui_season_number">"Seizoen %1$d"</string>
+    <string name="ui_loading">"Laden..."</string>
+</resources>
