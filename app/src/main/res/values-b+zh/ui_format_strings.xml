@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"自动"</string>
+    <string name="ui_action_off">"关"</string>
+    <string name="ui_action_on">"开"</string>
+    <string name="ui_action_pause">"暂停"</string>
+    <string name="ui_action_resume">"恢复"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"硬件解码"</string>
+    <string name="ui_download_notification_completed">"已下载"</string>
+    <string name="ui_download_notification_paused_action">"暂停"</string>
+    <string name="ui_download_notification_running">"下载中"</string>
+    <string name="ui_error_message">"错误: %1$s"</string>
+    <string name="ui_gesture_brightness">"亮度"</string>
+    <string name="ui_gesture_none">"无"</string>
+    <string name="ui_gesture_volume">"音量"</string>
+    <string name="ui_named_extension_settings">"%1$s 设置"</string>
+    <string name="ui_player_next_episode">"下一个"</string>
+    <string name="ui_player_source_title">"来源"</string>
+    <string name="ui_player_subtitles_title">"字幕"</string>
+    <string name="ui_player_tracks_title">"轨道"</string>
+    <string name="ui_quality_any">"不限（无偏好）"</string>
+    <string name="ui_remove_repo_question">"移除 %1$s？"</string>
+    <string name="ui_resize_fit">"适应"</string>
+    <string name="ui_resize_stretch">"拉伸"</string>
+    <string name="ui_resize_zoom">"缩放"</string>
+    <string name="ui_season_name">"第 %1$d 季：%2$s"</string>
+    <string name="ui_season_number">"第 %1$d 季"</string>
+    <string name="ui_loading">"加载中..."</string>
+</resources>
