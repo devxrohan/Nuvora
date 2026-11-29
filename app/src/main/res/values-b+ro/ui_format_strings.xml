@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automat"</string>
+    <string name="ui_action_off">"Oprit"</string>
+    <string name="ui_action_on">"Pornit"</string>
+    <string name="ui_action_pause">"Pauză"</string>
+    <string name="ui_action_resume">"Reluare"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Decodare hardware"</string>
+    <string name="ui_download_notification_completed">"Descărcat"</string>
+    <string name="ui_download_notification_paused_action">"Pauză"</string>
+    <string name="ui_download_notification_running">"Se descarcă"</string>
+    <string name="ui_error_message">"Eroare: %1$s"</string>
+    <string name="ui_gesture_brightness">"Luminozitate"</string>
+    <string name="ui_gesture_none">"Niciunul"</string>
+    <string name="ui_gesture_volume">"Volum"</string>
+    <string name="ui_named_extension_settings">"Setări %1$s"</string>
+    <string name="ui_player_next_episode">"Următorul"</string>
+    <string name="ui_player_source_title">"Surse"</string>
+    <string name="ui_player_subtitles_title">"Subtitrări"</string>
+    <string name="ui_player_tracks_title">"Piste"</string>
+    <string name="ui_quality_any">"Fără preferință"</string>
+    <string name="ui_remove_repo_question">"Elimini %1$s?"</string>
+    <string name="ui_resize_fit">"Potrivire"</string>
+    <string name="ui_resize_stretch">"Întinde"</string>
+    <string name="ui_resize_zoom">"Zoom"</string>
+    <string name="ui_season_name">"Sezonul %1$d: %2$s"</string>
+    <string name="ui_season_number">"Sezonul %1$d"</string>
+    <string name="ui_loading">"Se încarcă..."</string>
+</resources>
