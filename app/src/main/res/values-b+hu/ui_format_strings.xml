@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automatikus"</string>
+    <string name="ui_action_off">"Ki"</string>
+    <string name="ui_action_on">"Be"</string>
+    <string name="ui_action_pause">"Szünet"</string>
+    <string name="ui_action_resume">"Folytatás"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Hardveres dekódolás"</string>
+    <string name="ui_download_notification_completed">"Letöltve"</string>
+    <string name="ui_download_notification_paused_action">"Szünet"</string>
+    <string name="ui_download_notification_running">"Letöltés"</string>
+    <string name="ui_error_message">"Hiba: %1$s"</string>
+    <string name="ui_gesture_brightness">"Fényerő"</string>
+    <string name="ui_gesture_none">"Nincs"</string>
+    <string name="ui_gesture_volume">"Hangerő"</string>
+    <string name="ui_named_extension_settings">"%1$s beállításai"</string>
+    <string name="ui_player_next_episode">"Következő"</string>
+    <string name="ui_player_source_title">"Források"</string>
+    <string name="ui_player_subtitles_title">"Feliratok"</string>
+    <string name="ui_player_tracks_title">"Számok"</string>
+    <string name="ui_quality_any">"Nincs preferencia"</string>
+    <string name="ui_remove_repo_question">"Eltávolítja a(z) %1$s tárolót?"</string>
+    <string name="ui_resize_fit">"Illeszkedés"</string>
+    <string name="ui_resize_stretch">"Nyújtás"</string>
+    <string name="ui_resize_zoom">"Nagyítás"</string>
+    <string name="ui_season_name">"%1$d. évad: %2$s"</string>
+    <string name="ui_season_number">"%1$d. évad"</string>
+    <string name="ui_loading">"Betöltés..."</string>
+</resources>

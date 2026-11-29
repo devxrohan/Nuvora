@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Beállítások"</string>
+    <string name="nuvora_general" formatted="false">"Általános"</string>
+    <string name="nuvora_apptheme" formatted="false">"Alkalmazás témája"</string>
+    <string name="nuvora_language" formatted="false">"Nyelv"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Alapértelmezett kezdőképernyő"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Megtekintési előzmények rögzítése"</string>
+    <string name="nuvora_titleposition" formatted="false">"Cím helye"</string>
+    <string name="nuvora_dark" formatted="false">"Sötét"</string>
+    <string name="nuvora_light" formatted="false">"Világos"</string>
+    <string name="nuvora_system" formatted="false">"Rendszer"</string>
+    <string name="nuvora_home" formatted="false">"Kezdőlap"</string>
+    <string name="nuvora_search" formatted="false">"Keresés"</string>
+    <string name="nuvora_explore" formatted="false">"Felfedezés"</string>
+    <string name="nuvora_library" formatted="false">"Könyvtár"</string>
+    <string name="nuvora_enabled" formatted="false">"Engedélyezve"</string>
+    <string name="nuvora_disabled" formatted="false">"Letiltva"</string>
+    <string name="nuvora_cancel" formatted="false">"Mégse"</string>
+    <string name="nuvora_save" formatted="false">"Mentés"</string>
+    <string name="nuvora_appdata" formatted="false">"Alkalmazás adatai"</string>
+    <string name="nuvora_about" formatted="false">"Névjegy"</string>
+    <string name="nuvora_player" formatted="false">"Lejátszó"</string>
+    <string name="nuvora_close" formatted="false">"Bezárás"</string>
+    <string name="nuvora_languagename" formatted="false">"Magyar"</string>
+</resources>
