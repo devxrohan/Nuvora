@@ -1,7 +1,9 @@
-import { abiNames, classifyDevice, minimumAndroid, recommendedPackage, releasePackages } from './device.mjs';
+import { abiNames, classifyDevice, minimumAndroid, recommendedPackage, releasePackages } from './device.mjs?v=2';
 
 const releaseApi = 'https://api.github.com/repos/devxrohan/Nuvora/releases/latest';
 const callToAction = document.querySelector('#download');
+const picker = document.querySelector('#apk-architecture');
+const preferenceKey = 'nuvora.downloadArchitecture';
 
 async function identifyDevice() {
   const data = navigator.userAgentData;
@@ -10,8 +12,8 @@ async function identifyDevice() {
     let timeout;
     try {
       const detailed = await Promise.race([
-        data.getHighEntropyValues(['architecture', 'bitness', 'platformVersion']),
-        new Promise(resolve => { timeout = setTimeout(resolve, 1000); }),
+        data.getHighEntropyValues(['architecture', 'bitness', 'model', 'platformVersion']),
+        new Promise(resolve => { timeout = setTimeout(resolve, 2000); }),
       ]);
       hints = { ...hints, ...detailed };
     } catch {
@@ -43,7 +45,7 @@ async function latestRelease() {
 function showDevice(device) {
   const output = document.querySelector('#device');
   if (!device.android) {
-    output.textContent = 'Open this page on Android for a recommendation, or choose an APK below.';
+    output.textContent = 'Choose the architecture of the Android device you’re downloading for.';
     return;
   }
   const platform = device.tv ? 'Android TV / Fire TV' : 'Android';
@@ -51,7 +53,7 @@ function showDevice(device) {
   if (device.unsupported) {
     output.textContent = platform + version + ' · Requires Android ' + minimumAndroid + '.0 or newer.';
   } else {
-    output.textContent = platform + version + ' · ' + (device.abi ? abiNames[device.abi] + ' detected' : 'Universal APK recommended when architecture is hidden');
+    output.textContent = platform + version + ' · ' + (device.abi ? abiNames[device.abi] + ' detected' : 'Choose your architecture below');
   }
 }
 
@@ -59,9 +61,9 @@ const devicePromise = identifyDevice().then(device => { showDevice(device); retu
 const [device, listing] = await Promise.all([devicePromise, latestRelease()]);
 document.querySelector('#release').textContent = listing.message;
 const packages = listing.packages ?? new Map();
-const recommendation = recommendedPackage(device, packages);
 const size = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
-for (const row of document.querySelectorAll('[data-abi]')) {
+const rows = [...document.querySelectorAll('[data-abi]')];
+for (const row of rows) {
   const abi = row.dataset.abi;
   const asset = packages.get(abi);
   const placeholder = row.querySelector('[data-action]');
@@ -75,9 +77,30 @@ for (const row of document.querySelectorAll('[data-abi]')) {
   link.textContent = 'Download · ' + size.format(asset.size / 1048576) + ' MiB';
   link.setAttribute('aria-label', 'Download ' + abiNames[abi] + ' APK');
   placeholder.replaceWith(link);
-  if (abi === recommendation) {
-    row.classList.add('recommended');
-    callToAction.href = link.href;
-    callToAction.textContent = 'Download ' + abiNames[abi];
+}
+
+function applySelection() {
+  const recommendation = recommendedPackage(device, packages, picker.value);
+  for (const row of rows) row.classList.toggle('recommended', row.dataset.abi === recommendation);
+  callToAction.href = packages.get(recommendation)?.browser_download_url ?? '#packages';
+  callToAction.textContent = recommendation ? 'Download ' + abiNames[recommendation] : 'Choose an APK';
+}
+
+if (!device.abi) {
+  try {
+    const savedAbi = localStorage.getItem(preferenceKey);
+    if (packages.has(savedAbi)) picker.value = savedAbi;
+  } catch {
+    // The picker still works when local storage is unavailable.
   }
 }
+picker.addEventListener('change', () => {
+  try {
+    if (picker.value) localStorage.setItem(preferenceKey, picker.value);
+    else localStorage.removeItem(preferenceKey);
+  } catch {
+    // The current choice still applies for this visit.
+  }
+  applySelection();
+});
+applySelection();

@@ -19,6 +19,10 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(4rem,8vw,7.3rem);line-height:.92;letter-s
 .availability{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line);gap:1rem;padding-block:1.1rem 1.25rem}
 .label{font-weight:700;margin-bottom:.2rem}.availability [role=status],.section-heading p,.package p,.package>span{color:var(--muted)}
 .packages{padding-block:3.6rem 4.8rem}.section-heading{display:grid;grid-template-columns:1fr 1fr;gap:.75rem 1rem;align-items:end;margin-bottom:1.5rem}
+.package-picker{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;font-weight:700}
+.package-picker select{min-height:3rem;max-width:100%;padding:.55rem .75rem;background:var(--bg);color:var(--paper);font:inherit;border:1px solid var(--line);border-radius:.45rem}
+.package-picker select:focus-visible,.architecture-help summary:focus-visible{outline:2px solid var(--paper);outline-offset:3px}
+.architecture-help{margin:.75rem 0 1.25rem;color:var(--muted)}.architecture-help summary{cursor:pointer;width:fit-content}.architecture-help p{margin-top:.5rem;overflow-wrap:anywhere}
 .package{display:flex;align-items:center;justify-content:space-between;gap:.8rem 1rem;padding:1rem 0;border-top:1px solid var(--line)}.package:last-child{border-bottom:1px solid var(--line)}
 .package h3{font-size:1.25rem}.package.recommended h3{color:var(--accent)}.package>span{text-align:end}
 .footer{border-top:1px solid var(--line);color:var(--muted)}

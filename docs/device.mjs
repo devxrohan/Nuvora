@@ -4,25 +4,38 @@ export const abiNames = {
   x86_64: 'x86_64', x86: 'x86', universal: 'Universal',
 };
 
+// Stock Pixel 7 and newer Google models use a 64-bit app runtime.
+// Amazon documents the app ABI separately from the CPU for these Fire TV models.
+const pixelArm64 = /^(?:pixel (?:7(?:a| pro)?|8(?:a| pro)?|9(?:a| pro(?: xl| fold)?)?|10(?:a| pro(?: xl| fold)?)?|fold|tablet))$/i;
+const fireArm32 = /^(?:aftka|aftkm|aftkrt|aftss|aftsss|aftmm|aftr|aftgazl)$/i;
+
 export function classifyDevice(agent, hints = {}) {
-  const android = hints.platform?.toLowerCase() === 'android' || /\bAndroid\b|\bAFT[A-Z0-9]+\b/i.test(agent);
+  const androidAgent = agent.match(/\([^)]*\bAndroid\b[^)]*\)/i)?.[0]
+    ?? (/\bAndroid\s+\d/i.test(agent) ? agent : '');
+  const fireModel = (hints.model || agent.match(/\bAFT[A-Z0-9]+\b/i)?.[0] || '').trim();
+  const android = hints.platform?.toLowerCase() === 'android' || /\bAndroid\b/i.test(agent) || fireArm32.test(fireModel);
   if (!android) return { android: false };
-  const tv = /\bAFT[A-Z0-9]+\b|\bAndroid TV\b|\bGoogle TV\b|\bBRAVIA\b|\bSHIELD Android TV\b/i.test(agent);
+  const tv = /^AFT[A-Z0-9]+$/i.test(fireModel) || /\bAFT[A-Z0-9]+\b|\bAndroid TV\b|\bGoogle TV\b|\bBRAVIA\b|\bSHIELD Android TV\b/i.test(agent);
   const reported = agent.match(/\bAndroid\s+(\d+(?:\.\d+){0,2})/i)?.[1];
   const detailed = /^(?!0(?:\.|$))\d+(?:\.\d+){0,2}$/.test(hints.platformVersion ?? '') ? hints.platformVersion : undefined;
   // Chromium's reduced UA uses the placeholder Android 10 across newer phones.
   const version = detailed ?? (/Android 10; K\)/i.test(agent) ? undefined : reported);
   const major = version ? Number(version.split('.')[0]) : undefined;
-  const legacy = /\b(?:aarch64|arm64-v8a|arm64)\b/i.test(agent) ? 'arm64-v8a'
-    : /\b(?:armv7l|armeabi-v7a)\b/i.test(agent) ? 'armeabi-v7a'
-      : /\b(?:x86_64|amd64)\b/i.test(agent) ? 'x86_64'
-        : /\b(?:i[3-6]86|x86)\b/i.test(agent) ? 'x86' : undefined;
-  const arch = hints.architecture?.toLowerCase();
-  const bits = hints.bitness;
-  const abi = arch === 'arm' && bits === '64' ? 'arm64-v8a'
+  const model = (hints.model || androidAgent.match(/;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?\)/i)?.[1] || '').trim();
+  const modelAbi = fireArm32.test(fireModel) ? 'armeabi-v7a'
+    : pixelArm64.test(model) ? 'arm64-v8a' : undefined;
+  const arch = hints.architecture?.trim().toLowerCase();
+  const bits = String(hints.bitness ?? '');
+  const hintAbi = arch === 'arm' && bits === '64' ? 'arm64-v8a'
     : arch === 'arm' && bits === '32' ? 'armeabi-v7a'
       : arch === 'x86' && bits === '64' ? 'x86_64'
-        : arch === 'x86' && bits === '32' ? 'x86' : legacy;
+        : arch === 'x86' && bits === '32' ? 'x86' : undefined;
+  const userAgentAbi = /\b(?:aarch64|arm64-v8a|arm64)\b/i.test(androidAgent) ? 'arm64-v8a'
+    : /\b(?:armv7l|armeabi-v7a)\b/i.test(androidAgent) ? 'armeabi-v7a'
+      : /\b(?:x86_64|amd64)\b/i.test(androidAgent) ? 'x86_64'
+        : /\b(?:i[3-6]86|x86)\b/i.test(androidAgent) ? 'x86' : undefined;
+  // On some TVs the CPU is 64-bit while Android only installs 32-bit apps.
+  const abi = modelAbi ?? hintAbi ?? userAgentAbi;
   return { android, tv, version, abi, unsupported: major !== undefined && major < minimumAndroid };
 }
 
@@ -40,8 +53,8 @@ export function releasePackages(release) {
   return packages;
 }
 
-export function recommendedPackage(device, packages) {
-  if (!device.android || device.unsupported) return undefined;
-  if (device.abi && packages.has(device.abi)) return device.abi;
-  return packages.has('universal') ? 'universal' : undefined;
+export function recommendedPackage(device, packages, selectedAbi) {
+  if (device.unsupported) return undefined;
+  const abi = selectedAbi || device.abi;
+  return abi && packages.has(abi) ? abi : undefined;
 }
