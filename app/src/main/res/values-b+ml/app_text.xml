@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_text_api_key">"API കീ"</string>
+    <string name="app_text_choose_an_option">"ഓപ്ഷനുകൾ"</string>
+    <string name="app_text_clear_all">"എല്ലാം മായ്ക്കുക"</string>
+    <string name="app_text_clear_recent_searches">ചരിത്രം മായ്ക്കുക</string>
+    <string name="app_text_clear_watch_history">"എല്ലാ ഹിസ്റ്ററിയും മായ്ക്കുക"</string>
+    <string name="app_text_close_options">"അടയ്ക്കുക"</string>
+    <string name="app_text_default_player">"ഡിഫോൾട്ട് പ്ലെയർ"</string>
+    <string name="app_text_default_resize_mode">"ഡിഫോൾട്ട് റീസൈസ് മോഡ്"</string>
+    <string name="app_text_delete_download">"ഡൗൺലോഡ് ഇല്ലാതാക്കുക"</string>
+    <string name="app_text_details">"വിശദാംശങ്ങൾ കാണുക"</string>
+    <string name="app_text_double_tap_to_seek">"സീക്ക് ചെയ്യാൻ രണ്ടുതവണ ടാപ്പ് ചെയ്യുക"</string>
+    <string name="app_text_download_video">"ഡൗൺലോഡ്"</string>
+    <string name="app_text_full_screen_browsing">"ഫുൾ സ്ക്രീൻ"</string>
+    <string name="app_text_left_gesture">"ഇടത് ആംഗ്യം (Gesture)"</string>
+    <string name="app_text_manage_extensions">"എക്സ്റ്റൻഷനുകൾ നിയന്ത്രിക്കുക"</string>
+    <string name="app_text_more_info">"വിശദാംശങ്ങൾ കാണുക"</string>
+    <string name="app_text_no_downloadable_sources_available">"ഡൗൺലോഡ് ലഭ്യമല്ല"</string>
+    <string name="app_text_no_episodes">"എപ്പിസോഡുകളൊന്നും കണ്ടെത്തിയില്ല"</string>
+    <string name="app_text_no_episodes_this_season">"എപ്പിസോഡുകളൊന്നും കണ്ടെത്തിയില്ല"</string>
+    <string name="app_text_no_extensions_installed">"എക്സ്റ്റൻഷനുകളൊന്നും ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല"</string>
+    <string name="app_text_no_results">"ഫലങ്ങളൊന്നും കണ്ടെത്തിയില്ല."</string>
+    <string name="app_text_no_sources_match_these_filters">"നിലവിലെ ഫിൽട്ടറുകളുമായി ലിങ്കുകളൊന്നും യോജിക്കുന്നില്ല."</string>
+    <string name="app_text_no_subtitles_found">"സബ്ടൈറ്റിൽ ട്രാക്കുകളൊന്നും കണ്ടെത്തിയില്ല"</string>
+    <string name="app_text_no_titles_found">"ഫലങ്ങളൊന്നും കണ്ടെത്തിയില്ല."</string>
+    <string name="app_text_off">"ഓഫ്"</string>
+    <string name="app_text_on">"ഓൺ"</string>
+    <string name="app_text_play_a_file_saved_on_this_device">"ഉപകരണത്തിൽ നിന്ന് ഏതൊരു വീഡിയോയും പ്ലേ ചെയ്യുക"</string>
+    <string name="app_text_play_episode">എപ്പിസോഡ് പ്ലേയ് ചെയ്യുക</string>
+    <string name="app_text_play_now">"ഇപ്പോൾ പ്ലേ ചെയ്യുക"</string>
+    <string name="app_text_playing">"പ്ലേ ചെയ്യുന്നു"</string>
+    <string name="app_text_remove_repository">"റിപ്പോസിറ്ററി നീക്കം ചെയ്യുക"</string>
+    <string name="app_text_reset_to_default">"ഡിഫോൾട്ടിലേക്ക് മാറ്റുക"</string>
+    <string name="app_text_right_gesture">"വലത് ആംഗ്യം (Gesture)"</string>
+    <string name="app_text_seek_duration">"സീക്ക് ദൈർഘ്യം"</string>
+    <string name="app_text_select_download_source">"ഉറവിടം (Source) തിരഞ്ഞെടുക്കുക"</string>
+    <string name="app_text_select_provider">"ദാതാവിനെ തിരഞ്ഞെടുക്കുക"</string>
+    <string name="app_text_show_details">"വിരങ്ങൾ കാണിക്കുക"</string>
+    <string name="app_text_skip">"ഒഴിവാക്കുക"</string>
+    <string name="app_text_sources">"ഉറവിടങ്ങൾ"</string>
+    <string name="app_text_start_over">"വീണ്ടും തുടങ്ങുക"</string>
+    <string name="app_text_subtitle_options">"സബ്ടൈറ്റിൽ ഓപ്ഷനുകൾ"</string>
+    <string name="app_text_volume">"ശബ്ദം"</string>
+    <string name="ui_add_repository">"റിപ്പോസിറ്ററി ചേർക്കുക"</string>
+    <string name="ui_view_all">"എല്ലാം കാണുക"</string>
+</resources>

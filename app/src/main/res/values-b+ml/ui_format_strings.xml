@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"ഓട്ടോ"</string>
+    <string name="ui_action_off">"ഓഫ്"</string>
+    <string name="ui_action_on">"ഓൺ"</string>
+    <string name="ui_action_pause">"താൽക്കാലികമായി നിർത്തുക"</string>
+    <string name="ui_action_resume">"തുടരുക"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"ഹാർഡ്‌വെയർ ഡീകോഡിംഗ്"</string>
+    <string name="ui_download_notification_completed">"ഡൗൺലോഡ് ചെയ്തു"</string>
+    <string name="ui_download_notification_paused_action">"താൽക്കാലികമായി നിർത്തുക"</string>
+    <string name="ui_download_notification_running">"ഡൗൺലോഡ് ചെയ്യുന്നു"</string>
+    <string name="ui_error_message">"പിശക്: %1$s"</string>
+    <string name="ui_gesture_brightness">"പ്രകാശം"</string>
+    <string name="ui_gesture_none">"ഒന്നുമില്ല"</string>
+    <string name="ui_gesture_volume">"ശബ്ദം"</string>
+    <string name="ui_named_extension_settings">"%1$s ക്രമീകരണങ്ങൾ"</string>
+    <string name="ui_player_next_episode">"അടുത്തത്"</string>
+    <string name="ui_player_source_title">"ഉറവിടങ്ങൾ"</string>
+    <string name="ui_player_subtitles_title">"സബ്ടൈറ്റിലുകൾ"</string>
+    <string name="ui_player_tracks_title">"ട്രാക്കുകൾ"</string>
+    <string name="ui_quality_any">"മുൻഗണനയില്ല"</string>
+    <string name="ui_remove_repo_question">"%1$s നീക്കം ചെയ്യണോ?"</string>
+    <string name="ui_resize_fit">"ഫിറ്റ്"</string>
+    <string name="ui_resize_stretch">"വലിച്ചുനീട്ടുക"</string>
+    <string name="ui_resize_zoom">"സൂം"</string>
+    <string name="ui_season_name">"സീസൺ %1$d: %2$s"</string>
+    <string name="ui_season_number">"സീസൺ %1$d"</string>
+    <string name="ui_loading">"ലോഡ് ചെയ്യുന്നു..."</string>
+</resources>
