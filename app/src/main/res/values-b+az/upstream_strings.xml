@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Parametrlər"</string>
+    <string name="nuvora_general" formatted="false">"Ümumi"</string>
+    <string name="nuvora_apptheme" formatted="false">"Tətbiq teması"</string>
+    <string name="nuvora_language" formatted="false">"Dil"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Standart əsas ekran"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Baxış tarixçəsini yaz"</string>
+    <string name="nuvora_titleposition" formatted="false">"Başlığın mövqeyi"</string>
+    <string name="nuvora_dark" formatted="false">"Tünd"</string>
+    <string name="nuvora_light" formatted="false">"Açıq"</string>
+    <string name="nuvora_system" formatted="false">"Sistem"</string>
+    <string name="nuvora_home" formatted="false">"Əsas səhifə"</string>
+    <string name="nuvora_search" formatted="false">"Axtarış"</string>
+    <string name="nuvora_explore" formatted="false">"Kəşf et"</string>
+    <string name="nuvora_library" formatted="false">"Kitabxana"</string>
+    <string name="nuvora_enabled" formatted="false">"Aktivdir"</string>
+    <string name="nuvora_disabled" formatted="false">"Deaktiv"</string>
+    <string name="nuvora_cancel" formatted="false">"Ləğv et"</string>
+    <string name="nuvora_save" formatted="false">"Yadda saxla"</string>
+    <string name="nuvora_appdata" formatted="false">"Tətbiq məlumatları"</string>
+    <string name="nuvora_about" formatted="false">"Haqqında"</string>
+    <string name="nuvora_player" formatted="false">"Pleyer"</string>
+    <string name="nuvora_close" formatted="false">"Bağla"</string>
+    <string name="nuvora_languagename" formatted="false">"Azərbaycan dili"</string>
+</resources>

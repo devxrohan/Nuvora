@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Avtomatik"</string>
+    <string name="ui_action_off">"Bağlı"</string>
+    <string name="ui_action_on">"Açıq"</string>
+    <string name="ui_action_pause">"Fasilə"</string>
+    <string name="ui_action_resume">"Davam et"</string>
+    <string name="ui_clear_cache_confirm">"Keş təmizlənsin?"</string>
+    <string name="ui_decode_hardware">"Aparat dekodlaşdırması"</string>
+    <string name="ui_download_notification_completed">"Endirilib"</string>
+    <string name="ui_download_notification_paused_action">"Fasilə"</string>
+    <string name="ui_download_notification_running">"Endirilir"</string>
+    <string name="ui_error_message">"Xəta: %1$s"</string>
+    <string name="ui_gesture_brightness">"Parlaqlıq"</string>
+    <string name="ui_gesture_none">"Yoxdur"</string>
+    <string name="ui_gesture_volume">"Səs"</string>
+    <string name="ui_named_extension_settings">"%1$s parametrləri"</string>
+    <string name="ui_player_audio_title">"Audio"</string>
+    <string name="ui_player_next_episode">"Növbəti"</string>
+    <string name="ui_player_source_title">"Mənbələr"</string>
+    <string name="ui_player_subtitles_title">"Altyazılar"</string>
+    <string name="ui_player_tracks_title">"Treklər"</string>
+    <string name="ui_quality_any">"İstənilən (tərcih yoxdur)"</string>
+    <string name="ui_remove_repo_question">"%1$s çıxarılsın?"</string>
+    <string name="ui_resize_fit">"Sığdır"</string>
+    <string name="ui_resize_stretch">"Uzat"</string>
+    <string name="ui_resize_zoom">"Yaxınlaşdır"</string>
+    <string name="ui_season_episode">"S%1$d E%2$d"</string>
+    <string name="ui_season_name">"Mövsüm %1$d: %2$s"</string>
+    <string name="ui_season_number">"Mövsüm %1$d"</string>
+    <string name="ui_loading">"Yüklənir..."</string>
+</resources>
