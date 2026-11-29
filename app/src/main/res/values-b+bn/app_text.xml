@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_text_api_key">"API কী"</string>
+    <string name="app_text_choose_an_option">"বিকল্প"</string>
+    <string name="app_text_clear_all">"সব পরিষ্কার করুন"</string>
+    <string name="app_text_clear_watch_history">"সব ইতিহাস পরিষ্কার করুন"</string>
+    <string name="app_text_close_options">"বন্ধ করুন"</string>
+    <string name="app_text_default_player">"ডিফল্ট প্লেয়ার"</string>
+    <string name="app_text_default_resize_mode">"ডিফল্ট রিসাইজ মোড"</string>
+    <string name="app_text_delete_download">"ডাউনলোড মুছে ফেলুন"</string>
+    <string name="app_text_details">"বিস্তারিত দেখুন"</string>
+    <string name="app_text_double_tap_to_seek">"খুঁজতে ডবল ট্যাপ করুন"</string>
+    <string name="app_text_download_video">"ডাউনলোড"</string>
+    <string name="app_text_full_screen_browsing">"ফুল স্ক্রিন"</string>
+    <string name="app_text_left_gesture">"বাম জেসচার"</string>
+    <string name="app_text_manage_extensions">"এক্সটেনশন পরিচালনা করুন"</string>
+    <string name="app_text_more_info">"বিস্তারিত দেখুন"</string>
+    <string name="app_text_no_downloadable_sources_available">"ডাউনলোড উপলব্ধ নয়"</string>
+    <string name="app_text_no_episodes">"কোনো পর্ব পাওয়া যায়নি"</string>
+    <string name="app_text_no_episodes_this_season">"কোনো পর্ব পাওয়া যায়নি"</string>
+    <string name="app_text_no_extensions_installed">"কোনো এক্সটেনশন ইনস্টল করা নেই"</string>
+    <string name="app_text_no_results">"কোন ফলাফল পাওয়া যায়নি।"</string>
+    <string name="app_text_no_sources_match_these_filters">"বর্তমান ফিল্টারের সাথে কোনো লিঙ্ক মেলেনি।"</string>
+    <string name="app_text_no_subtitles_found">"কোন সাবটাইটেল ট্র্যাক পাওয়া যায়নি"</string>
+    <string name="app_text_no_titles_found">"কোন ফলাফল পাওয়া যায়নি।"</string>
+    <string name="app_text_off">"বন্ধ"</string>
+    <string name="app_text_on">"চালু"</string>
+    <string name="app_text_play_a_file_saved_on_this_device">"ডিভাইস থেকে যেকোনো ভিডিও চালান"</string>
+    <string name="app_text_play_episode">পর্ব চালান</string>
+    <string name="app_text_play_now">"এখনই চালান"</string>
+    <string name="app_text_playing">"চলছে"</string>
+    <string name="app_text_remove_repository">"রিপোজিটরি সরান"</string>
+    <string name="app_text_reset_to_default">"ডিফল্টে রিসেট করুন"</string>
+    <string name="app_text_right_gesture">"ডান জেসচার"</string>
+    <string name="app_text_seek_duration">"সিক ডিউরেশন"</string>
+    <string name="app_text_select_download_source">"উৎস নির্বাচন করুন"</string>
+    <string name="app_text_select_provider">"প্রদানকারী নির্বাচন করুন"</string>
+    <string name="app_text_show_details">"বিস্তারিত দেখুন"</string>
+    <string name="app_text_skip">"এড়িয়ে যান"</string>
+    <string name="app_text_sources">"উৎস"</string>
+    <string name="app_text_start_over">"আবার শুরু করুন"</string>
+    <string name="app_text_subtitle_options">"সাবটাইটেল বিকল্প"</string>
+    <string name="app_text_volume">"ভলিউম"</string>
+    <string name="ui_add_repository">"রিপোজিটরি যোগ করুন"</string>
+    <string name="ui_view_all">"সব দেখুন"</string>
+</resources>

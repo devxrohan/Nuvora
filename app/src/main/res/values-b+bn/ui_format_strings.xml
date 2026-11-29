@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"অটো"</string>
+    <string name="ui_action_off">"বন্ধ"</string>
+    <string name="ui_action_on">"চালু"</string>
+    <string name="ui_action_pause">"বিরতি"</string>
+    <string name="ui_action_resume">"পুনরায় শুরু করুন"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"হার্ডওয়্যার ডিকোডিং"</string>
+    <string name="ui_download_notification_completed">"ডাউনলোড করা হয়েছে"</string>
+    <string name="ui_download_notification_paused_action">"বিরতি"</string>
+    <string name="ui_download_notification_running">"ডাউনলোড হচ্ছে"</string>
+    <string name="ui_error_message">"ত্রুটি: %1$s"</string>
+    <string name="ui_gesture_brightness">"ব্রাইটনেস"</string>
+    <string name="ui_gesture_none">"কিছুই না"</string>
+    <string name="ui_gesture_volume">"ভলিউম"</string>
+    <string name="ui_named_extension_settings">"%1$s সেটিংস"</string>
+    <string name="ui_player_next_episode">"পরবর্তী"</string>
+    <string name="ui_player_source_title">"উৎস"</string>
+    <string name="ui_player_subtitles_title">"সাবটাইটেল"</string>
+    <string name="ui_player_tracks_title">"ট্র্যাক"</string>
+    <string name="ui_quality_any">"যেকোনো (কোনো পছন্দ নেই)"</string>
+    <string name="ui_remove_repo_question">"%1$s সরাবেন?"</string>
+    <string name="ui_resize_fit">"ফিট"</string>
+    <string name="ui_resize_stretch">"স্ট্রেচ"</string>
+    <string name="ui_resize_zoom">"জুম"</string>
+    <string name="ui_season_name">"সিজন %1$d: %2$s"</string>
+    <string name="ui_season_number">"সিজন %1$d"</string>
+    <string name="ui_loading">"লোড হচ্ছে..."</string>
+</resources>
