@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Αυτόματο"</string>
+    <string name="ui_action_off">"Ανενεργό"</string>
+    <string name="ui_action_on">"Ενεργό"</string>
+    <string name="ui_action_pause">"Παύση"</string>
+    <string name="ui_action_resume">"Συνέχεια"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Αποκωδικοποίηση υλικού"</string>
+    <string name="ui_download_notification_completed">"Λήφθηκε"</string>
+    <string name="ui_download_notification_paused_action">"Παύση"</string>
+    <string name="ui_download_notification_running">"Λήψη"</string>
+    <string name="ui_error_message">"Σφάλμα: %1$s"</string>
+    <string name="ui_gesture_brightness">"Φωτεινότητα"</string>
+    <string name="ui_gesture_none">"Κανένα"</string>
+    <string name="ui_gesture_volume">"Ένταση"</string>
+    <string name="ui_named_extension_settings">"Ρυθμίσεις %1$s"</string>
+    <string name="ui_player_next_episode">"Επόμενο"</string>
+    <string name="ui_player_source_title">"Πηγές"</string>
+    <string name="ui_player_subtitles_title">"Υπότιτλοι"</string>
+    <string name="ui_player_tracks_title">"Κομμάτια"</string>
+    <string name="ui_quality_any">"Καμία προτίμηση"</string>
+    <string name="ui_remove_repo_question">"Αφαίρεση του %1$s;"</string>
+    <string name="ui_resize_fit">"Προσαρμογή"</string>
+    <string name="ui_resize_stretch">"Επέκταση"</string>
+    <string name="ui_resize_zoom">"Ζουμ"</string>
+    <string name="ui_season_name">"Σεζόν %1$d: %2$s"</string>
+    <string name="ui_season_number">"Κύκλος %1$d"</string>
+    <string name="ui_loading">"Φόρτωση..."</string>
+</resources>

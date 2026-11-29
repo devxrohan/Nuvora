@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Ρυθμίσεις"</string>
+    <string name="nuvora_general" formatted="false">"Γενικά"</string>
+    <string name="nuvora_apptheme" formatted="false">"Θέμα εφαρμογής"</string>
+    <string name="nuvora_language" formatted="false">"Γλώσσα"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Προεπιλεγμένη αρχική οθόνη"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Καταγραφή ιστορικού προβολών"</string>
+    <string name="nuvora_titleposition" formatted="false">"Θέση τίτλου"</string>
+    <string name="nuvora_dark" formatted="false">"Σκούρο"</string>
+    <string name="nuvora_light" formatted="false">"Ανοιχτό"</string>
+    <string name="nuvora_system" formatted="false">"Σύστημα"</string>
+    <string name="nuvora_home" formatted="false">"Αρχική"</string>
+    <string name="nuvora_search" formatted="false">"Αναζήτηση"</string>
+    <string name="nuvora_explore" formatted="false">"Εξερεύνηση"</string>
+    <string name="nuvora_library" formatted="false">"Βιβλιοθήκη"</string>
+    <string name="nuvora_enabled" formatted="false">"Ενεργοποιημένο"</string>
+    <string name="nuvora_disabled" formatted="false">"Απενεργοποιημένο"</string>
+    <string name="nuvora_cancel" formatted="false">"Ακύρωση"</string>
+    <string name="nuvora_save" formatted="false">"Αποθήκευση"</string>
+    <string name="nuvora_appdata" formatted="false">"Δεδομένα εφαρμογής"</string>
+    <string name="nuvora_about" formatted="false">"Σχετικά"</string>
+    <string name="nuvora_player" formatted="false">"Πρόγραμμα αναπαραγωγής"</string>
+    <string name="nuvora_close" formatted="false">"Κλείσιμο"</string>
+    <string name="nuvora_languagename" formatted="false">"Ελληνικά"</string>
+</resources>
