@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automaticky"</string>
+    <string name="ui_action_off">"Vyp"</string>
+    <string name="ui_action_on">"Zap"</string>
+    <string name="ui_action_pause">"Pozastavit"</string>
+    <string name="ui_action_resume">"Obnovit"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Hardwarové dekódování"</string>
+    <string name="ui_download_notification_completed">"Staženo"</string>
+    <string name="ui_download_notification_paused_action">"Pozastavit"</string>
+    <string name="ui_download_notification_running">"Stahování"</string>
+    <string name="ui_error_message">"Chyba: %1$s"</string>
+    <string name="ui_gesture_brightness">"Jas"</string>
+    <string name="ui_gesture_none">"Nic"</string>
+    <string name="ui_gesture_volume">"Hlasitost"</string>
+    <string name="ui_named_extension_settings">"Nastavení %1$s"</string>
+    <string name="ui_player_next_episode">"Další"</string>
+    <string name="ui_player_source_title">"Zdroje"</string>
+    <string name="ui_player_subtitles_title">"Titulky"</string>
+    <string name="ui_player_tracks_title">"Stopy"</string>
+    <string name="ui_quality_any">"Žádná preference"</string>
+    <string name="ui_remove_repo_question">"Odstranit %1$s?"</string>
+    <string name="ui_resize_fit">"Přizpůsobit"</string>
+    <string name="ui_resize_stretch">"Roztáhnout"</string>
+    <string name="ui_resize_zoom">"Přiblížit"</string>
+    <string name="ui_season_name">"Řada %1$d: %2$s"</string>
+    <string name="ui_season_number">"%1$d. řada"</string>
+    <string name="ui_loading">"Načítání..."</string>
+</resources>

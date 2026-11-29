@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Nastavení"</string>
+    <string name="nuvora_general" formatted="false">"Obecné"</string>
+    <string name="nuvora_apptheme" formatted="false">"Motiv aplikace"</string>
+    <string name="nuvora_language" formatted="false">"Jazyk"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Výchozí domovská obrazovka"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Zaznamenávat historii sledování"</string>
+    <string name="nuvora_titleposition" formatted="false">"Pozice názvu"</string>
+    <string name="nuvora_dark" formatted="false">"Tmavý"</string>
+    <string name="nuvora_light" formatted="false">"Světlý"</string>
+    <string name="nuvora_system" formatted="false">"Systém"</string>
+    <string name="nuvora_home" formatted="false">"Domů"</string>
+    <string name="nuvora_search" formatted="false">"Hledat"</string>
+    <string name="nuvora_explore" formatted="false">"Prozkoumat"</string>
+    <string name="nuvora_library" formatted="false">"Knihovna"</string>
+    <string name="nuvora_enabled" formatted="false">"Povoleno"</string>
+    <string name="nuvora_disabled" formatted="false">"Zakázáno"</string>
+    <string name="nuvora_cancel" formatted="false">"Zrušit"</string>
+    <string name="nuvora_save" formatted="false">"Uložit"</string>
+    <string name="nuvora_appdata" formatted="false">"Data aplikace"</string>
+    <string name="nuvora_about" formatted="false">"O aplikaci"</string>
+    <string name="nuvora_player" formatted="false">"Přehrávač"</string>
+    <string name="nuvora_close" formatted="false">"Zavřít"</string>
+    <string name="nuvora_languagename" formatted="false">"Čeština"</string>
+</resources>
