@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"ছেটিংছ"</string>
+    <string name="nuvora_general" formatted="false">"সাধাৰণ"</string>
+    <string name="nuvora_apptheme" formatted="false">"এপ থীম"</string>
+    <string name="nuvora_language" formatted="false">"ভাষা"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"ডিফৰ্ট হোম স্ক্ৰীণ"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"চোৱা ইতিহাস ৰেকৰ্ড কৰক"</string>
+    <string name="nuvora_titleposition" formatted="false">"শিৰোনামৰ অৱস্থান"</string>
+    <string name="nuvora_dark" formatted="false">"ডার্ক"</string>
+    <string name="nuvora_light" formatted="false">"লাইট"</string>
+    <string name="nuvora_system" formatted="false">"ছিষ্টেম"</string>
+    <string name="nuvora_home" formatted="false">"গৃহ"</string>
+    <string name="nuvora_search" formatted="false">"সন্ধান কৰক"</string>
+    <string name="nuvora_explore" formatted="false">"অণ্বেষণ"</string>
+    <string name="nuvora_library" formatted="false">"পুথিভঁৰাল"</string>
+    <string name="nuvora_enabled" formatted="false">"সক্ষম"</string>
+    <string name="nuvora_disabled" formatted="false">"অক্ষম"</string>
+    <string name="nuvora_cancel" formatted="false">"বাতিল কৰক"</string>
+    <string name="nuvora_save" formatted="false">"সংৰক্ষণ কৰক"</string>
+    <string name="nuvora_appdata" formatted="false">"এপ তথ্য"</string>
+    <string name="nuvora_about" formatted="false">"বিষয়ে"</string>
+    <string name="nuvora_player" formatted="false">"প্লেয়াৰ"</string>
+    <string name="nuvora_close" formatted="false">"বন্ধ কৰক"</string>
+    <string name="nuvora_languagename" formatted="false">"অসমীয়া"</string>
+</resources>
