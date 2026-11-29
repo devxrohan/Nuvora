@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automatica"</string>
+    <string name="ui_action_off">"OFF"</string>
+    <string name="ui_action_on">"ON"</string>
+    <string name="ui_action_pause">"Pausa"</string>
+    <string name="ui_action_resume">"Riprendi"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Decodifica hardware"</string>
+    <string name="ui_download_notification_completed">"Scaricato"</string>
+    <string name="ui_download_notification_paused_action">"Pausa"</string>
+    <string name="ui_download_notification_running">"Scaricamento"</string>
+    <string name="ui_error_message">"Errore: %1$s"</string>
+    <string name="ui_gesture_brightness">"Luminosità"</string>
+    <string name="ui_gesture_none">"Nessuno"</string>
+    <string name="ui_gesture_volume">"Volume"</string>
+    <string name="ui_named_extension_settings">"Impostazioni %1$s"</string>
+    <string name="ui_player_next_episode">"Successivo"</string>
+    <string name="ui_player_source_title">"Fonti"</string>
+    <string name="ui_player_subtitles_title">"Sottotitoli"</string>
+    <string name="ui_player_tracks_title">"Tracce"</string>
+    <string name="ui_quality_any">"Qualsiasi (nessuna preferenza)"</string>
+    <string name="ui_remove_repo_question">"Rimuovere %1$s?"</string>
+    <string name="ui_resize_fit">"Adatta"</string>
+    <string name="ui_resize_stretch">"Allunga"</string>
+    <string name="ui_resize_zoom">"Zoom"</string>
+    <string name="ui_season_name">"Stagione %1$d: %2$s"</string>
+    <string name="ui_season_number">"Stagione %1$d"</string>
+    <string name="ui_loading">"Caricamento..."</string>
+</resources>
