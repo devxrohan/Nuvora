@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"آٹو"</string>
+    <string name="ui_action_off">"آف"</string>
+    <string name="ui_action_on">"آن"</string>
+    <string name="ui_action_pause">"روکیں"</string>
+    <string name="ui_action_resume">"دوبارہ شروع کریں"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"ہارڈ ویئر ڈی کوڈنگ"</string>
+    <string name="ui_download_notification_completed">"ڈاؤن لوڈ ہو گیا"</string>
+    <string name="ui_download_notification_paused_action">"روکیں"</string>
+    <string name="ui_download_notification_running">"ڈاؤن لوڈ ہو رہا ہے"</string>
+    <string name="ui_error_message">"خرابی: %1$s"</string>
+    <string name="ui_gesture_brightness">"رائٹنس"</string>
+    <string name="ui_gesture_none">"کوئی نہیں"</string>
+    <string name="ui_gesture_volume">"والیم"</string>
+    <string name="ui_named_extension_settings">"%1$s ترتیبات"</string>
+    <string name="ui_player_next_episode">"اگلا"</string>
+    <string name="ui_player_source_title">"ذرائع"</string>
+    <string name="ui_player_subtitles_title">"سب ٹائٹلز"</string>
+    <string name="ui_player_tracks_title">"ٹریکس"</string>
+    <string name="ui_quality_any">"کوئی بھی (کوئی ترجیح نہیں)"</string>
+    <string name="ui_remove_repo_question">"%1$s ہٹائیں؟"</string>
+    <string name="ui_resize_fit">"فٹ"</string>
+    <string name="ui_resize_stretch">"اسٹریچ"</string>
+    <string name="ui_resize_zoom">"زوم"</string>
+    <string name="ui_season_name">"سیزن %1$d: %2$s"</string>
+    <string name="ui_season_number">"سیزن %1$d"</string>
+    <string name="ui_loading">"لوڈ ہو رہا ہے..."</string>
+</resources>
