@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Iestatījumi"</string>
+    <string name="nuvora_general" formatted="false">"Vispārīgi"</string>
+    <string name="nuvora_apptheme" formatted="false">"Lietotnes motīvs"</string>
+    <string name="nuvora_language" formatted="false">"Valoda"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Noklusējuma sākuma ekrāns"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Ierakstīt skatīšanās vēsturi"</string>
+    <string name="nuvora_titleposition" formatted="false">"Nosaukuma novietojums"</string>
+    <string name="nuvora_dark" formatted="false">"Tumšs"</string>
+    <string name="nuvora_light" formatted="false">"Gaišs"</string>
+    <string name="nuvora_system" formatted="false">"Sistēmas"</string>
+    <string name="nuvora_home" formatted="false">"Sākums"</string>
+    <string name="nuvora_search" formatted="false">"Meklēt"</string>
+    <string name="nuvora_explore" formatted="false">"Izpētīt"</string>
+    <string name="nuvora_library" formatted="false">"Bibliotēka"</string>
+    <string name="nuvora_enabled" formatted="false">"Iespējots"</string>
+    <string name="nuvora_disabled" formatted="false">"Atspējots"</string>
+    <string name="nuvora_cancel" formatted="false">"Atcelt"</string>
+    <string name="nuvora_save" formatted="false">"Saglabāt"</string>
+    <string name="nuvora_appdata" formatted="false">"Lietotnes dati"</string>
+    <string name="nuvora_about" formatted="false">"Par lietotni"</string>
+    <string name="nuvora_player" formatted="false">"Atskaņotājs"</string>
+    <string name="nuvora_close" formatted="false">"Aizvērt"</string>
+    <string name="nuvora_languagename" formatted="false">"Latviešu"</string>
+</resources>

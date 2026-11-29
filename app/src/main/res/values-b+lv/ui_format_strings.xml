@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automātiski"</string>
+    <string name="ui_action_off">"Izslēgts"</string>
+    <string name="ui_action_on">"Ieslēgts"</string>
+    <string name="ui_action_pause">"Pauzēt"</string>
+    <string name="ui_action_resume">"Atsākt"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Aparatūras dekodēšana"</string>
+    <string name="ui_download_notification_completed">"Lejupielādēts"</string>
+    <string name="ui_download_notification_paused_action">"Pauzēt"</string>
+    <string name="ui_download_notification_running">"Lejupielādē"</string>
+    <string name="ui_error_message">"Kļūda: %1$s"</string>
+    <string name="ui_gesture_brightness">"Spilgtums"</string>
+    <string name="ui_gesture_none">"Neviens"</string>
+    <string name="ui_gesture_volume">"Skaļums"</string>
+    <string name="ui_named_extension_settings">"%1$s iestatījumi"</string>
+    <string name="ui_player_next_episode">"Nākamais"</string>
+    <string name="ui_player_source_title">"Avoti"</string>
+    <string name="ui_player_subtitles_title">"Subtitri"</string>
+    <string name="ui_player_tracks_title">"Celiņi"</string>
+    <string name="ui_quality_any">"Jebkura (bez preferences)"</string>
+    <string name="ui_remove_repo_question">"Vai noņemt %1$s?"</string>
+    <string name="ui_resize_fit">"Ietilpināt"</string>
+    <string name="ui_resize_stretch">"Izstiept"</string>
+    <string name="ui_resize_zoom">"Tuvināt"</string>
+    <string name="ui_season_name">"%1$d. sezona: %2$s"</string>
+    <string name="ui_season_number">"%1$d. sezona"</string>
+    <string name="ui_loading">"Ielādē..."</string>
+</resources>
