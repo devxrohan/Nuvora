@@ -1,0 +1,5 @@
+<resources>
+    <string name="ui_catalog_titles_hidden">छिपाएँ</string>
+    <string name="nuvora_title_below">पोस्टर के नीचे</string>
+    <string name="nuvora_title_overlay">पोस्टर के अंदर</string>
+</resources>

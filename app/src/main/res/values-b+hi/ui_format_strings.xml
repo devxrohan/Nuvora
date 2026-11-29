@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"स्वतः"</string>
+    <string name="ui_action_off">"बंद"</string>
+    <string name="ui_action_on">"चालू"</string>
+    <string name="ui_action_pause">"रोकें"</string>
+    <string name="ui_action_resume">"फिर से शुरू करें"</string>
+    <string name="ui_app_watchlist_empty">"देखने की सूची खाली है"</string>
+    <string name="ui_app_watchlist_empty_filter">"इस श्रेणी में कोई फ़िल्म या शो सेव नहीं है"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_connect_account">"%1$s खाता जोड़ें"</string>
+    <string name="ui_decode_hardware">"हार्डवेयर डिकोडिंग"</string>
+    <string name="ui_decode_hardware_first">"हार्डवेयर को प्राथमिकता दें"</string>
+    <string name="ui_decode_software_first">"सॉफ़्टवेयर को प्राथमिकता दें"</string>
+    <string name="ui_download_empty">"कोई डाउनलोड नहीं है"</string>
+    <string name="ui_download_notification_completed">"डाउनलोड किया गया"</string>
+    <string name="ui_download_notification_paused_action">"रोकें"</string>
+    <string name="ui_download_notification_running">"डाउनलोड हो रहा है"</string>
+    <string name="ui_download_queue_empty">"डाउनलोड कतार खाली है"</string>
+    <string name="ui_download_remove_many_prompt">"%1$d डाउनलोड हटाएँ?"</string>
+    <string name="ui_download_remove_prompt">"यह डाउनलोड हटाएँ?"</string>
+    <string name="ui_download_storage_summary">"%1$s डाउनलोड · %2$s उपलब्ध"</string>
+    <string name="ui_error_message">"त्रुटि: %1$s"</string>
+    <string name="ui_extension_uninstall_prompt">"%1$s अनइंस्टॉल करें?"</string>
+    <string name="ui_gesture_brightness">"ब्राइटनेस"</string>
+    <string name="ui_gesture_none">"कोई नहीं"</string>
+    <string name="ui_gesture_volume">"आवाज़"</string>
+    <string name="ui_named_extension_settings">"%1$s सेटिंग्स"</string>
+    <string name="ui_newest_first">"नए पहले"</string>
+    <string name="ui_oldest_first">"पुराने पहले"</string>
+    <string name="ui_player_audio_title">"ऑडियो"</string>
+    <string name="ui_player_next_episode">"अगला"</string>
+    <string name="ui_player_source_title">"स्रोत"</string>
+    <string name="ui_player_subtitles_title">"उपशीर्षक"</string>
+    <string name="ui_player_tracks_title">"ट्रैक"</string>
+    <string name="ui_quality_any">"कोई भी (कोई प्राथमिकता नहीं)"</string>
+    <string name="ui_quality_at_or_above">"चुनी हुई क्वालिटी या उससे ऊपर"</string>
+    <string name="ui_quality_at_or_below">"चुनी हुई क्वालिटी या उससे नीचे"</string>
+    <string name="ui_quality_sort">"सिर्फ़ क्रम बदलें"</string>
+    <string name="ui_remove_repo_question">"%1$s हटाएँ?"</string>
+    <string name="ui_resize_fit">"फिट"</string>
+    <string name="ui_resize_stretch">"स्ट्रेच"</string>
+    <string name="ui_resize_zoom">"ज़ूम"</string>
+    <string name="ui_resume_from_position">"%1$s से फिर शुरू करें"</string>
+    <string name="ui_season_episode">"S%1$d E%2$d"</string>
+    <string name="ui_season_name">"सीजन %1$d: %2$s"</string>
+    <string name="ui_season_number">"सीजन %1$d"</string>
+    <string name="ui_seconds_count">"%1$d सेकंड"</string>
+    <string name="ui_selected_count">"%1$d चुने गए"</string>
+    <plurals name="ui_title_count">
+        <item quantity="one">%d फ़िल्म या शो</item>
+        <item quantity="other">%d फ़िल्में या शो</item>
+    </plurals>
+    <plurals name="ui_episode_count">
+        <item quantity="one">%d एपिसोड</item>
+        <item quantity="other">%d एपिसोड</item>
+    </plurals>
+    <string name="ui_loading">"लोड हो रहा है..."</string>
+</resources>
