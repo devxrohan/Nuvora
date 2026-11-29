@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"الإعدادات"</string>
+    <string name="nuvora_general" formatted="false">"عام"</string>
+    <string name="nuvora_apptheme" formatted="false">"مظهر التطبيق"</string>
+    <string name="nuvora_language" formatted="false">"اللغة"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"الشاشة الرئيسية الافتراضية"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"سجل المشاهدة"</string>
+    <string name="nuvora_titleposition" formatted="false">"موضع العنوان"</string>
+    <string name="nuvora_dark" formatted="false">"داكن"</string>
+    <string name="nuvora_light" formatted="false">"فاتح"</string>
+    <string name="nuvora_system" formatted="false">"النظام"</string>
+    <string name="nuvora_home" formatted="false">"الرئيسية"</string>
+    <string name="nuvora_search" formatted="false">"بحث"</string>
+    <string name="nuvora_explore" formatted="false">"استكشاف"</string>
+    <string name="nuvora_library" formatted="false">"المكتبة"</string>
+    <string name="nuvora_enabled" formatted="false">"مفعل"</string>
+    <string name="nuvora_disabled" formatted="false">"معطل"</string>
+    <string name="nuvora_cancel" formatted="false">"إلغاء"</string>
+    <string name="nuvora_save" formatted="false">"حفظ"</string>
+    <string name="nuvora_appdata" formatted="false">"بيانات التطبيق"</string>
+    <string name="nuvora_about" formatted="false">"حول"</string>
+    <string name="nuvora_player" formatted="false">"المشغل"</string>
+    <string name="nuvora_close" formatted="false">"إغلاق"</string>
+    <string name="nuvora_languagename" formatted="false">"العربية"</string>
+</resources>
