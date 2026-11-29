@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"설정"</string>
+    <string name="nuvora_general" formatted="false">"일반"</string>
+    <string name="nuvora_apptheme" formatted="false">"앱 테마"</string>
+    <string name="nuvora_language" formatted="false">"언어"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"기본 홈 화면"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"시청 기록 남기기"</string>
+    <string name="nuvora_titleposition" formatted="false">"제목 위치"</string>
+    <string name="nuvora_dark" formatted="false">"다크 모드"</string>
+    <string name="nuvora_light" formatted="false">"라이트 모드"</string>
+    <string name="nuvora_system" formatted="false">"시스템 설정"</string>
+    <string name="nuvora_home" formatted="false">"홈"</string>
+    <string name="nuvora_search" formatted="false">"검색"</string>
+    <string name="nuvora_explore" formatted="false">"탐색"</string>
+    <string name="nuvora_library" formatted="false">"라이브러리"</string>
+    <string name="nuvora_enabled" formatted="false">"활성화됨"</string>
+    <string name="nuvora_disabled" formatted="false">"비활성화됨"</string>
+    <string name="nuvora_cancel" formatted="false">"취소"</string>
+    <string name="nuvora_save" formatted="false">"저장"</string>
+    <string name="nuvora_appdata" formatted="false">"앱 데이터"</string>
+    <string name="nuvora_about" formatted="false">"정보"</string>
+    <string name="nuvora_player" formatted="false">"플레이어"</string>
+    <string name="nuvora_close" formatted="false">"닫기"</string>
+    <string name="nuvora_languagename" formatted="false">"한국어"</string>
+</resources>

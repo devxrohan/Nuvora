@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"자동"</string>
+    <string name="ui_action_off">"꺼짐"</string>
+    <string name="ui_action_on">"켜짐"</string>
+    <string name="ui_action_pause">"일시 중지"</string>
+    <string name="ui_action_resume">"재개"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"하드웨어 디코딩"</string>
+    <string name="ui_download_notification_completed">"다운로드됨"</string>
+    <string name="ui_download_notification_paused_action">"일시 중지"</string>
+    <string name="ui_download_notification_running">"다운로드 중"</string>
+    <string name="ui_error_message">"오류: %1$s"</string>
+    <string name="ui_gesture_brightness">"밝기"</string>
+    <string name="ui_gesture_none">"없음"</string>
+    <string name="ui_gesture_volume">"음량"</string>
+    <string name="ui_named_extension_settings">"%1$s 설정"</string>
+    <string name="ui_player_next_episode">"다음"</string>
+    <string name="ui_player_source_title">"소스"</string>
+    <string name="ui_player_subtitles_title">"자막"</string>
+    <string name="ui_player_tracks_title">"트랙"</string>
+    <string name="ui_quality_any">"선택 안 함"</string>
+    <string name="ui_remove_repo_question">"%1$s 저장소를 제거하시겠습니까?"</string>
+    <string name="ui_resize_fit">"맞추기"</string>
+    <string name="ui_resize_stretch">"늘리기"</string>
+    <string name="ui_resize_zoom">"확대"</string>
+    <string name="ui_season_name">"시즌 %1$d: %2$s"</string>
+    <string name="ui_season_number">"시즌 %1$d"</string>
+    <string name="ui_loading">"로딩 중..."</string>
+</resources>
