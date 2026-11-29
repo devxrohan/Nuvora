@@ -53,8 +53,8 @@ export function releasePackages(release) {
   return packages;
 }
 
-export function recommendedPackage(device, packages, selectedAbi) {
+export function recommendedPackage(device, packages) {
   if (device.unsupported) return undefined;
-  const abi = selectedAbi || device.abi;
-  return abi && packages.has(abi) ? abi : undefined;
+  if (device.abi && packages.has(device.abi)) return device.abi;
+  return packages.has('universal') ? 'universal' : undefined;
 }

@@ -1,9 +1,15 @@
-import { abiNames, classifyDevice, minimumAndroid, recommendedPackage, releasePackages } from './device.mjs?v=2';
+import { abiNames, classifyDevice, minimumAndroid, recommendedPackage, releasePackages } from './device.mjs?v=3';
 
 const releaseApi = 'https://api.github.com/repos/devxrohan/Nuvora/releases/latest';
 const callToAction = document.querySelector('#download');
-const picker = document.querySelector('#apk-architecture');
-const preferenceKey = 'nuvora.downloadArchitecture';
+const downloadInfo = document.querySelector('#download-info');
+const fallback = { href: callToAction.href, info: downloadInfo.textContent };
+callToAction.removeAttribute('href');
+callToAction.setAttribute('aria-disabled', 'true');
+callToAction.textContent = 'Preparing download…';
+downloadInfo.textContent = 'Checking for a compatible build.';
+const size = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+const fileSize = asset => size.format(asset.size / 1048576) + ' MiB';
 
 async function identifyDevice() {
   const data = navigator.userAgentData;
@@ -34,7 +40,7 @@ async function latestRelease() {
     if (!response.ok) throw new Error('Release feed unavailable');
     const release = await response.json();
     const packages = releasePackages(release);
-    return { release, packages, message: packages.size ? release.tag_name : 'No signed APKs are listed yet.' };
+    return { packages, message: packages.size ? release.tag_name : 'No signed APKs are listed yet.' };
   } catch {
     return { message: 'Release information is unavailable. Check GitHub for updates.' };
   } finally {
@@ -45,7 +51,7 @@ async function latestRelease() {
 function showDevice(device) {
   const output = document.querySelector('#device');
   if (!device.android) {
-    output.textContent = 'Choose the architecture of the Android device you’re downloading for.';
+    output.textContent = 'Download for an Android phone, tablet, or TV.';
     return;
   }
   const platform = device.tv ? 'Android TV / Fire TV' : 'Android';
@@ -53,7 +59,7 @@ function showDevice(device) {
   if (device.unsupported) {
     output.textContent = platform + version + ' · Requires Android ' + minimumAndroid + '.0 or newer.';
   } else {
-    output.textContent = platform + version + ' · ' + (device.abi ? abiNames[device.abi] + ' detected' : 'Choose your architecture below');
+    output.textContent = device.abi ? platform + version + ' · ' + abiNames[device.abi] : platform + version;
   }
 }
 
@@ -61,46 +67,40 @@ const devicePromise = identifyDevice().then(device => { showDevice(device); retu
 const [device, listing] = await Promise.all([devicePromise, latestRelease()]);
 document.querySelector('#release').textContent = listing.message;
 const packages = listing.packages ?? new Map();
-const size = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
-const rows = [...document.querySelectorAll('[data-abi]')];
-for (const row of rows) {
+const recommendation = recommendedPackage(device, packages);
+for (const row of document.querySelectorAll('[data-abi]')) {
   const abi = row.dataset.abi;
   const asset = packages.get(abi);
   const placeholder = row.querySelector('[data-action]');
   if (!asset) {
-    placeholder.textContent = packages.size ? 'Unavailable in this release' : 'Awaiting release';
+    placeholder.textContent = packages.size ? 'Unavailable in this release' : 'See GitHub Releases';
     continue;
   }
   const link = document.createElement('a');
   link.className = 'button';
   link.href = asset.browser_download_url;
-  link.textContent = 'Download · ' + size.format(asset.size / 1048576) + ' MiB';
+  link.textContent = 'Download · ' + fileSize(asset);
   link.setAttribute('aria-label', 'Download ' + abiNames[abi] + ' APK');
   placeholder.replaceWith(link);
+  row.classList.toggle('recommended', abi === recommendation);
 }
 
-function applySelection() {
-  const recommendation = recommendedPackage(device, packages, picker.value);
-  for (const row of rows) row.classList.toggle('recommended', row.dataset.abi === recommendation);
-  callToAction.href = packages.get(recommendation)?.browser_download_url ?? '#packages';
-  callToAction.textContent = recommendation ? 'Download ' + abiNames[recommendation] : 'Choose an APK';
+const recommendedAsset = packages.get(recommendation);
+if (device.unsupported) {
+  callToAction.textContent = 'Requires Android ' + minimumAndroid + '.0+';
+  downloadInfo.textContent = 'Open the download page on a supported device.';
+} else if (recommendedAsset) {
+  callToAction.href = recommendedAsset.browser_download_url;
+  downloadInfo.textContent = abiNames[recommendation] + ' APK · ' + fileSize(recommendedAsset);
+} else if (packages.size === 0) {
+  callToAction.href = fallback.href;
+  downloadInfo.textContent = fallback.info;
+} else {
+  callToAction.href = '#packages';
+  downloadInfo.textContent = 'See the builds available in this release.';
 }
 
-if (!device.abi) {
-  try {
-    const savedAbi = localStorage.getItem(preferenceKey);
-    if (packages.has(savedAbi)) picker.value = savedAbi;
-  } catch {
-    // The picker still works when local storage is unavailable.
-  }
+if (!device.unsupported) {
+  callToAction.removeAttribute('aria-disabled');
+  callToAction.textContent = recommendedAsset || packages.size === 0 ? 'Download for Android' : 'View downloads';
 }
-picker.addEventListener('change', () => {
-  try {
-    if (picker.value) localStorage.setItem(preferenceKey, picker.value);
-    else localStorage.removeItem(preferenceKey);
-  } catch {
-    // The current choice still applies for this visit.
-  }
-  applySelection();
-});
-applySelection();

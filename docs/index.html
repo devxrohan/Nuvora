@@ -7,13 +7,13 @@
   <meta name="description" content="Find the right Nuvora APK for Android or Android TV.">
   <title>Download Nuvora for Android</title>
   <link rel="icon" href="./assets/mark.png">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs?v=2"></script>
+  <link rel="stylesheet" href="./style.css?v=3">
+  <script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body>
   <header class="header shell">
     <a class="brand" href="./"><img src="./assets/mark.png" width="34" height="34" alt=""><span>Nuvora</span></a>
-    <nav aria-label="Main"><a href="#packages">APK options</a><a href="https://github.com/devxrohan/Nuvora">GitHub</a></nav>
+    <nav aria-label="Main"><a href="#packages">Other builds</a><a href="https://github.com/devxrohan/Nuvora">GitHub</a></nav>
   </header>
   <main>
     <section class="hero shell" aria-labelledby="title">
@@ -21,9 +21,10 @@
         <h1 id="title">Download<br>Nuvora.</h1>
         <p>A native media center for Android phones, tablets, and TV.</p>
         <div class="actions">
-          <a class="button primary" id="download" href="#packages">Choose an APK</a>
-          <a class="text-link" href="https://github.com/devxrohan/Nuvora/releases">Release notes</a>
+          <a class="button primary" id="download" href="https://github.com/devxrohan/Nuvora/releases/download/v1.0.0/Nuvora-1.0.0-universal.apk" aria-describedby="download-info">Download for Android</a>
+          <a class="text-link" href="#packages">Other builds</a>
         </div>
+        <p id="download-info" class="download-info" aria-live="polite">Nuvora 1.0.0 · Universal APK · 136.6 MiB</p>
       </div>
       <div class="artwork" aria-hidden="true">
         <div class="tv"><img src="./assets/mark.png" width="224" height="224" alt=""></div>
@@ -32,28 +33,13 @@
     </section>
     <section class="availability shell" aria-label="Device and release information">
       <div><p class="label">Your device</p><p id="device" role="status">Checking device compatibility…</p></div>
-      <div><p class="label">Latest stable release</p><p id="release" role="status">Checking GitHub Releases…</p></div>
+      <div><p class="label">Latest stable release</p><p id="release" role="status">Checking GitHub Releases…</p><a class="text-link" href="https://github.com/devxrohan/Nuvora/releases">Release notes</a></div>
     </section>
     <section class="packages shell" id="packages" aria-labelledby="packages-title">
       <div class="section-heading">
-        <h2 id="packages-title">APK options</h2>
-        <p>Requires Android 8.0 or later. Select an architecture to choose a download for this or another device.</p>
+        <h2 id="packages-title">Other builds</h2>
+        <p>Requires Android 8.0 or later. Use these links if you’re downloading for another device or already know its architecture.</p>
       </div>
-      <div class="package-picker">
-        <label for="apk-architecture">Device architecture</label>
-        <select id="apk-architecture">
-          <option value="">Auto-detect</option>
-          <option value="arm64-v8a">ARM64 (arm64-v8a)</option>
-          <option value="armeabi-v7a">ARM 32-bit (armeabi-v7a)</option>
-          <option value="x86_64">Intel / AMD 64-bit (x86_64)</option>
-          <option value="x86">Intel 32-bit (x86)</option>
-          <option value="universal">Universal</option>
-        </select>
-      </div>
-      <details class="architecture-help">
-        <summary>How to check your architecture</summary>
-        <p>If you already use ADB, run <code>adb shell getprop ro.product.cpu.abilist</code> and select the first listed architecture. Universal works if you’re unsure.</p>
-      </details>
       <div id="package-list">
         <div class="package" data-abi="arm64-v8a"><div><h3>ARM64</h3><p>Most recent Android phones and ARM-based TVs</p></div><span data-action>Checking release…</span></div>
         <div class="package" data-abi="armeabi-v7a"><div><h3>ARM 32-bit</h3><p>Devices running a 32-bit ARM version of Android</p></div><span data-action>Checking release…</span></div>
