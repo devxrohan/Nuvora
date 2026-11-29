@@ -1,0 +1,284 @@
+package com.devxrohan.nuvora
+
+import dev.devxrohan.cs3engine.android.ProviderEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+
+internal data class ProviderRef(
+    val name: String,
+    val file: File,
+    val hasHome: Boolean = true,
+    val kinds: Set<MediaKind> = emptySet(),
+    val homeSections: List<String> = emptyList(),
+    val iconUrl: String? = null,
+    val contentTypes: Set<String> = emptySet(),
+    val sequentialHomeDelayMs: Long? = null,
+    val language: String? = null,
+) {
+    val key get() = "${file.name}:$name"
+    fun params() = JSONObject().put("provider", name).put("plugin", file.absolutePath)
+}
+
+internal data class ProviderTitle(val provider: ProviderRef, val name: String, val url: String, val poster: String?, val kind: MediaKind, val year: Int? = null, val contentType: String? = null, val posterHeaders: Map<String, String> = emptyMap()) {
+    val key get() = "${provider.key}:$url"
+    fun watchlistItem() = MediaItem(name.ifBlank { provider.name }, url, poster.orEmpty(), kind = kind, provider = provider.name,
+        year = year, source = "cloudstream", headers = posterHeaders, syncData = mapOf("providerKey" to provider.key) + contentTypeMetadata())
+    fun contentTypeMetadata() = contentType?.let { mapOf("providerContentType" to it) }.orEmpty()
+}
+
+private val releaseYearPattern = Regex("""\b(?:18|19|20|21)\d{2}\b""")
+
+private fun JSONObject.providerReleaseYear(): Int? =
+    sequenceOf("year", "releaseYear", "releaseDate", "firstAirDate")
+        .mapNotNull { key -> text(key)?.let { releaseYearPattern.find(it)?.value?.toInt() } }
+        .firstOrNull()
+
+internal data class ProviderSection(val name: String, val titles: List<ProviderTitle>, val id: String = name)
+internal data class ProviderTitleDetail(val title: ProviderTitle, val item: MediaItem, val movieData: String?)
+
+internal class ProviderCatalog(
+    private val engine: ProviderEngine,
+    private val heroCache: android.content.SharedPreferences,
+    homeStorage: android.content.SharedPreferences,
+    private val versionOf: (ProviderRef) -> Long = { it.file.lastModified() },
+) {
+    private val homeCache = ProviderHomeCache(System::currentTimeMillis, ttlMs = 15 * 60_000L,
+        storage = homeStorage, versionOf = versionOf)
+    private data class DetailCacheEntry(val until: Long, val modified: Long, val value: ProviderTitleDetail)
+    private val detailsCache = android.util.LruCache<String, DetailCacheEntry>(20)
+    private data class ProviderRequest(val provider: String, val version: Long, val value: String)
+    private data class Timed<T>(val until: Long, val result: T)
+    private val detailRequests = RequestCoalescer<ProviderRequest, ProviderTitleDetail>()
+    private val searches = RequestCoalescer<ProviderRequest, List<ProviderTitle>>()
+    private val searchCache = android.util.LruCache<ProviderRequest, Timed<List<ProviderTitle>>>(120)
+    private val linkRequests = RequestCoalescer<ProviderRequest, List<StreamResult>>()
+    private val linkCache = android.util.LruCache<ProviderRequest, Timed<List<StreamResult>>>(65)
+    private val emptySources = android.util.LruCache<ProviderRequest, Long>(65)
+    private val heroLocks = List(8) { kotlinx.coroutines.sync.Mutex() }
+
+    fun cachedHero(title: ProviderTitle): CatalogHeroSlide? {
+        val record = heroCache.getString(title.key, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
+        if (record.optLong("modified") != versionOf(title.provider) ||
+            System.currentTimeMillis() - record.optLong("savedAt") !in 0..86_400_000L) return null
+        val labels = record.optJSONArray("labels")
+        val metadata = (0 until (labels?.length() ?: 0)).mapNotNull { labels?.optString(it)?.takeIf(String::isNotBlank) }
+        return CatalogHeroSlide(record.optString("name", title.name), record.text("backdrop") ?: title.poster, metadata, record.text("logo"), record.stringMap("headers").ifEmpty { title.posterHeaders })
+    }
+
+    suspend fun hero(title: ProviderTitle): CatalogHeroSlide =
+        heroLocks[(title.key.hashCode() and Int.MAX_VALUE) % heroLocks.size].withLock {
+            cachedHero(title)?.let { return@withLock it }
+            val version = versionOf(title.provider)
+            val item = details(title).item
+            val year = item.year ?: title.year
+            val tags = listOfNotNull(year?.toString()) + item.tags.take(3)
+            val name = item.title.ifBlank { title.name.ifBlank { title.provider.name } }
+            val backdrop = item.bannerUrl ?: title.poster ?: item.posterUrl.takeIf(String::isNotBlank)
+            val headers = if (backdrop == title.poster) title.posterHeaders.ifEmpty { item.headers } else item.headers
+            val now = System.currentTimeMillis()
+            val record = JSONObject().put("name", name).put("labels", JSONArray(tags)).put("backdrop", backdrop)
+                .put("logo", item.logoUrl).put("headers", JSONObject(headers))
+                .put("savedAt", now).put("modified", version)
+            synchronized(heroCache) {
+                val entries = heroCache.all
+                val editor = heroCache.edit()
+                if (entries.size >= 128 && title.key !in entries) {
+                    entries.minByOrNull { (_, value) ->
+                        runCatching { JSONObject(value as String).optLong("savedAt") }.getOrDefault(0L)
+                    }?.let { editor.remove(it.key) }
+                }
+                editor.putString(title.key, record.toString()).apply()
+            }
+            CatalogHeroSlide(name, backdrop, tags, item.logoUrl, headers)
+        }
+
+    suspend fun cachedHome(provider: ProviderRef): List<ProviderSection>? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { homeCache.read(provider, allowStale = true) }
+
+    suspend fun home(
+        provider: ProviderRef,
+        refresh: Boolean = false,
+        onSections: (List<ProviderSection>) -> Unit = {},
+    ): List<ProviderSection> {
+        if (!provider.hasHome) return emptyList()
+        if (!refresh) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { homeCache.read(provider) }?.let { return it }
+        }
+        val modifiedMs = versionOf(provider)
+        val sections = collectProviderHome(provider.homeSections, onSections, provider.sequentialHomeDelayMs) { section ->
+            val replies = objectCall("mainPage", provider.params().apply {
+                if (section != null) put("section", section)
+                put("allowVerificationPage", refresh)
+            })
+                .objects("sections")
+            val rows = replies.mapNotNull { row ->
+                if (row.text("error") != null) return@mapNotNull null
+                val name = row.text("name") ?: section ?: provider.name
+                val titles = row.objects("items").mapNotNull { title(provider, it, allowMissingName = true) }
+                if (titles.isEmpty()) null else ProviderSection(name, titles)
+            }
+            val failures = replies.mapNotNull { row ->
+                row.text("error")?.let { providerFailureMessage(it, row.text("errorType")) }
+            }
+            ProviderHomeReply(rows, failures.firstOrNull())
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { homeCache.write(provider, sections, modifiedMs) }
+        return sections
+    }
+
+    suspend fun search(provider: ProviderRef, query: String): List<ProviderTitle> {
+        val key = ProviderRequest(provider.key, versionOf(provider), query.trim())
+        return searches.await(key) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            searchCache.get(key)?.takeIf { it.until > now }?.result ?: objectCall("search",
+                provider.params().put("query", key.value))
+                .objects("items").mapNotNull { title(provider, it) }.distinctBy(ProviderTitle::key)
+                .rankSearchTitles(query, ProviderTitle::name).also { results ->
+                    searchCache.put(key, Timed(now + if (results.isEmpty()) 20_000 else 120_000, results))
+                }
+        }
+    }
+
+    private val titleMatches = android.util.LruCache<ProviderMatchKey, List<ProviderTitle>>(32)
+
+    data class ProviderMatchKey(val titleKey: String, val name: String, val year: String, val providers: List<Pair<String, Long>>)
+
+    fun matchKey(title: TmdbTitle, providers: List<ProviderRef>) =
+        ProviderMatchKey(title.key, title.title, title.year, providers.map { it.key to versionOf(it) }.sortedBy { it.first })
+
+    fun cachedMatches(key: ProviderMatchKey): List<ProviderTitle>? = titleMatches.get(key)
+
+    fun storeMatches(key: ProviderMatchKey, matches: List<ProviderTitle>) {
+        titleMatches.put(key, matches)
+    }
+
+    suspend fun searchAll(
+        providers: List<ProviderRef>,
+        query: String,
+        onFailure: (index: Int, provider: ProviderRef, issue: String) -> Unit = { _, _, _ -> },
+        onResult: (index: Int, section: ProviderSection) -> Unit,
+    ) = coroutineScope {
+        val gate = Semaphore(4)
+        providers.forEachIndexed { index, provider ->
+            launch {
+                gate.withPermit {
+                    val found = try {
+                        search(provider, query)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        onFailure(index, provider, providerFailureMessage(error))
+                        return@withPermit
+                    }
+                    onResult(index, ProviderSection(provider.name, found, provider.key))
+                }
+            }
+        }
+    }
+
+    suspend fun details(title: ProviderTitle): ProviderTitleDetail {
+        val modified = versionOf(title.provider)
+        return detailRequests.await(ProviderRequest(title.provider.key, modified, title.url)) {
+            val elapsed = android.os.SystemClock.elapsedRealtime()
+            detailsCache.get(title.key)?.takeIf { it.modified == modified && elapsed < it.until }?.let { return@await it.value }
+            val data = objectCall("load", title.provider.params().put("url", title.url))
+            val episodeItems = data.objects("episodes").map { episode ->
+                MediaEpisode.from(JSONObject(episode.toString())
+                    .put("url", episode.text("data"))
+                    .put("runtime", episode.number("runTime"))
+                    .put("rating", episode.opt("score"))
+                    .put("airedAt", episode.opt("date"))
+                    .put("dubStatus", episode.text("dub")))
+            }
+            val item = MediaItem.from(JSONObject(data.toString())
+                .put("title", data.text("name") ?: title.name)
+                .put("year", data.providerReleaseYear() ?: title.year)
+                .put("description", data.text("plot"))
+                .put("provider", title.provider.name)
+                .put("source", "cloudstream")
+                .put("syncData", data.optJSONObject("syncIds"))
+                .put("headers", JSONObject(data.stringMap("posterHeaders").ifEmpty { title.posterHeaders }))
+                .put("episodes", JSONArray(episodeItems.map(MediaEpisode::json))))
+            ProviderTitleDetail(
+                title, item.copy(syncData = item.syncData + ("providerKey" to title.provider.key) + title.contentTypeMetadata()), data.text("dataUrl"),
+            ).also { detailsCache.put(title.key, DetailCacheEntry(android.os.SystemClock.elapsedRealtime() + 600_000L, modified, it)) }
+        }
+    }
+
+    suspend fun sources(title: ProviderTitle, token: String): List<StreamResult> {
+        val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
+        return linkRequests.await(key) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            linkCache.get(key)?.takeIf { it.until > now }?.result ?: resolveSources(title, token).also { results ->
+                if (results.isNotEmpty()) {
+                    val ttl = if (results.any(StreamResult::mayExpireQuickly)) 90_000L else 20 * 60_000L
+                    linkCache.put(key, Timed(android.os.SystemClock.elapsedRealtime() + ttl, results))
+                }
+            }
+        }
+    }
+
+    fun hasNoPublishedSources(title: ProviderTitle, token: String): Boolean {
+        val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
+        return (emptySources.get(key) ?: 0L) > android.os.SystemClock.elapsedRealtime()
+    }
+
+    private suspend fun resolveSources(title: ProviderTitle, token: String): List<StreamResult> {
+        val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
+        val result = objectCall("loadLinks", title.provider.params().put("data", token))
+        val links = result.objects("links")
+        if (links.isEmpty() && !result.optBoolean("fullScreen") && !result.optBoolean("completed", true)) {
+            throw ProviderIssueException(ProviderIssue.Timeout)
+        }
+        if (links.isEmpty() && !result.optBoolean("fullScreen") && result.optBoolean("completed") && result.text("error") == null) {
+            emptySources.put(key, android.os.SystemClock.elapsedRealtime() + 60_000L)
+        } else {
+            emptySources.remove(key)
+        }
+        val captions = result.objects("subtitles").mapNotNull { row ->
+            val url = row.text("url") ?: return@mapNotNull null
+            SubtitleFile(url, row.optString("lang", "Unknown"), row.text("lang"))
+        }
+        return links.mapNotNull { link ->
+            val address = link.text("url") ?: return@mapNotNull null
+            val headers = link.optJSONObject("headers") ?: JSONObject()
+            val referer = link.text("referer")
+            if (referer != null && !headers.keys().asSequence().any { it.equals("Referer", true) }) {
+                headers.put("Referer", referer)
+            }
+            val drm = link.optJSONObject("drm")
+            StreamResult.from(JSONObject(link.toString())
+                .put("url", address)
+                .put("source", link.text("name") ?: link.text("source") ?: title.provider.name)
+                .put("providerName", title.provider.name)
+                .put("headers", headers)
+                .put("subtitles", JSONArray(captions.map(SubtitleFile::json)))
+                .put("drmKid", drm?.text("kid"))
+                .put("drmKey", drm?.text("key"))
+                .put("licenseUrl", drm?.text("licenseUrl"))
+                .put("drmScheme", drm?.text("uuid"))
+                .put("drmKeyType", drm?.text("kty"))
+                .put("drmKeyRequestParameters", drm?.optJSONObject("keyRequestParameters")))
+        }.distinctBy { Triple(it.url, it.headers, it.licenseUrl) }
+    }
+
+    private suspend fun objectCall(method: String, values: JSONObject): JSONObject =
+        engine.call(method, values) as? JSONObject ?: throw IOException("Invalid provider response")
+
+    private fun title(provider: ProviderRef, data: JSONObject, allowMissingName: Boolean = false): ProviderTitle? {
+        val address = data.text("url") ?: return null
+        // Some providers return poster-only catalog cards and supply the title on the details call.
+        val name = data.text("name") ?: data.text("title") ?: if (allowMissingName) "" else return null
+        val type = data.text("type") ?: data.text("contentType")
+        return ProviderTitle(provider, name, address, data.text("posterUrl"), MediaKind.from(type), data.providerReleaseYear(), type,
+            data.stringMap("posterHeaders"))
+    }
+}
