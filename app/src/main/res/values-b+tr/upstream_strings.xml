@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Ayarlar"</string>
+    <string name="nuvora_general" formatted="false">"Genel"</string>
+    <string name="nuvora_apptheme" formatted="false">"Uygulama Teması"</string>
+    <string name="nuvora_language" formatted="false">"Dil"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Varsayılan Ana Ekran"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"İzleme Geçmişini Kaydet"</string>
+    <string name="nuvora_titleposition" formatted="false">"Başlık konumu"</string>
+    <string name="nuvora_dark" formatted="false">"Karanlık"</string>
+    <string name="nuvora_light" formatted="false">"Aydınlık"</string>
+    <string name="nuvora_system" formatted="false">"Sistem"</string>
+    <string name="nuvora_home" formatted="false">"Ana Sayfa"</string>
+    <string name="nuvora_search" formatted="false">"Ara"</string>
+    <string name="nuvora_explore" formatted="false">"Keşfet"</string>
+    <string name="nuvora_library" formatted="false">"Kütüphane"</string>
+    <string name="nuvora_enabled" formatted="false">"Etkin"</string>
+    <string name="nuvora_disabled" formatted="false">"Devre Dışı"</string>
+    <string name="nuvora_cancel" formatted="false">"İptal"</string>
+    <string name="nuvora_save" formatted="false">"Kaydet"</string>
+    <string name="nuvora_appdata" formatted="false">"Uygulama Verileri"</string>
+    <string name="nuvora_about" formatted="false">"Hakkında"</string>
+    <string name="nuvora_player" formatted="false">"Oynatıcı"</string>
+    <string name="nuvora_close" formatted="false">"Kapat"</string>
+    <string name="nuvora_languagename" formatted="false">"Türkçe"</string>
+</resources>

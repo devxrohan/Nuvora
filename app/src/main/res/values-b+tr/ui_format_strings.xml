@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Otomatik"</string>
+    <string name="ui_action_off">"Kapalı"</string>
+    <string name="ui_action_on">"Açık"</string>
+    <string name="ui_action_pause">"Duraklat"</string>
+    <string name="ui_action_resume">"Devam Et"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Donanım Dekoderi"</string>
+    <string name="ui_download_notification_completed">"İndirildi"</string>
+    <string name="ui_download_notification_paused_action">"Duraklat"</string>
+    <string name="ui_download_notification_running">"İndiriliyor"</string>
+    <string name="ui_error_message">"Hata: %1$s"</string>
+    <string name="ui_gesture_brightness">"Parlaklık"</string>
+    <string name="ui_gesture_none">"Hiçbiri"</string>
+    <string name="ui_gesture_volume">"Ses"</string>
+    <string name="ui_named_extension_settings">"%1$s Ayarları"</string>
+    <string name="ui_player_next_episode">"Sonraki"</string>
+    <string name="ui_player_source_title">"Kaynaklar"</string>
+    <string name="ui_player_subtitles_title">"Altyazılar"</string>
+    <string name="ui_player_tracks_title">"İzler"</string>
+    <string name="ui_quality_any">"Fark etmez"</string>
+    <string name="ui_remove_repo_question">"%1$s kaldırılsın mı?"</string>
+    <string name="ui_resize_fit">"Sığdır"</string>
+    <string name="ui_resize_stretch">"Uzat"</string>
+    <string name="ui_resize_zoom">"Yakınlaştır"</string>
+    <string name="ui_season_name">"Sezon %1$d: %2$s"</string>
+    <string name="ui_season_number">"Sezon %1$d"</string>
+    <string name="ui_loading">"Yükleniyor..."</string>
+</resources>
