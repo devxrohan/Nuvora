@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Pengaturan"</string>
+    <string name="nuvora_general" formatted="false">"Umum"</string>
+    <string name="nuvora_apptheme" formatted="false">"Tema Aplikasi"</string>
+    <string name="nuvora_language" formatted="false">"Bahasa"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Layar Utama Default"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Rekam Riwayat Tontonan"</string>
+    <string name="nuvora_titleposition" formatted="false">"Posisi Judul"</string>
+    <string name="nuvora_dark" formatted="false">"Gelap"</string>
+    <string name="nuvora_light" formatted="false">"Terang"</string>
+    <string name="nuvora_system" formatted="false">"Sistem"</string>
+    <string name="nuvora_home" formatted="false">"Beranda"</string>
+    <string name="nuvora_search" formatted="false">"Cari"</string>
+    <string name="nuvora_explore" formatted="false">"Jelajahi"</string>
+    <string name="nuvora_library" formatted="false">"Perpustakaan"</string>
+    <string name="nuvora_enabled" formatted="false">"Aktif"</string>
+    <string name="nuvora_disabled" formatted="false">"Nonaktif"</string>
+    <string name="nuvora_cancel" formatted="false">"Batal"</string>
+    <string name="nuvora_save" formatted="false">"Simpan"</string>
+    <string name="nuvora_appdata" formatted="false">"Data Aplikasi"</string>
+    <string name="nuvora_about" formatted="false">"Tentang"</string>
+    <string name="nuvora_player" formatted="false">"Pemutar"</string>
+    <string name="nuvora_close" formatted="false">"Tutup"</string>
+    <string name="nuvora_languagename" formatted="false">"Bahasa Indonesia"</string>
+</resources>

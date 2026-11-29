@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Otomatis"</string>
+    <string name="ui_action_off">"Mati"</string>
+    <string name="ui_action_on">"Aktif"</string>
+    <string name="ui_action_pause">"Jeda"</string>
+    <string name="ui_action_resume">"Lanjutkan"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Dekode Perangkat Keras"</string>
+    <string name="ui_download_notification_completed">"Diunduh"</string>
+    <string name="ui_download_notification_paused_action">"Jeda"</string>
+    <string name="ui_download_notification_running">"Mengunduh"</string>
+    <string name="ui_error_message">"Kesalahan: %1$s"</string>
+    <string name="ui_gesture_brightness">"Kecerahan"</string>
+    <string name="ui_gesture_none">"Tidak ada"</string>
+    <string name="ui_gesture_volume">"Volume"</string>
+    <string name="ui_named_extension_settings">"Pengaturan %1$s"</string>
+    <string name="ui_player_next_episode">"Berikutnya"</string>
+    <string name="ui_player_source_title">"Sumber"</string>
+    <string name="ui_player_subtitles_title">"Terjemahan"</string>
+    <string name="ui_player_tracks_title">"Trek"</string>
+    <string name="ui_quality_any">"Tanpa preferensi"</string>
+    <string name="ui_remove_repo_question">"Hapus %1$s?"</string>
+    <string name="ui_resize_fit">"Pas"</string>
+    <string name="ui_resize_stretch">"Regangkan"</string>
+    <string name="ui_resize_zoom">"Perbesar"</string>
+    <string name="ui_season_name">"Musim %1$d: %2$s"</string>
+    <string name="ui_season_number">"Musim %1$d"</string>
+    <string name="ui_loading">"Memuat..."</string>
+</resources>
