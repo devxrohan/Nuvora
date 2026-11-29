@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_text_api_key">"API కీ"</string>
+    <string name="app_text_choose_an_option">"ఎంపికలు"</string>
+    <string name="app_text_clear_all">"అన్నీ క్లియర్ చేయండి"</string>
+    <string name="app_text_clear_watch_history">"మొత్తం చరిత్రను క్లియర్ చేయండి"</string>
+    <string name="app_text_close_options">"మూసివేయండి"</string>
+    <string name="app_text_default_player">"డిఫాల్ట్ ప్లేయర్"</string>
+    <string name="app_text_default_resize_mode">"డిఫాల్ట్ రీసైజ్ మోడ్"</string>
+    <string name="app_text_delete_download">"డౌన్‌లోడ్‌ను తొలగించండి"</string>
+    <string name="app_text_details">"వివరాలను చూడండి"</string>
+    <string name="app_text_double_tap_to_seek">"సీక్ చేయడానికి రెండుసార్లు నొక్కండి"</string>
+    <string name="app_text_download_video">"డౌన్‌లోడ్"</string>
+    <string name="app_text_full_screen_browsing">"పూర్తి స్క్రీన్"</string>
+    <string name="app_text_left_gesture">"ఎడమ సంజ్ఞ (Gesture)"</string>
+    <string name="app_text_manage_extensions">"ఎక్స్టెన్షన్స్‌ని నిర్వహించండి"</string>
+    <string name="app_text_more_info">"వివరాలను చూడండి"</string>
+    <string name="app_text_no_downloadable_sources_available">"డౌన్‌లోడ్ అందుబాటులో లేదు"</string>
+    <string name="app_text_no_episodes">"ఎపిసోడ్‌లు ఏమీ కనుగొనబడలేదు"</string>
+    <string name="app_text_no_episodes_this_season">"ఎపిసోడ్‌లు ఏమీ కనుగొనబడలేదు"</string>
+    <string name="app_text_no_extensions_installed">"ఏ పొడిగింపులూ ఇన్‌స్టాల్ కాలేదు"</string>
+    <string name="app_text_no_results">"ఫలితాలు ఏమీ లేవు."</string>
+    <string name="app_text_no_sources_match_these_filters">"ప్రస్తుత ఫిల్టర్‌లకు ఏ లింక్ సరిపోలడం లేదు."</string>
+    <string name="app_text_no_subtitles_found">"సబ్‌టైటిల్ ట్రాక్స్ ఏమీ కనుగొనబడలేదు"</string>
+    <string name="app_text_no_titles_found">"ఫలితాలు ఏమీ లేవు."</string>
+    <string name="app_text_off">"ఆఫ్"</string>
+    <string name="app_text_on">"ఆన్"</string>
+    <string name="app_text_play_a_file_saved_on_this_device">"పరికరం నుండి ఏదైనా వీడియోను ప్లే చేయండి"</string>
+    <string name="app_text_play_now">"ఇప్పుడే ప్లే చేయండి"</string>
+    <string name="app_text_playing">"ప్లే అవుతోంది"</string>
+    <string name="app_text_remove_repository">"రిపోజిటరీని తొలగించండి"</string>
+    <string name="app_text_reset_to_default">"డిఫాల్ట్‌కు రీసెట్ చేయండి"</string>
+    <string name="app_text_right_gesture">"కుడి సంజ్ఞ (Gesture)"</string>
+    <string name="app_text_seek_duration">"సీక్ వ్యవధి"</string>
+    <string name="app_text_select_download_source">"మూలాన్ని (Source) ఎంచుకోండి"</string>
+    <string name="app_text_select_provider">"ప్రొవైడర్‌ను ఎంచుకోండి"</string>
+    <string name="app_text_show_details">"వివరాలను చూపించు"</string>
+    <string name="app_text_skip">"దాటవేయి"</string>
+    <string name="app_text_sources">"మూలాలు"</string>
+    <string name="app_text_start_over">"మళ్ళీ ప్రారంభించండి"</string>
+    <string name="app_text_subtitle_options">"సబ్‌టైటిల్ ఎంపికలు"</string>
+    <string name="app_text_volume">"వాల్యూమ్"</string>
+    <string name="ui_add_repository">"రిపోజిటరీని జోడించండి"</string>
+    <string name="ui_episodes">"ఎపిసోడ్‌లు"</string>
+    <string name="ui_home_play">"ప్లే చేయండి"</string>
+    <string name="ui_view_all">"అన్నీ చూడండి"</string>
+</resources>

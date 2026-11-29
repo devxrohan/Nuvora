@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"ఆటో"</string>
+    <string name="ui_action_off">"ఆఫ్"</string>
+    <string name="ui_action_on">"ఆన్"</string>
+    <string name="ui_action_pause">"పాజ్"</string>
+    <string name="ui_action_resume">"తిరిగి ప్రారంభించండి"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"హార్డ్‌వేర్ డీకోడింగ్"</string>
+    <string name="ui_download_notification_completed">"డౌన్‌లోడ్ చేయబడింది"</string>
+    <string name="ui_download_notification_paused_action">"పాజ్"</string>
+    <string name="ui_download_notification_running">"డౌన్‌లోడ్ అవుతోంది"</string>
+    <string name="ui_error_message">"లోపం: %1$s"</string>
+    <string name="ui_gesture_brightness">"ప్రకాశం (Brightness)"</string>
+    <string name="ui_gesture_none">"ఏదీ లేదు"</string>
+    <string name="ui_gesture_volume">"వాల్యూమ్"</string>
+    <string name="ui_named_extension_settings">"%1$s సెట్టింగ్‌లు"</string>
+    <string name="ui_player_next_episode">"తరువాత"</string>
+    <string name="ui_player_source_title">"మూలాలు"</string>
+    <string name="ui_player_subtitles_title">"సబ్‌టైటిల్స్"</string>
+    <string name="ui_player_tracks_title">"ట్రాక్స్"</string>
+    <string name="ui_quality_any">"ఎటువంటి ప్రాధాನ್ಯత లేదు"</string>
+    <string name="ui_remove_repo_question">"%1$sని తొలగించాలా?"</string>
+    <string name="ui_resize_fit">"ఫిట్ (Fit)"</string>
+    <string name="ui_resize_stretch">"స్ట్రెచ్ (Stretch)"</string>
+    <string name="ui_resize_zoom">"జూమ్ (Zoom)"</string>
+    <string name="ui_season_name">"సీజన్ %1$d: %2$s"</string>
+    <string name="ui_season_number">"సీజన్ %1$d"</string>
+    <string name="ui_loading">"లోడ్ అవుతోంది..."</string>
+</resources>
