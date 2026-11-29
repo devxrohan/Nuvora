@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automática"</string>
+    <string name="ui_action_off">"Apagado"</string>
+    <string name="ui_action_on">"Encendido"</string>
+    <string name="ui_action_pause">"Pausa"</string>
+    <string name="ui_action_resume">"Reanudar"</string>
+    <string name="ui_app_watchlist_empty">"Tu lista de seguimiento está vacía"</string>
+    <string name="ui_app_watchlist_empty_filter">"No hay títulos guardados en esta categoría"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_connect_account">"Conectar %1$s"</string>
+    <string name="ui_decode_hardware">"Decodificación por hardware"</string>
+    <string name="ui_decode_hardware_first">"Preferir decodificación por hardware"</string>
+    <string name="ui_decode_software_first">"Preferir decodificación por software"</string>
+    <string name="ui_download_empty">"No hay descargas"</string>
+    <string name="ui_download_notification_completed">"Descargado"</string>
+    <string name="ui_download_notification_paused_action">"Pausa"</string>
+    <string name="ui_download_notification_running">"Descargando"</string>
+    <string name="ui_download_queue_empty">"La cola está vacía"</string>
+    <string name="ui_download_remove_many_prompt">"¿Eliminar %1$d descargas?"</string>
+    <string name="ui_download_remove_prompt">"¿Eliminar esta descarga?"</string>
+    <string name="ui_download_storage_summary">"%1$s descargados · %2$s disponibles"</string>
+    <string name="ui_error_message">"Error: %1$s"</string>
+    <string name="ui_extension_uninstall_prompt">"¿Desinstalar %1$s?"</string>
+    <string name="ui_gesture_brightness">"Brillo"</string>
+    <string name="ui_gesture_none">"Ninguno"</string>
+    <string name="ui_gesture_volume">"Volumen"</string>
+    <string name="ui_named_extension_settings">"Ajustes de %1$s"</string>
+    <string name="ui_newest_first">"Más recientes primero"</string>
+    <string name="ui_oldest_first">"Más antiguos primero"</string>
+    <string name="ui_player_next_episode">"Siguiente"</string>
+    <string name="ui_player_source_title">"Fuentes"</string>
+    <string name="ui_player_subtitles_title">"Subtítulos"</string>
+    <string name="ui_player_tracks_title">"Pistas"</string>
+    <string name="ui_quality_any">"Cualquiera (sin preferencia)"</string>
+    <string name="ui_quality_at_or_above">"Igual o superior"</string>
+    <string name="ui_quality_at_or_below">"Igual o inferior"</string>
+    <string name="ui_quality_sort">"Solo ordenar"</string>
+    <string name="ui_remove_repo_question">"¿Eliminar %1$s?"</string>
+    <string name="ui_resize_fit">"Ajustar"</string>
+    <string name="ui_resize_stretch">"Estirar"</string>
+    <string name="ui_resize_zoom">"Zoom"</string>
+    <string name="ui_resume_from_position">"Reanudar desde %1$s"</string>
+    <string name="ui_season_name">"Temporada %1$d: %2$s"</string>
+    <string name="ui_season_number">"Temporada %1$d"</string>
+    <string name="ui_seconds_count">"%1$d s"</string>
+    <string name="ui_selected_count">"%1$d seleccionados"</string>
+    <plurals name="ui_title_count">
+        <item quantity="one">%d título</item>
+        <item quantity="other">%d títulos</item>
+    </plurals>
+    <plurals name="ui_episode_count">
+        <item quantity="one">%d episodio</item>
+        <item quantity="other">%d episodios</item>
+    </plurals>
+    <string name="ui_loading">"Cargando..."</string>
+</resources>
