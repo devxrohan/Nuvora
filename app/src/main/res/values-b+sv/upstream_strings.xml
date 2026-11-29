@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Inställningar"</string>
+    <string name="nuvora_general" formatted="false">"Allmänt"</string>
+    <string name="nuvora_apptheme" formatted="false">"App-tema"</string>
+    <string name="nuvora_language" formatted="false">"Språk"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Standardhemskärm"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Spara tittarhistorik"</string>
+    <string name="nuvora_titleposition" formatted="false">"Titelposition"</string>
+    <string name="nuvora_dark" formatted="false">"Mörkt"</string>
+    <string name="nuvora_light" formatted="false">"Ljust"</string>
+    <string name="nuvora_system" formatted="false">"System"</string>
+    <string name="nuvora_home" formatted="false">"Hem"</string>
+    <string name="nuvora_search" formatted="false">"Sök"</string>
+    <string name="nuvora_explore" formatted="false">"Utforska"</string>
+    <string name="nuvora_library" formatted="false">"Bibliotek"</string>
+    <string name="nuvora_enabled" formatted="false">"Aktiverad"</string>
+    <string name="nuvora_disabled" formatted="false">"Inaktiverad"</string>
+    <string name="nuvora_cancel" formatted="false">"Avbryt"</string>
+    <string name="nuvora_save" formatted="false">"Spara"</string>
+    <string name="nuvora_appdata" formatted="false">"Appdata"</string>
+    <string name="nuvora_about" formatted="false">"Om appen"</string>
+    <string name="nuvora_player" formatted="false">"Spelare"</string>
+    <string name="nuvora_close" formatted="false">"Stäng"</string>
+    <string name="nuvora_languagename" formatted="false">"Svenska"</string>
+</resources>

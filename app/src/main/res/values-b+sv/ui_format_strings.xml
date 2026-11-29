@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"Automatisk"</string>
+    <string name="ui_action_off">"Av"</string>
+    <string name="ui_action_on">"På"</string>
+    <string name="ui_action_pause">"Pausa"</string>
+    <string name="ui_action_resume">"Fortsätt"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"Hårdvaruavkodning"</string>
+    <string name="ui_download_notification_completed">"Nedladdad"</string>
+    <string name="ui_download_notification_paused_action">"Pausa"</string>
+    <string name="ui_download_notification_running">"Laddar ner"</string>
+    <string name="ui_error_message">"Fel: %1$s"</string>
+    <string name="ui_gesture_brightness">"Ljusstyrka"</string>
+    <string name="ui_gesture_none">"Ingen"</string>
+    <string name="ui_gesture_volume">"Volym"</string>
+    <string name="ui_named_extension_settings">"Inställningar för %1$s"</string>
+    <string name="ui_player_next_episode">"Nästa"</string>
+    <string name="ui_player_source_title">"Källor"</string>
+    <string name="ui_player_subtitles_title">"Undertexter"</string>
+    <string name="ui_player_tracks_title">"Spår"</string>
+    <string name="ui_quality_any">"Inget val"</string>
+    <string name="ui_remove_repo_question">"Ta bort %1$s?"</string>
+    <string name="ui_resize_fit">"Passa"</string>
+    <string name="ui_resize_stretch">"Sträck ut"</string>
+    <string name="ui_resize_zoom">"Zooma"</string>
+    <string name="ui_season_name">"Säsong %1$d: %2$s"</string>
+    <string name="ui_season_number">"Säsong %1$d"</string>
+    <string name="ui_loading">"Laddar..."</string>
+</resources>
