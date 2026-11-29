@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_text_api_key">"API की"</string>
+    <string name="app_text_choose_an_option">"पर्याय"</string>
+    <string name="app_text_clear_all">"सर्व साफ करा"</string>
+    <string name="app_text_clear_watch_history">"सर्व इतिहास साफ करा"</string>
+    <string name="app_text_close_options">"बंद करा"</string>
+    <string name="app_text_default_player">"डीफॉल्ट प्लेअर"</string>
+    <string name="app_text_default_resize_mode">"डीफॉल्ट रिसाइझ मोड"</string>
+    <string name="app_text_delete_download">"डाउनलोड हटवा"</string>
+    <string name="app_text_details">"तपशील पहा"</string>
+    <string name="app_text_double_tap_to_seek">"शोधण्यासाठी दोनदा टॅप करा"</string>
+    <string name="app_text_download_video">"डाउनलोड"</string>
+    <string name="app_text_full_screen_browsing">"पूर्ण स्क्रीन"</string>
+    <string name="app_text_left_gesture">"डावी हालचाल (Gesture)"</string>
+    <string name="app_text_manage_extensions">"एक्सटेंशन्स व्यवस्थापित करा"</string>
+    <string name="app_text_more_info">"तपशील पहा"</string>
+    <string name="app_text_no_downloadable_sources_available">"डाउनलोड उपलब्ध नाही"</string>
+    <string name="app_text_no_episodes">"कोणतेही भाग आढळले नाहीत"</string>
+    <string name="app_text_no_episodes_this_season">"कोणतेही भाग आढळले नाहीत"</string>
+    <string name="app_text_no_extensions_installed">"कोणतेही विस्तार स्थापित नाहीत"</string>
+    <string name="app_text_no_results">"निकाल सापडले नाहीत."</string>
+    <string name="app_text_no_sources_match_these_filters">"सध्याच्या फिल्टरशी कोणतीही लिंक जुळत नाही."</string>
+    <string name="app_text_no_subtitles_found">"कोणतीही उपशीर्षके आढळली नाहीत"</string>
+    <string name="app_text_no_titles_found">"निकाल सापडले नाहीत."</string>
+    <string name="app_text_off">"बंद"</string>
+    <string name="app_text_on">"सुरू"</string>
+    <string name="app_text_play_a_file_saved_on_this_device">"साधनावरील कोणताही व्हिडिओ सुरू करा"</string>
+    <string name="app_text_play_now">"आत्ता पहा"</string>
+    <string name="app_text_playing">"सुरू आहे"</string>
+    <string name="app_text_remove_repository">"रिपॉझिटरी हटवा"</string>
+    <string name="app_text_reset_to_default">"डीफॉल्टवर रिसेट करा"</string>
+    <string name="app_text_right_gesture">"उजवी हालचाल (Gesture)"</string>
+    <string name="app_text_seek_duration">"शोध कालावधी"</string>
+    <string name="app_text_select_download_source">"स्रोत निवडा"</string>
+    <string name="app_text_select_provider">"प्रदाता निवडा"</string>
+    <string name="app_text_show_details">"तपशील पहा"</string>
+    <string name="app_text_skip">"वगळा"</string>
+    <string name="app_text_sources">"स्रोत"</string>
+    <string name="app_text_start_over">"पुन्हा सुरू करा"</string>
+    <string name="app_text_subtitle_options">"उपशीर्षक पर्याय"</string>
+    <string name="app_text_volume">"आवाज"</string>
+    <string name="ui_add_repository">"रिपॉझिटरी जोडा"</string>
+    <string name="ui_episodes">"भाग"</string>
+    <string name="ui_home_play">"सुरू करा"</string>
+    <string name="ui_view_all">"सर्व पहा"</string>
+</resources>

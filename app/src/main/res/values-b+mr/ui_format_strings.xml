@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_action_auto">"स्वयंचलित"</string>
+    <string name="ui_action_off">"बंद"</string>
+    <string name="ui_action_on">"सुरू"</string>
+    <string name="ui_action_pause">"थांबवा"</string>
+    <string name="ui_action_resume">"पुन्हा सुरू करा"</string>
+    <string name="ui_clear_cache_confirm">"Clear cache?"</string>
+    <string name="ui_decode_hardware">"हार्डवेअर डिकोडिंग"</string>
+    <string name="ui_download_notification_completed">"डाउनलोड केले"</string>
+    <string name="ui_download_notification_paused_action">"थांबवा"</string>
+    <string name="ui_download_notification_running">"डाउनलोड होत आहे"</string>
+    <string name="ui_error_message">"त्रुटी: %1$s"</string>
+    <string name="ui_gesture_brightness">"ब्राइटनेस"</string>
+    <string name="ui_gesture_none">"काहीही नाही"</string>
+    <string name="ui_gesture_volume">"आवाज"</string>
+    <string name="ui_named_extension_settings">"%1$s सेटिंग्ज"</string>
+    <string name="ui_player_next_episode">"पुढील"</string>
+    <string name="ui_player_source_title">"स्रोत"</string>
+    <string name="ui_player_subtitles_title">"उपशीर्षके"</string>
+    <string name="ui_player_tracks_title">"ट्रॅक"</string>
+    <string name="ui_quality_any">"काहीही प्राधान्य नाही"</string>
+    <string name="ui_remove_repo_question">"%1$s हटवायचे?"</string>
+    <string name="ui_resize_fit">"फिट"</string>
+    <string name="ui_resize_stretch">"खेचा"</string>
+    <string name="ui_resize_zoom">"झूम"</string>
+    <string name="ui_season_name">"सीझन %1$d: %2$s"</string>
+    <string name="ui_season_number">"सीझन %1$d"</string>
+    <string name="ui_loading">"लोड होत आहे..."</string>
+</resources>
