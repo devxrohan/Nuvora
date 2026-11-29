@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Поставки"</string>
+    <string name="nuvora_general" formatted="false">"Општо"</string>
+    <string name="nuvora_apptheme" formatted="false">"Тема на апликацијата"</string>
+    <string name="nuvora_language" formatted="false">"Јазик"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Стандарден почетен екран"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Снимај историја на гледање"</string>
+    <string name="nuvora_titleposition" formatted="false">"Позиција на насловот"</string>
+    <string name="nuvora_dark" formatted="false">"Темна"</string>
+    <string name="nuvora_light" formatted="false">"Светла"</string>
+    <string name="nuvora_system" formatted="false">"Системска"</string>
+    <string name="nuvora_home" formatted="false">"Почетна"</string>
+    <string name="nuvora_search" formatted="false">"Пребарај"</string>
+    <string name="nuvora_explore" formatted="false">"Истражувај"</string>
+    <string name="nuvora_library" formatted="false">"Библиотека"</string>
+    <string name="nuvora_enabled" formatted="false">"Овозможено"</string>
+    <string name="nuvora_disabled" formatted="false">"Оневозможено"</string>
+    <string name="nuvora_cancel" formatted="false">"Откажи"</string>
+    <string name="nuvora_save" formatted="false">"Зачувај"</string>
+    <string name="nuvora_appdata" formatted="false">"Податоци на апликацијата"</string>
+    <string name="nuvora_about" formatted="false">"За апликацијата"</string>
+    <string name="nuvora_player" formatted="false">"Плеер"</string>
+    <string name="nuvora_close" formatted="false">"Затвори"</string>
+    <string name="nuvora_languagename" formatted="false">"Македонски"</string>
+</resources>
