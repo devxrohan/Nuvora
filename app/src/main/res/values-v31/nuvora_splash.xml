@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Nuvora.Splash" parent="Nuvora.Window">
+        <item name="android:windowBackground">@color/nuvora_splash_background</item>
+        <item name="android:windowSplashScreenBackground">@color/nuvora_splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
