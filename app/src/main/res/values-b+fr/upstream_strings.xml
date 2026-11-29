@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_settings" formatted="false">"Paramètres"</string>
+    <string name="nuvora_general" formatted="false">"Général"</string>
+    <string name="nuvora_apptheme" formatted="false">"Thème de l'application"</string>
+    <string name="nuvora_language" formatted="false">"Langue"</string>
+    <string name="nuvora_defaulthomescreen" formatted="false">"Écran d'accueil par défaut"</string>
+    <string name="nuvora_recordwatchhistory" formatted="false">"Historique de lecture"</string>
+    <string name="nuvora_titleposition" formatted="false">"Position du titre"</string>
+    <string name="nuvora_dark" formatted="false">"Sombre"</string>
+    <string name="nuvora_light" formatted="false">"Clair"</string>
+    <string name="nuvora_system" formatted="false">"Système"</string>
+    <string name="nuvora_home" formatted="false">"Accueil"</string>
+    <string name="nuvora_search" formatted="false">"Recherche"</string>
+    <string name="nuvora_explore" formatted="false">"Explorer"</string>
+    <string name="nuvora_library" formatted="false">"Bibliothèque"</string>
+    <string name="nuvora_enabled" formatted="false">"Activé"</string>
+    <string name="nuvora_disabled" formatted="false">"Désactivé"</string>
+    <string name="nuvora_cancel" formatted="false">"Annuler"</string>
+    <string name="nuvora_save" formatted="false">"Enregistrer"</string>
+    <string name="nuvora_appdata" formatted="false">"Données de l'application"</string>
+    <string name="nuvora_about" formatted="false">"À propos"</string>
+    <string name="nuvora_player" formatted="false">"Lecteur"</string>
+    <string name="nuvora_close" formatted="false">"Fermer"</string>
+    <string name="nuvora_languagename" formatted="false">"Français"</string>
+</resources>
