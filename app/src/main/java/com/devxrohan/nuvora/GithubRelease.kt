@@ -42,7 +42,7 @@ internal fun parseGithubRelease(json: JSONObject, repository: ReleaseRepository)
     if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
     val tag = json.optString("tag_name").trim()
     val version = parseAppVersion(tag)?.takeUnless(AppVersion::prerelease) ?: return null
-    val notes = if (json.isNull("body")) "" else json.optString("body").trim().take(10_000)
+    val notes = if (json.isNull("body")) "" else json.optString("body").take(32_000)
     val apks = json.objects("assets").mapNotNull { asset ->
         val name = asset.text("name")?.takeIf { it.endsWith(".apk", ignoreCase = true) } ?: return@mapNotNull null
         val url = asset.text("browser_download_url")?.let { runCatching { it.toHttpUrl() }.getOrNull() }

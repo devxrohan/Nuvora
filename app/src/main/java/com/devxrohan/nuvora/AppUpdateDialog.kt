@@ -1,13 +1,15 @@
 package com.devxrohan.nuvora
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,35 +22,58 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-internal fun AppUpdateDialog(repository: ReleaseRepository?, close: () -> Unit) {
+internal fun AppUpdateDialog(
+    repository: ReleaseRepository?,
+    knownRelease: GithubRelease? = null,
+    remindLater: Boolean = false,
+    close: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
     var operationError by remember { mutableStateOf<Int?>(null) }
     var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
     var apk by remember { mutableStateOf<File?>(null) }
     var needsPermission by remember { mutableStateOf(false) }
     val installed = remember(context) { AppUpdates.installedVersion(context) }
-    val state by key(repository, installed, attempt) {
-        produceState<AppUpdateState>(AppUpdateState.Checking) {
-            value = if (repository == null) AppUpdateState.NotConfigured else AppUpdates.check(repository, installed)
+    val state by key(repository, installed, attempt, knownRelease) {
+        produceState<AppUpdateState>(knownRelease?.let { AppUpdateState.Available(it) } ?: AppUpdateState.Checking) {
+            value = when {
+                knownRelease != null -> AppUpdateState.Available(knownRelease)
+                repository == null -> AppUpdateState.NotConfigured
+                else -> AppUpdates.check(repository, installed)
+            }
         }
     }
 
     val result = state
     val release = (result as? AppUpdateState.Available)?.release
-    val asset = release?.let(AppUpdateInstaller::asset)
+    val asset = release?.takeUnless { BuildConfig.DEBUG }?.let(AppUpdateInstaller::asset)
+    val installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     fun install(file: File) {
         operationError = null
         try {
-            if (!context.packageManager.canRequestPackageInstalls()) {
-                needsPermission = true
-            } else {
-                needsPermission = false
-                AppUpdateInstaller.install(context, file)
-            }
+            needsPermission = false
+            installer.launch(AppUpdateInstaller.installIntent(context, file))
         } catch (failure: Exception) {
             AppLogger.warn("Couldn't open the update installer", failure)
+            operationError = R.string.update_installer_unavailable
+        }
+    }
+    val installPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (context.packageManager.canRequestPackageInstalls()) apk?.let(::install)
+    }
+    fun requestInstall(file: File) {
+        if (context.packageManager.canRequestPackageInstalls()) {
+            install(file)
+            return
+        }
+        needsPermission = true
+        try {
+            installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
+        } catch (failure: Exception) {
+            AppLogger.warn("Couldn't open app installation settings", failure)
             operationError = R.string.update_installer_unavailable
         }
     }
@@ -57,50 +82,51 @@ internal fun AppUpdateDialog(repository: ReleaseRepository?, close: () -> Unit) 
         title = { Text(if (release != null) appStringResource(R.string.update_available_title, release.tag)
             else appStringResource(R.string.update_check)) },
         text = {
-            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                when (result) {
-                    AppUpdateState.Checking -> {
-                        AppLoadingIndicator()
-                        Text(appStringResource(R.string.app_text_checking_the_release_feed))
-                    }
-                    AppUpdateState.Current -> Text(appStringResource(R.string.app_text_nuvora_is_up_to_date))
-                    AppUpdateState.NotConfigured -> Text(appStringResource(R.string.update_feed_unconfigured))
-                    AppUpdateState.NoRelease -> Text(appStringResource(R.string.app_text_no_public_release_is_available_from_the_configured_feed))
-                    is AppUpdateState.Failed -> Text(result.reason, color = MaterialTheme.colorScheme.error)
-                    is AppUpdateState.Available -> {
-                        Text(appStringResource(R.string.update_installed_version, installed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (result.release.notes.isNotBlank()) Text(result.release.notes)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (result) {
+                        AppUpdateState.Checking -> {
+                            AppLoadingIndicator()
+                            Text(appStringResource(R.string.app_text_checking_the_release_feed))
+                        }
+                        AppUpdateState.Current -> Text(appStringResource(R.string.app_text_nuvora_is_up_to_date))
+                        AppUpdateState.NotConfigured -> Text(appStringResource(R.string.update_feed_unconfigured))
+                        AppUpdateState.NoRelease -> Text(appStringResource(R.string.app_text_no_public_release_is_available_from_the_configured_feed))
+                        is AppUpdateState.Failed -> Text(result.reason, color = MaterialTheme.colorScheme.error)
+                        is AppUpdateState.Available -> {
+                            Text(appStringResource(R.string.update_installed_version, installed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            asset?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            if (result.release.notes.isNotBlank()) ReleaseNotes(result.release)
+                            if (asset == null) Text(
+                                appStringResource(if (BuildConfig.DEBUG) R.string.update_debug_preview else R.string.update_no_compatible_apk),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 if (downloading) {
-                    AppLoadingIndicator()
-                    Text(appStringResource(R.string.update_downloading))
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    Text(appStringResource(R.string.update_download_progress, (progress * 100).toInt()))
                 } else if (apk != null) Text(appStringResource(R.string.update_install_ready))
                 if (needsPermission) {
                     Text(appStringResource(R.string.update_allow_install_hint))
-                    TextButton(onClick = {
-                        try {
-                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
-                        } catch (_: ActivityNotFoundException) {
-                            operationError = R.string.update_installer_unavailable
-                        }
-                    }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.update_allow_install)) }
                 }
                 operationError?.let { Text(appStringResource(it), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             when {
-                apk != null -> TextButton(onClick = { apk?.let(::install) }, modifier = Modifier.tvFocusHighlight()) {
-                    Text(appStringResource(R.string.update_install))
+                apk != null -> TextButton(onClick = { apk?.let(::requestInstall) }, modifier = Modifier.tvFocusHighlight()) {
+                    Text(appStringResource(if (needsPermission) R.string.update_allow_install else R.string.update_install))
                 }
                 release != null && asset != null -> TextButton(enabled = !downloading, onClick = {
                     downloading = true
+                    progress = 0f
                     operationError = null
                     scope.launch {
                         try {
-                            apk = AppUpdateInstaller.prepare(context, release, asset)
+                            apk = AppUpdateInstaller.prepare(context, release, asset) { progress = it }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
@@ -109,22 +135,18 @@ internal fun AppUpdateDialog(repository: ReleaseRepository?, close: () -> Unit) 
                         } finally {
                             downloading = false
                         }
-                        apk?.let(::install)
+                        apk?.let(::requestInstall)
                     }
                 }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.update_download)) }
-                release != null -> TextButton(onClick = {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page.toString())))
-                        close()
-                    } catch (_: ActivityNotFoundException) {
-                        operationError = R.string.app_text_no_browser_is_available_to_open_github
-                    }
-                }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.app_text_open_release)) }
                 result is AppUpdateState.Failed || result == AppUpdateState.NoRelease ->
                     TextButton(onClick = { attempt++ }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_retry)) }
                 else -> Unit
             }
         },
-        dismissButton = { TextButton(onClick = close, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.nuvora_close)) } },
+        dismissButton = {
+            TextButton(onClick = close, modifier = Modifier.tvFocusHighlight()) {
+                Text(appStringResource(if (remindLater && release != null) R.string.update_later else R.string.nuvora_close))
+            }
+        },
     )
 }

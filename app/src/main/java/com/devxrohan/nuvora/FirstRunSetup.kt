@@ -28,7 +28,13 @@ private enum class SetupStep(@StringRes val heading: Int, @StringRes val descrip
 }
 
 @Composable
-internal fun FirstRunSetup(settings: SettingsState, repository: SettingsRepository, providers: ProviderRepository, artwork: TmdbService) {
+internal fun FirstRunSetup(
+    settings: SettingsState,
+    repository: SettingsRepository,
+    providers: ProviderRepository,
+    artwork: TmdbService,
+    requestUpdatePermission: () -> Unit,
+) {
     val installed by providers.installed.collectAsState()
     var index by rememberSaveable { mutableIntStateOf(0) }
     var manageExtensions by rememberSaveable { mutableStateOf(false) }
@@ -44,6 +50,10 @@ internal fun FirstRunSetup(settings: SettingsState, repository: SettingsReposito
     var downloading by remember { mutableStateOf<String?>(null) }
     val installStatus = remember { mutableStateMapOf<String, String>() }
     val scrollState = rememberScrollState()
+    fun finish() {
+        requestUpdatePermission()
+        repository.completeSetup()
+    }
     LaunchedEffect(step) { scrollState.scrollTo(0) }
     LaunchedEffect(step, remote, manageExtensions) {
         if (remote && !manageExtensions) {
@@ -171,9 +181,9 @@ internal fun FirstRunSetup(settings: SettingsState, repository: SettingsReposito
                     if (index > 0) TextButton(onClick = { index-- }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_previous)) }
                     Spacer(Modifier.weight(1f))
                     if (step != SetupStep.Layout) {
-                        TextButton(onClick = repository::completeSetup, enabled = downloading == null, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_skip)) }
+                        TextButton(onClick = ::finish, enabled = downloading == null, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_skip)) }
                     }
-                    Button(onClick = { if (step == SetupStep.Layout) repository.completeSetup() else index++ },
+                    Button(onClick = { if (step == SetupStep.Layout) finish() else index++ },
                         enabled = downloading == null, modifier = Modifier.focusRequester(nextFocus).tvFocusHighlight()) {
                         Text(appStringResource(if (step == SetupStep.Layout) R.string.setup_done else R.string.setup_next))
                     }

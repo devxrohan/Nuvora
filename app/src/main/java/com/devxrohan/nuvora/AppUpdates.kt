@@ -26,17 +26,11 @@ internal object AppUpdates {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 
     suspend fun checkAutomatically(context: android.content.Context): GithubRelease? {
+        // Debug uses a separate package and signing key from the public APK.
+        if (BuildConfig.DEBUG && !BuildConfig.UPDATE_PREVIEW) return null
         val repo = repository ?: return null
-        val prefs = context.getSharedPreferences("release_checks", android.content.Context.MODE_PRIVATE)
-        val installed = installedVersion(context)
-        val key = "${repo.owner}/${repo.name}:$installed"
-        val now = System.currentTimeMillis()
-        if (now - prefs.getLong(key, 0L) in 0 until TimeUnit.HOURS.toMillis(6)) return null
-        val result = check(repo, installed)
-        if (result == AppUpdateState.Current || result is AppUpdateState.Available) {
-            prefs.edit().putLong(key, now).apply()
-        }
-        return (result as? AppUpdateState.Available)?.release
+        val result = check(repo, installedVersion(context))
+        return (result as? AppUpdateState.Available)?.release?.takeIf { AppUpdateInstaller.asset(it) != null }
     }
 
     suspend fun check(repo: ReleaseRepository, installedVersion: String): AppUpdateState =

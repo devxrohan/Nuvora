@@ -25,8 +25,9 @@ internal class UpdateNotifications(context: Context) {
     fun appAvailable(release: GithubRelease): Boolean {
         val identifier = release.page.toString()
         if (preferences.getString("notified_release", null) == identifier) return true
+        val body = release.notes.trim().take(3500).ifBlank { app.getString(R.string.update_open_notification) }
         return post("app", app.getString(R.string.update_available_title, release.tag),
-            app.getString(R.string.update_open_notification), OPEN_APP_UPDATES).also { posted ->
+            body, OPEN_APP_UPDATES).also { posted ->
             if (posted) preferences.edit().putString("notified_release", identifier).apply()
         }
     }

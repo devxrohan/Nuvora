@@ -11,14 +11,17 @@
     <string name="update_extension_check_failure">Some extensions could not be checked or updated. %1$s</string>
     <string name="update_available_title">Nuvora %1$s is available</string>
     <string name="update_open_notification">Tap to see what’s new</string>
+    <string name="update_later">Later</string>
     <string name="update_feed_unconfigured">The release feed has not been configured yet.</string>
     <string name="update_installed_version">Installed version %1$s</string>
     <string name="update_download">Download update</string>
-    <string name="update_downloading">Downloading update…</string>
+    <string name="update_download_progress">Downloading update… %1$d%%</string>
+    <string name="update_debug_preview">Update preview. Install the public Nuvora build to receive in-app updates.</string>
+    <string name="update_no_compatible_apk">This release has no APK for this device.</string>
     <string name="update_install">Install update</string>
     <string name="update_install_ready">The update is ready. Open the Android installer to continue.</string>
     <string name="update_allow_install">Allow app installs</string>
-    <string name="update_allow_install_hint">Allow Nuvora to install this APK in Android settings, then return and tap Install update.</string>
+    <string name="update_allow_install_hint">Allow installs from Nuvora in Android settings, then return to confirm the update.</string>
     <string name="update_download_failed">Could not download or verify the update.</string>
     <string name="update_installer_unavailable">Android could not open the installer.</string>
 </resources>

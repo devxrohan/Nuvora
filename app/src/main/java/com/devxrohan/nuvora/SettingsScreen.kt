@@ -320,7 +320,7 @@ internal fun SettingsScreen(
         )
         "browseLayout" -> ChoiceDialog(appStringResource(R.string.ui_app_layout), BrowseLayout.entries.map { it.name to appStringResource(it.labelResource) },
             settings.browseLayout.name, ::close) { repository.setBrowseLayout(BrowseLayout.valueOf(it)) }
-        "appUpdate" -> AppUpdateDialog(AppUpdates.repository, ::close)
+        "appUpdate" -> AppUpdateDialog(AppUpdates.repository, close = ::close)
         "dns" -> DnsSettingsDialog(settings.dns, ::close, repository::setDns)
         "clearArtwork" -> AlertDialog(
             onDismissRequest = ::close,

@@ -29,6 +29,8 @@ fun diagnosticFlag(name: String) = providers.gradleProperty(name)
     .orElse(false)
 
 val debugColors = diagnosticFlag("NUVORA_PLAYER_DEBUG_COLORS")
+val debugUpdateVersion = providers.gradleProperty("NUVORA_DEBUG_UPDATE_VERSION")
+    .map { value -> value.trim().also { require(it.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) } }
 val vlcVerbose = diagnosticFlag("NUVORA_VLC_VERBOSE")
 val liveDelay = providers.gradleProperty("NUVORA_LIVE_DELAY_MS")
     .map { it.toLongOrNull()?.takeIf { delay -> delay in 1L..120_000L } ?: 0L }
@@ -53,9 +55,10 @@ android {
         applicationId = "com.devxrohan.nuvora"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         buildConfigField("boolean", "PLAYER_DEBUG_COLORS", debugColors.get().toString())
+        buildConfigField("boolean", "UPDATE_PREVIEW", "false")
         buildConfigField("boolean", "VLC_VERBOSE", vlcVerbose.get().toString())
         buildConfigField("long", "PLAYER_LIVE_DELAY_MS", "${liveDelay.get()}L")
         buildConfigField("String", "RELEASE_REPOSITORY", "\"${releaseRepository.get()}\"")
@@ -80,6 +83,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".kotlin"
+            buildConfigField("boolean", "UPDATE_PREVIEW", debugUpdateVersion.isPresent.toString())
             isMinifyEnabled = diagnosticFlag("NUVORA_MINIFIED_DEBUG").get()
             isShrinkResources = isMinifyEnabled
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-debug.pro")
@@ -99,7 +103,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        if (debugUpdateVersion.isPresent) {
+            variant.outputs.forEach { it.versionName.set(debugUpdateVersion) }
+        }
+    }
+}
 dependencies {
+    implementation("io.noties.markwon:core:4.6.2")
+    implementation("io.noties.markwon:ext-strikethrough:4.6.2")
+    implementation("io.noties.markwon:ext-tables:4.6.2")
+    implementation("io.noties.markwon:ext-tasklist:4.6.2")
     implementation(project(":provider-engine"))
     implementation(project(":native-player"))
     implementation(files("libs/nuvora-torrent.aar"))

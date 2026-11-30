@@ -52,6 +52,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
     internal val playbackPip by lazy { PlaybackPip(this) }
     private val downloadRequests = MutableStateFlow(0L)
     private val appUpdateRequested = MutableStateFlow(false)
+    private val appReopenCount = MutableStateFlow(0)
     private val extensionUpdateRequests = MutableStateFlow(0L)
     private var applicationReady = false
     private val engine by lazy { dev.devxrohan.cs3engine.android.ProviderEngine.get(this) }
@@ -79,6 +80,11 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleNotification(intent)
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        appReopenCount.value++
     }
 
     private fun handleNotification(intent: Intent) {
@@ -169,19 +175,22 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 val activityState by lifecycle.currentStateFlow.collectAsState()
                 val resumed = activityState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
                 var checkedApp by remember { mutableStateOf(false) }
+                var appUpdate by remember { mutableStateOf<GithubRelease?>(null) }
+                val reopenCount by appReopenCount.collectAsState()
+                var remindAt by remember { mutableIntStateOf(0) }
+                var playbackActive by remember { mutableStateOf(false) }
                 LaunchedEffect(preferences.setupComplete, preferences.notifyAppUpdates, resumed) {
                     if (!preferences.setupComplete || !preferences.notifyAppUpdates || !resumed || checkedApp) return@LaunchedEffect
                     val release = AppUpdates.checkAutomatically(context)
                     checkedApp = true
+                    appUpdate = release
                     if (release != null && !updateNotifications.appAvailable(release)) {
-                        notices.show(context.getString(R.string.update_available_title, release.tag))
                         pendingAppNotification = release
                         requestUpdatePermission()
                     }
                 }
                 val didCheck = remember(providers, nuvio, addons) { mutableSetOf<String>() }
                 var updatedExtensions by remember { mutableStateOf(emptyList<String>()) }
-                var playbackActive by remember { mutableStateOf(false) }
                 val checkUpdates = preferences.setupComplete && preferences.autoUpdateExtensions && resumed
                 LaunchedEffect(providers, nuvio, addons, checkUpdates) {
                     if (!checkUpdates) return@LaunchedEffect
@@ -219,10 +228,17 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                             downloadRequests.collectAsState().value, extensionUpdateRequests.collectAsState().value,
                             ::notifyExtensionUpdates, { playbackActive = it })
                     } else {
-                        FirstRunSetup(preferences, repository, providers, catalog)
+                        FirstRunSetup(preferences, repository, providers, catalog) {
+                            if (preferences.notifyAppUpdates) requestUpdatePermission()
+                        }
                     }
-                    if (appUpdateRequested.collectAsState().value) {
-                        AppUpdateDialog(AppUpdates.repository) { appUpdateRequested.value = false }
+                    val manuallyRequested by appUpdateRequested.collectAsState()
+                    val available = appUpdate?.takeIf { preferences.notifyAppUpdates && reopenCount >= remindAt }
+                    if (manuallyRequested || available != null && !playbackActive) {
+                        AppUpdateDialog(AppUpdates.repository, knownRelease = appUpdate, remindLater = appUpdate != null) {
+                            appUpdateRequested.value = false
+                            remindAt = reopenCount + 1
+                        }
                     }
                     CloudStreamWaitingOverlay(providers)
                     val manualPage by providers.manualExtensionPage.collectAsState()
