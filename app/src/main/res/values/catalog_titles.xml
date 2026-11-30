@@ -1,3 +1,4 @@
 <resources>
     <string name="ui_catalog_titles_hidden">Hidden</string>
+    <string name="catalog_search_best_matches">Best matches</string>
 </resources>

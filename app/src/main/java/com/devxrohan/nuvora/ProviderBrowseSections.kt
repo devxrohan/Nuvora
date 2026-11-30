@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -34,6 +35,7 @@ internal fun ProviderBrowseSection(
     expand: (() -> Unit)? = null,
     searchResults: Boolean = false,
     shelfState: LazyListState? = null,
+    viewAllFocus: FocusRequester? = null,
     cards: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -47,16 +49,20 @@ internal fun ProviderBrowseSection(
                 Text(source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (shelfState != null) ShelfScrollControls(shelfState)
-            if (expand != null) ShelfViewAll(expand)
+            if (expand != null) ShelfViewAll(expand, viewAllFocus)
         }
         cards()
     }
 }
 
 @Composable
-internal fun ShelfViewAll(open: () -> Unit) {
+internal fun ShelfViewAll(open: () -> Unit) = ShelfViewAll(open, null)
+
+@Composable
+private fun ShelfViewAll(open: () -> Unit, requester: FocusRequester?) {
     if (usesTelevisionLayout()) {
-        TvPlayerAction(R.drawable.ic_action_next, appStringResource(R.string.ui_view_all), onClick = open)
+        TvPlayerAction(R.drawable.ic_action_next, appStringResource(R.string.ui_view_all),
+            modifier = requester?.let { Modifier.focusRequester(it) } ?: Modifier, onClick = open)
     } else TextButton(onClick = open) { Text(appStringResource(R.string.ui_view_all)) }
 }
 

@@ -133,7 +133,6 @@ internal fun CatalogHero(
         val index = televisionPage.coerceIn(slides.indices)
         TelevisionCatalogHero(
             slide = displaySlide(index),
-            position = index,
             size = slides.size,
             artwork = artwork,
             saved = actions.isSaved(index),
@@ -208,8 +207,7 @@ private fun CatalogHeroActions(
                 if (saved) "Remove from watchlist" else "Add to watchlist")
         }
         val primary = if (primaryFocus != null) Modifier.focusRequester(primaryFocus).then(focus) else focus
-        Button(onClick = play, modifier = primary.heightIn(min = 48.dp).tvFocusHighlight(verticalInset = 4.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+        LightPlaybackButton(onClick = play, modifier = primary.heightIn(min = 48.dp)) {
             Icon(painterResource(R.drawable.ic_action_play), null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(appStringResource(R.string.ui_home_play))
@@ -221,11 +219,11 @@ private fun CatalogHeroActions(
 }
 
 internal val LocalTelevisionBannerFocus = staticCompositionLocalOf<FocusRequester?> { null }
+internal val LocalTelevisionRailFocus = staticCompositionLocalOf<FocusRequester?> { null }
 
 @Composable
 private fun TelevisionCatalogHero(
     slide: CatalogHeroSlide,
-    position: Int,
     size: Int,
     artwork: TmdbService,
     saved: Boolean,
@@ -235,21 +233,21 @@ private fun TelevisionCatalogHero(
     open: () -> Unit,
 ) {
     val banner = LocalTelevisionBannerFocus.current ?: remember { FocusRequester() }
+    val rail = LocalTelevisionRailFocus.current
     val action = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().height(catalogHeroHeight(remote = true))
-            .focusRequester(banner).focusProperties { down = action }
+            .focusRequester(banner).focusProperties {
+                down = action
+                rail?.let { left = it }
+            }
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || size < 2) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionLeft -> { move(-1); true }
-                    Key.DirectionRight -> { move(1); true }
-                    else -> false
-                }
+                if (event.type != KeyEventType.KeyDown || event.key != Key.DirectionRight || size < 2) false
+                else { move(1); true }
             }
             .semantics { contentDescription = slide.title }
             .clip(shape).border(3.dp, if (focused) Color.White else Color.Transparent, shape)
@@ -278,10 +276,10 @@ private fun TelevisionCatalogHero(
                 if (slide.metadata.isNotEmpty()) Text(slide.metadata.joinToString("  ·  "), color = Color.White.copy(alpha = .85f),
                     style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (size > 1 && focused) Text("${position + 1} / $size", Modifier.align(Alignment.BottomEnd).padding(24.dp),
-                color = Color.White, style = MaterialTheme.typography.labelLarge)
         }
-        CatalogHeroActions(saved, play, save, open, Modifier.focusProperties { up = banner }, action)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            CatalogHeroActions(saved, play, save, open, Modifier.focusProperties { up = banner }, action)
+        }
     }
 }
 
@@ -305,11 +303,14 @@ internal fun ContinueWatchingShelf(
     onActionCardBounds: (Rect) -> Unit,
 ) {
     val television = usesTelevisionLayout()
+    val clearFocus = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         var confirmClear by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(appStringResource(R.string.ui_continue_watching), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { confirmClear = true }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.app_text_clear_all)) }
+            TextButton(onClick = { confirmClear = true }, modifier = Modifier.focusRequester(clearFocus).tvFocusHighlight()) {
+                Text(appStringResource(R.string.app_text_clear_all))
+            }
         }
         if (confirmClear) androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -339,7 +340,8 @@ internal fun ContinueWatchingShelf(
                 val activeBounds = if (actions) Modifier.onGloballyPositioned { onActionCardBounds(it.boundsInRoot()) }
                     else Modifier
                 Box(Modifier.width(222.dp).aspectRatio(BackdropAspectRatio).then(activeBounds).clip(shape).tvFocusHighlight(shape)) {
-                    Box(Modifier.matchParentSize().focusRequester(cardFocus).combinedClickable(
+                    Box(Modifier.matchParentSize().focusRequester(cardFocus)
+                        .then(if (television) Modifier.focusProperties { up = clearFocus } else Modifier).combinedClickable(
                         onClick = { if (actions) showActions(null) else resume(entry) },
                         onLongClick = { showActions(if (actions) null else item.url) },
                         onLongClickLabel = appStringResource(R.string.app_text_show_playback_actions),

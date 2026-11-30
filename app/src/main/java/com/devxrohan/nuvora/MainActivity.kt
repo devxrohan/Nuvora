@@ -111,13 +111,13 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
 
     private fun startApplication() {
         val repository = SettingsRepository(this)
-        val catalog = TmdbService(applicationContext, television = isTelevision(this))
+        val addons = AddonRepository(this)
+        val catalog = TmdbService(applicationContext, addons, television = isTelevision(this))
         val anime = AniListCatalog()
         val library = LibraryRepository(this)
         val history = HistoryRepository(this)
         val searchHistory = SearchHistory(this)
         val providers = ProviderRepository(this, engine)
-        val addons = AddonRepository(this)
         val downloads = DownloadRepository(this)
         val nuvio = NuvioRepository(this)
         val nuvioRuntime = NuvioRuntime(this)
@@ -821,6 +821,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         libraryPushed = false
     }
     var searchFromHome by rememberSaveable { mutableStateOf(false) }
+    var searchFocusRequest by remember { mutableIntStateOf(0) }
     var focusHomeSearchButton by remember { mutableStateOf(false) }
     val homeSearchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     fun returnToHomeFromSearch() {
@@ -840,6 +841,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }.then(if (television) Modifier.padding(LocalTvOverscan.current) else Modifier)) {
         val wide = television || maxWidth >= tabletLayoutWidth
         val pick: (Destination) -> Unit = {
+            if (television && it == Destination.Search) searchFocusRequest++
             libraryPushed = false
             searchFromHome = false
             focusHomeSearchButton = false
@@ -895,7 +897,10 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                     val showTitle = page !in setOf(Destination.Home, Destination.Explore, Destination.Search,
                         Destination.CloudStream, Destination.Stremio, Destination.Nuvio)
                     val inset = if (!ownHeader && !showTitle) Modifier.statusBarsPadding() else Modifier
-                    CompositionLocalProvider(LocalTelevisionBannerFocus provides bannerFocus.takeIf { television && ownHeader }) {
+                    CompositionLocalProvider(
+                        LocalTelevisionBannerFocus provides bannerFocus.takeIf { television && ownHeader },
+                        LocalTelevisionRailFocus provides railFocus.takeIf { television },
+                    ) {
                         Column(Modifier.weight(1f).fillMaxWidth().pageEntrance(route).then(inset)) {
                             if (showTitle) TopAppBar(
                                 title = { Text(appStringResource(page.label)) },
@@ -910,7 +915,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                                         search = page == Destination.Search,
                                         remote = television, searchHistory = searchHistory,
                                         foreground = selected == null && providerTitle == null && addonTitle == null && nuvioTitle == null,
-                                        focusSearchOnEntry = page == Destination.Search && searchFromHome,
+                                        focusSearchOnEntry = page == Destination.Search && (searchFromHome || television),
+                                        searchFocusRequest = searchFocusRequest,
                                         homeSearchOnly = searchFromHome,
                                         heroActions = providerHero,
                                         homeSearchAction = {

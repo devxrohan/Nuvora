@@ -5,13 +5,37 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal fun rankProviderSections(term: String, sections: Collection<ProviderSection>): List<ProviderSection> {
+internal data class RankedProviderSearch(
+    val sections: List<ProviderSection>,
+    val bestMatches: List<ProviderTitle>,
+)
+
+internal fun rankProviderSearch(term: String, sections: Collection<ProviderSection>): RankedProviderSearch {
     val order = SearchTitleOrder(term)
-    return sections.filter { it.titles.isNotEmpty() }.map { section ->
-        val scores = section.titles.distinctBy { foldForSearch(it.name) }.map { order.score(it.name) }
-        Triple(section, scores.maxOrNull() ?: 0, scores.count { it >= 2 })
-    }.sortedWith(compareByDescending<Triple<ProviderSection, Int, Int>> { it.second }
-        .thenByDescending { it.third }).map { it.first }
+    val scored = sections.map { section ->
+        section to section.titles.map { it to order.score(it.name) }
+            .sortedByDescending { (_, score) -> score }
+    }
+    val relevant = scored.mapNotNull { (section, titles) ->
+        val matches = titles.filter { (_, score) -> score > 0 }
+        matches.takeIf { it.isNotEmpty() }?.let { section to it }
+    }.sortedWith(compareByDescending<Pair<ProviderSection, List<Pair<ProviderTitle, Int>>>> { it.second.first().second }
+        .thenByDescending { (_, matches) -> matches.count { (_, score) -> score >= 2 } })
+
+    if (relevant.isEmpty()) {
+        return RankedProviderSearch(sections.filter { it.titles.isNotEmpty() }, emptyList())
+    }
+
+    val ranked = relevant.map { (section, matches) -> section.copy(titles = matches.map { it.first }) }
+    if (ranked.size == 1) return RankedProviderSearch(ranked, emptyList())
+
+    val best = relevant.flatMap { (_, matches) ->
+        matches.mapIndexed { position, (title, score) -> Triple(title, score, position) }
+    }.sortedWith(compareByDescending<Triple<ProviderTitle, Int, Int>> { it.second }.thenBy { it.third })
+        .map { it.first }
+        .distinctBy { Triple(foldForSearch(it.name), it.kind, it.year) }
+        .take(12)
+    return RankedProviderSearch(ranked, best.takeIf { it.size > 1 }.orEmpty())
 }
 
 internal fun matchingProviderTitle(title: TmdbTitle, result: ProviderTitle): Boolean {

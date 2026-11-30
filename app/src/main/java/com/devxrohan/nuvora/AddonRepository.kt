@@ -266,6 +266,23 @@ internal class AddonRepository(context: Context) {
             ?.mapNotNull { row -> media(addon, catalog.type, row) }.orEmpty().distinctBy { it.type to it.id }
     }
 
+    suspend fun publicCatalogSuggestions(term: String): List<String> = coroutineScope {
+        cinemeta.catalogs.map { catalog -> async {
+            val url = endpoint(cinemeta, "catalog", catalog.type, catalog.id, mapOf("search" to term))
+            try {
+                withTimeoutOrNull(1_800) {
+                    request(url, ttl = 0, metadata = true)?.objects("metas").orEmpty()
+                        .filterNot { it.optBoolean("adult") }
+                        .mapNotNull { it.text("name") }
+                }.orEmpty()
+            } catch (_: IOException) {
+                emptyList()
+            } catch (_: org.json.JSONException) {
+                emptyList()
+            }
+        } }.flatMap { it.await() }.distinctBy(::foldForSearch).rankSearchTitles(term) { it }.take(10)
+    }
+
     suspend fun search(term: String, selected: Set<String>? = null): List<AddonMedia> {
         val targets = state.value.filter {
             it.enabled && it.hasResource("catalog") && (selected == null || it.address in selected)

@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -37,7 +38,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
@@ -53,6 +53,7 @@ internal fun ProviderBrowseScreen(
     searchHistory: SearchHistory,
     foreground: Boolean = true,
     focusSearchOnEntry: Boolean = false,
+    searchFocusRequest: Int = 0,
     homeSearchOnly: Boolean = false,
     heroActions: HeroActions<ProviderTitle>,
     homeSearchAction: @Composable () -> Unit,
@@ -95,7 +96,9 @@ internal fun ProviderBrowseScreen(
     var choosing by remember { mutableStateOf(false) }
     var filtersOpen by remember { mutableStateOf(false) }
     var chosenProviders by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    var resultRows by remember { mutableStateOf<List<ProviderSection>>(emptyList()) }
+    var providerResults by remember { mutableStateOf(RankedProviderSearch(emptyList(), emptyList())) }
+    val resultRows = providerResults.sections
+    val bestMatches = providerResults.bestMatches
     var extraRows by remember { mutableStateOf<List<CatalogSearchSection>>(emptyList()) }
     var searchIssues by remember { mutableStateOf<List<Pair<ProviderRef, String>>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -125,18 +128,7 @@ internal fun ProviderBrowseScreen(
     val showSuggestions = suggestionPanel && (typed != term || term.isEmpty())
     val recents = if (search && (showSuggestions || term.isEmpty()))
         matchingSearchHistory(recent, typed, if (typed.isEmpty()) 10 else 4) else emptyList()
-    val suggestions = key(artwork, tmdbKey, typed, foreground && search && showSuggestions) {
-        val values by produceState<List<String>>(emptyList()) {
-            if (!foreground || !search || !showSuggestions || typed.length < 2 || !hasTmdbCatalog(tmdbKey)) return@produceState
-            val cached = artwork.cachedTitleSuggestions(typed, tmdbKey)
-            if (cached != null) { value = cached; return@produceState }
-            delay(160)
-            value = try { artwork.titleSuggestions(typed, tmdbKey) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { emptyList() }
-        }
-        values
-    }
+    val suggestions = catalogTitleSuggestions(artwork, tmdbKey, typed, foreground && search && showSuggestions)
 
     fun submit(text: String) {
         val normalized = text.trim()
@@ -188,7 +180,7 @@ internal fun ProviderBrowseScreen(
     }
     LaunchedEffect(catalog, providers, scopedProvider, chosenProviders, term, search, retry, selectedFilter, addons, nuvioKey, ready) {
         if (!search || !ready) return@LaunchedEffect
-        resultRows = emptyList()
+        providerResults = RankedProviderSearch(emptyList(), emptyList())
         extraRows = emptyList()
         searchIssues = emptyList()
         failure = null
@@ -219,7 +211,7 @@ internal fun ProviderBrowseScreen(
                         val filtered = section.titles.filter { selectedFilter.accepts(it.kind, it.contentType) }
                         if (filtered.isNotEmpty()) {
                             completed[index] = section.copy(titles = filtered)
-                            resultRows = rankProviderSections(term, completed.values)
+                            providerResults = rankProviderSearch(term, completed.values)
                         }
                     }
                 }
@@ -307,6 +299,7 @@ internal fun ProviderBrowseScreen(
             clearHistory = searchHistory::clear,
             focusBelow = { runCatching { firstMatchFocus.requestFocus() }.getOrDefault(false) },
             focusChanged = { if (it && (typed != term || term.isEmpty())) suggestionPanel = true },
+            focusRequest = searchFocusRequest,
         )
         val shelves = if (featured == null) rows else rows.filterNot { it === featured }
         val selectedShelf = shelves.firstOrNull { it.name == expanded }
@@ -369,12 +362,23 @@ internal fun ProviderBrowseScreen(
                     } else if (!loading && rows.isEmpty() && extraRows.isEmpty() && (!search || term.length > 1)) item {
                         Text(appStringResource(R.string.app_text_no_results), Modifier.padding(horizontal = 16.dp))
                     }
+                    if (search && bestMatches.isNotEmpty()) item(key = "search-best-matches") {
+                        val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        SearchResultShelf(appStringResource(R.string.catalog_search_best_matches), null,
+                            bestMatches, ProviderTitle::key, rowState, firstFocus = firstMatchFocus) { title, modifier ->
+                            ProviderPoster(title, artwork, modifier) {
+                                suggestionPanel = false
+                                searchHistory.record(term)
+                                openTitle(title)
+                            }
+                        }
+                    }
                     items(shelves, key = { "provider-row:${it.id}" }) { section ->
                         val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
                         val titles = section.titles.distinctBy(ProviderTitle::key)
                         if (search) {
                             SearchResultShelf(section.name, "CloudStream", titles, ProviderTitle::key, rowState,
-                                firstFocus = firstMatchFocus.takeIf { section === firstProvider }) { title, modifier ->
+                                firstFocus = firstMatchFocus.takeIf { bestMatches.isEmpty() && section === firstProvider }) { title, modifier ->
                                 ProviderPoster(title, artwork, modifier) {
                                     suggestionPanel = false
                                     searchHistory.record(term)
@@ -382,11 +386,14 @@ internal fun ProviderBrowseScreen(
                                 }
                             }
                         } else {
-                            ProviderBrowseSection(section.name, expand = { expanded = section.name }, shelfState = rowState) {
+                            val viewAll = remember { FocusRequester() }
+                            ProviderBrowseSection(section.name, expand = { expanded = section.name }, shelfState = rowState,
+                                viewAllFocus = viewAll.takeIf { remote }) {
                                 LazyRow(Modifier.focusGroup(), state = rowState, contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(titles, key = ProviderTitle::key, contentType = { "poster" }) { title ->
-                                        ProviderPoster(title, artwork, catalogCard = true) { openTitle(title) }
+                                        val focus = if (remote) Modifier.focusProperties { up = viewAll } else Modifier
+                                        ProviderPoster(title, artwork, focus, catalogCard = true) { openTitle(title) }
                                     }
                                 }
                             }

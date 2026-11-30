@@ -210,6 +210,7 @@ private fun CommunityAddonScreen(store: AddonRepository, artwork: TmdbService) {
     val installed by store.installed.collectAsState()
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var entries by remember { mutableStateOf<List<CommunityAddon>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -222,9 +223,14 @@ private fun CommunityAddonScreen(store: AddonRepository, artwork: TmdbService) {
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val suggestions = remember(entries, query, submitted) {
+            if (submitted || query.trim().length < 2) emptyList()
+            else matchingSearchHistory(entries.orEmpty().map(CommunityAddon::name).distinct(), query, 6)
+        }
         CatalogSearchBox(query, "Search community add-ons", remember { androidx.compose.ui.focus.FocusRequester() },
-            autoFocus = false, change = { query = it }, submit = { query = it }, options = null,
-            filtered = false, recents = emptyList(), suggestions = emptyList(), clearHistory = {})
+            autoFocus = false, change = { query = it; submitted = false },
+            submit = { query = it; submitted = true }, options = null,
+            filtered = false, recents = emptyList(), suggestions = suggestions, clearHistory = {})
         if (entries == null && error != null) TextButton(onClick = { reload++ }) { Text(appStringResource(R.string.setup_retry)) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val directory = entries

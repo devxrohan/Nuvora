@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun <T> ExploreCatalogSearch(
@@ -83,16 +82,7 @@ internal fun <T> ExploreCatalogSearch(
         }
 
         val recents = if (submitted == null) matchingSearchHistory(historyItems, term, 6) else emptyList()
-        val suggestions by key(artwork, tmdbKey, term, submitted) {
-            produceState(emptyList<String>()) {
-                if (submitted != null || term.length < 2 || !hasTmdbCatalog(tmdbKey)) return@produceState
-                val cached = artwork.cachedTitleSuggestions(term, tmdbKey)
-                if (cached != null) { value = cached; return@produceState }
-                delay(160)
-                value = fetchExplorePage { ExplorePage(artwork.titleSuggestions(term, tmdbKey), false) }
-                    .getOrNull()?.titles.orEmpty()
-            }
-        }
+        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term, submitted == null)
         CatalogSearchBox(query, label, field, autoFocus = submitted == null, change = {
             query = it
             submitted = null

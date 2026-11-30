@@ -15,6 +15,10 @@ fun buildSetting(name: String) = providers.gradleProperty(name)
 
 fun tmdbKeySetting(name: String) = buildSetting(name)
     .map { key -> key.trim().takeIf { it.matches(Regex("[A-Za-z0-9]+")) }.orEmpty() }
+val tmdbSuggestionKeys = buildSetting("TMDB_SUGGESTION_API_KEYS").map { value ->
+    val keyPattern = Regex("[A-Za-z0-9]+")
+    value.split(',').map(String::trim).filter(keyPattern::matches).distinct().joinToString(",")
+}
 val tmdbFallbackUrl = buildSetting("TMDB_FALLBACK_URL").map { value ->
     val address = value.trim().trimEnd('/')
     val uri = runCatching { URI(address) }.getOrNull()
@@ -67,6 +71,7 @@ android {
         }
         buildConfigField("String", "TMDB_API_KEY", "\"${tmdbKeySetting("TMDB_API_KEY").get()}\"")
         buildConfigField("String", "TMDB_BACKUP_API_KEY", "\"${tmdbKeySetting("TMDB_BACKUP_API_KEY").get()}\"")
+        buildConfigField("String", "TMDB_SUGGESTION_API_KEYS", "\"${tmdbSuggestionKeys.get()}\"")
         buildConfigField("String", "TMDB_FALLBACK_URL", "\"${tmdbFallbackUrl.get()}\"")
     }
     splits {

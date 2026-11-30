@@ -36,6 +36,31 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun catalogTitleSuggestions(
+    artwork: TmdbService,
+    apiKey: String,
+    term: String,
+    active: Boolean,
+): List<String> = key(artwork, apiKey, term, active) {
+    val suggestions by produceState(emptyList<String>()) {
+        if (!active || term.length < 2) return@produceState
+        val cached = artwork.cachedTitleSuggestions(term, apiKey)
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        delay(160)
+        value = artwork.titleSuggestions(term, apiKey).ifEmpty {
+            withContext(Dispatchers.Default) { artwork.browsedTitleSuggestions(term) }
+        }
+    }
+    suggestions
+}
 
 @Composable
 internal fun CatalogSearchBox(
@@ -44,6 +69,7 @@ internal fun CatalogSearchBox(
     filtered: Boolean, recents: List<String>, suggestions: List<String>, clearHistory: () -> Unit,
     focusBelow: () -> Boolean = { false },
     focusChanged: (Boolean) -> Unit = {},
+    focusRequest: Int = 0,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val remote = usesTelevisionLayout()
@@ -64,11 +90,11 @@ internal fun CatalogSearchBox(
                 }
         }
     }
-    LaunchedEffect(autoFocus) {
-        if (autoFocus && !remote) {
+    LaunchedEffect(autoFocus, remote, focusRequest) {
+        if (autoFocus) {
             withFrameNanos { }
             requester.requestFocus()
-            keyboard?.show()
+            if (!remote) keyboard?.show()
         }
     }
 
