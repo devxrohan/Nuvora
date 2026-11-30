@@ -142,14 +142,14 @@ class Engine(
     private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // CloudStream's app does this at startup; the library's YouTube extractors need it.
+        // The upstream host's app does this at startup; the library's YouTube extractors need it.
         NewPipeDownloader.install()
-        // CloudStream's app names its id keys at startup too; extensions' addMalId and the like write under them.
+        // The upstream host's app names its id keys at startup too; extensions' addMalId and the like write under them.
         Mappers.nameSyncKeys()
         // Bot checks: the app's browser clears them, and its clearances go with every request on
-        // CloudStream's shared clients.
+        // The upstream host's shared clients.
         HostHooks.webView = RemoteWebViewHost
-        // CloudStream's WebViewResolver loads its pages there too, on every platform.
+        // The upstream host's WebViewResolver loads its pages there too, on every platform.
         WebViewResolverHost.resolver = PageResolver
         com.lagradost.cloudstream3.app.baseClient =
             com.lagradost.cloudstream3.app.baseClient.newBuilder()
@@ -403,7 +403,7 @@ class Engine(
         }
     }
 
-    /** The app's repositories, each {url, name, iconUrl?}: what plugins see as CloudStream's list. */
+    /** The app's repositories, each {url, name, iconUrl?}: what plugins see as the upstream host's list. */
     private fun setRepositories(list: JsonNode): Map<String, Any?> {
         RepositoryManager.setRepositories(
             list.map { RepositoryData(it.optText("iconUrl"), it.optText("name") ?: it.text("url"), it.text("url")) },

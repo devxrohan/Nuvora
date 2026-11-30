@@ -16,7 +16,7 @@ data class PluginData(
 )
 
 /**
- * The part of CloudStream's plugin manager that plugins call: mostly to find their own file.
+ * The part of the upstream host's plugin manager that plugins call: mostly to find their own file.
  * The engine owns loading, so requests to load or unload plugins are declined.
  */
 object PluginManager {

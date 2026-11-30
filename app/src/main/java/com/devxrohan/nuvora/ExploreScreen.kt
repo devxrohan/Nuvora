@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -123,7 +124,8 @@ internal fun ExploreScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(shelf.label, style = MaterialTheme.typography.titleLarge)
+                            Text(shelf.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (titles.isNotEmpty()) ShelfViewAll { expanded = shelf.name }
                         }
                         when {
@@ -242,7 +244,7 @@ internal fun <T> ExploreGrid(
             .heightIn(min = 50.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (close != null) IconButton(onClick = close, modifier = Modifier.tvFocusHighlight()) {
                 Icon(painterResource(R.drawable.ic_action_chevron), appStringResource(R.string.app_text_close_collection))
             }

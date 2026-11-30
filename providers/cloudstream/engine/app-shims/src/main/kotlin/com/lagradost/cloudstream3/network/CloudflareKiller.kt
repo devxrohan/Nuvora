@@ -10,7 +10,7 @@ import java.net.URI
 
 /**
  * Plugins add this interceptor to requests that may hit a Cloudflare challenge. It does what the
- * engine's [ClearanceInterceptor] does on CloudStream's shared clients, which carry that one too:
+ * engine's [ClearanceInterceptor] does on the upstream host's shared clients, which carry that one too:
  * the host's browser solves the challenge and the request is sent again with its cookies and agent,
  * or from inside one of the site's pages when the site lets only the browser through. A host
  * without a browser gets the challenge back.

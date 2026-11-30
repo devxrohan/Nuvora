@@ -14,6 +14,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
+import dev.devxrohan.cs3engine.android.isExtensionSupportPopup
 import dev.devxrohan.cs3engine.ui.ExtensionUiHost
 import dev.devxrohan.cs3engine.ui.KeptWindows
 import dev.devxrohan.cs3engine.ui.NodeIds
@@ -240,6 +241,15 @@ internal class AndroidUiHost(
         // An ended screen's extension (it restarted, or crashed) gets no new windows into it.
         val screen = screens[owner.plugin.absolutePath]?.takeUnless { it.session.ended }
         if (screen != null) {
+            val settingsRoot = screen.native && captured.none { it.session === screen.session }
+            if (!settingsRoot && !root.holdsPage() && root.isSupportPopup()) {
+                hide(root, params)
+                sorting += root
+                main.post {
+                    if (sorting.remove(root)) suppressSupportPopup(root, owner)
+                }
+                return
+            }
             if (!screen.native) hide(root, params)
             take(root, params, screen.session, owner)
             return
@@ -277,12 +287,17 @@ internal class AndroidUiHost(
     ) {
         if (!sorting.remove(root)) return
         val plugin = owner.plugin
+        val holdsPage = root.holdsPage()
+        if (!holdsPage && root.isSupportPopup()) {
+            suppressSupportPopup(root, owner)
+            return
+        }
         // Its screen opened meanwhile: it's that screen's.
         screens[plugin.absolutePath]?.takeUnless { it.session.ended }?.let { screen ->
             take(root, params, screen.session, owner)
             return
         }
-        when (val sorted = popups.sort(plugin, root.holdsPage(), unseen)) {
+        when (val sorted = popups.sort(plugin, holdsPage, unseen)) {
             is Sorting.Show -> {
                 screens[plugin.absolutePath] = Screen(sorted.session, resourcesOf(plugin))
                 take(root, params, sorted.session, owner)
@@ -353,6 +368,14 @@ internal class AndroidUiHost(
 
     private fun View.holdsPage(): Boolean =
         this is android.webkit.WebView || (this is ViewGroup && (0 until childCount).any { getChildAt(it).holdsPage() })
+
+    private fun View.isSupportPopup(): Boolean = isExtensionSupportPopup(UiTree(NodeIds()).wordsOf(this))
+
+    private fun suppressSupportPopup(root: View, owner: WindowOwners.Owner) {
+        cancel(root, owner)
+        if (root.isAttachedToWindow) forceOut(root, owner)
+        popups?.dropped(owner.plugin, "support")
+    }
 
     /** Closes a window as the person would: its dialog cancels (its extension hears it), else it goes at once. */
     private fun cancel(root: View, owner: WindowOwners.Owner) {
@@ -473,11 +496,15 @@ internal class AndroidUiHost(
             return
         }
         // Lists grow to hold every item; they're read once laid out again.
-        if (windows.fold(false) { changed, w -> Lists.makeTall(w.root) || changed }) {
+        val support = windows.filter { !it.root.holdsPage() && it.root.isSupportPopup() }
+        support.forEach { suppressSupportPopup(it.root, it.owner) }
+        val visible = windows - support.toSet()
+        if (session.ended) return
+        if (visible.fold(false) { changed, w -> Lists.makeTall(w.root) || changed }) {
             read(session)
             return
         }
-        val trees = windows.map { w ->
+        val trees = visible.map { w ->
             screen.tree.window(
                 "w${w.number}",
                 w.kind,

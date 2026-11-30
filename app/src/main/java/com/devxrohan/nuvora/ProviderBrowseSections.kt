@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -39,7 +40,8 @@ internal fun ProviderBrowseSection(
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val heading = Modifier.weight(1f)
-            Text(title, if (searchResults) heading.searchLabelStamp() else heading, style = MaterialTheme.typography.titleLarge)
+            Text(title, if (searchResults) heading.searchLabelStamp() else heading, style = MaterialTheme.typography.titleLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (source == "CloudStream") CloudStreamBadge()
             else if (source != null) {
                 Text(source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,7 +158,7 @@ internal fun CatalogShelfPlaceholder(
                 Column(Modifier.width(posterWidth)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(PosterAspectRatio).clip(RoundedCornerShape(12.dp)).shimmerPlaceholder(phase))
                     if (LocalCatalogTitlePlacement.current == CatalogTitlePlacement.Below) {
-                        Box(Modifier.fillMaxWidth().height(posterTitleSlotHeight()).padding(6.dp)) {
+                        Box(Modifier.fillMaxWidth().height(posterTitleSlotHeight(lines = 1)).padding(6.dp)) {
                             Box(Modifier.fillMaxWidth(.72f).height(12.dp).clip(RoundedCornerShape(4.dp)).shimmerPlaceholder(phase))
                         }
                     }

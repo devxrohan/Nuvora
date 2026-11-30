@@ -9,7 +9,7 @@ import dev.devxrohan.cs3engine.host.RestartRequested
  * Stops extensions restarting the app. 44 of the 79 settings screens surveyed restart it: the launch
  * intent with `Intent.makeRestartActivityTask`, then `Runtime.exit(0)`, which would end Nuvora. 37 of
  * the 51 restart methods call `requireContext().applicationContext.startActivity(…)`, the rest the
- * activity. Both come here (ExtensionHostApplication, CloudStream's MainActivity), and a restart from an
+ * activity. Both come here (ExtensionHostApplication, the upstream host's MainActivity), and a restart from an
  * extension's code throws [RestartRequested] before the exit runs; the engine reloads the extension instead.
  */
 object RestartGuard {

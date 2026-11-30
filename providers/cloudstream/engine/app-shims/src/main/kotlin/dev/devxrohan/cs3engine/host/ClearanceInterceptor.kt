@@ -14,7 +14,7 @@ import okio.Buffer
 import java.io.IOException
 
 /**
- * On CloudStream's shared clients (`app` and `insecureApp`), so every extension request is
+ * On the upstream host's shared clients (`app` and `insecureApp`), so every extension request is
  * covered, and behind `CloudflareKiller` where an extension adds that:
  * - a cleared site's requests carry its clearance;
  * - a challenge is solved by the host's browser and the request sent again, the clearance it met
@@ -29,7 +29,7 @@ import java.io.IOException
  *
  * What counts as a check: on the shared clients, what the app's triage recognises
  * ([isChallenge]); behind `CloudflareKiller`, which an extension adds, also any 403 from
- * Cloudflare that isn't a block page ([isRefusal]), as CloudStream's own `CloudflareKiller` treats
+ * Cloudflare that isn't a block page ([isRefusal]), as the upstream host's own `CloudflareKiller` treats
  * them.
  */
 object ClearanceInterceptor : Interceptor {
@@ -244,7 +244,7 @@ object ClearanceInterceptor : Interceptor {
     }
 
     /**
-     * Any 403 from Cloudflare but a block page, as CloudStream's own `CloudflareKiller` asks its browser. A 503 with
+     * Any 403 from Cloudflare but a block page, as the upstream host's own `CloudflareKiller` asks its browser. A 503 with
      * none of a check's marks is the origin's own (overload, maintenance); one that is a check carries them.
      */
     internal fun isRefusal(response: Response): Boolean {

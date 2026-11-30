@@ -8,14 +8,14 @@ import java.util.Collections
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * CloudStream's `WebViewResolver`, on every platform, in the app's browser: the page loads hidden
+ * the upstream host's `WebViewResolver`, on every platform, in the app's browser: the page loads hidden
  * there, within its page budget, and each request it makes comes back here to be matched with the
  * extension's own patterns, in the resolver's original matching order. On Android it
- * takes the place of CloudStream's own WebView, whose renderer ending took the app down with it.
+ * takes the place of the upstream host's own WebView, whose renderer ending took the app down with it.
  *
  * Host implementation details:
  * - the page keeps the browser's own agent (the resolver's `userAgent` isn't applied), which `webViewUserAgent` holds
- *   where the host knows it ([HostHooks.browserAgent]: Android's WebView default, as CloudStream's);
+ *   where the host knows it ([HostHooks.browserAgent]: Android's WebView default, like the upstream host);
  * - the page loads everything itself (`useOkhttp`, and the skipped images and media, don't apply);
  * - a request comes back with its address and method only.
  */

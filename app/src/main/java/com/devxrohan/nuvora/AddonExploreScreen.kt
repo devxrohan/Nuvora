@@ -183,7 +183,7 @@ private fun AddonCatalogShelf(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(row.title, style = MaterialTheme.typography.titleLarge)
+                Text(row.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(row.addon.name, style = MaterialTheme.typography.bodySmall)
             }
             if (!titles.isNullOrEmpty()) ShelfViewAll(expand)

@@ -1027,6 +1027,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val quality = if (metered) settings.mobileQuality else settings.wifiQuality
         ProviderDetailDialog(
             title, providerCatalog, catalog, downloads, history,
+            tmdbKey = settings.tmdbKey, tmdbLanguage = settings.exploreLanguage,
             preferredSeason = detailSeasons[title.key],
             selectSeason = { detailSeasons[title.key] = it },
             close = {

@@ -7,7 +7,7 @@ import android.view.View
 
 /**
  * Keeps the ids an extension's layout gives its views. Android resolves a layout's attribute references through
- * the inflating context's resources, the app's (as CloudStream's do), so an extension's id that lands on an app
+ * the inflating context's resources, the app's (as the upstream host's do), so an extension's id that lands on an app
  * resource which is itself a reference takes that resource's id, and the extension's findViewById misses the view
  * (the test extension's `picked` landed on AppCompat's abc_search_url_text_selected, @android:color/black). Which
  * ids are hit moves with the app's own resources.

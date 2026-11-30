@@ -8,7 +8,7 @@ import com.lagradost.cloudstream3.actions.VideoClickAction
 /** Base class Android-flavoured plugins extend; mirrors the app's `plugins.Plugin`. */
 abstract class Plugin : BasePlugin() {
     companion object {
-        // Match the JVM field read by Compose-compiled CloudStream extensions.
+        // Match the JVM field read by Compose-compiled extensions.
         @JvmField
         val `$stable`: Int = 8
     }

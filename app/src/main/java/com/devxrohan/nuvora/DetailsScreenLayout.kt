@@ -87,10 +87,14 @@ internal fun DetailNavigationBar(close: () -> Unit, saved: Boolean, toggleSaved:
 }
 
 @Composable
-internal fun MobileDetailArtwork(image: String?, catalog: TmdbService, headers: Map<String, String> = emptyMap()) {
+internal fun MobileDetailArtwork(
+    image: String?, catalog: TmdbService, headers: Map<String, String> = emptyMap(),
+    artworkContent: (@Composable (Modifier) -> Unit)? = null,
+) {
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxWidth().aspectRatio(BackdropAspectRatio)) {
-        TmdbArtwork(image, true, catalog, Modifier.matchParentSize(), hero = true, flat = true, shimmer = true, headers = headers)
+        if (artworkContent != null) artworkContent(Modifier.matchParentSize())
+        else TmdbArtwork(image, true, catalog, Modifier.matchParentSize(), hero = true, flat = true, shimmer = true, headers = headers)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.58f to Color.Transparent, 1f to background)))
     }
 }
@@ -102,15 +106,18 @@ internal fun DetailHero(
     wide: Boolean,
     poster: String? = null,
     headers: Map<String, String> = emptyMap(),
+    artworkContent: (@Composable (Modifier) -> Unit)? = null,
     heading: @Composable () -> Unit,
 ) {
     if (usesTelevisionLayout()) {
-        TelevisionDetailHero(image, poster, catalog, headers, heading)
+        TelevisionDetailHero(image, poster, catalog, headers, artworkContent, heading)
         return
     }
     if (!wide) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            TmdbArtwork(image, true, catalog, Modifier.fillMaxWidth().aspectRatio(BackdropAspectRatio), hero = true, headers = headers)
+            val artModifier = Modifier.fillMaxWidth().aspectRatio(BackdropAspectRatio)
+            if (artworkContent != null) artworkContent(artModifier)
+            else TmdbArtwork(image, true, catalog, artModifier, hero = true, headers = headers)
             heading()
         }
         return
@@ -118,7 +125,8 @@ internal fun DetailHero(
     val backdrop = MaterialTheme.colorScheme.background
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val height = (maxWidth * .38f).coerceIn(264.dp, 440.dp)
-        TmdbArtwork(image, true, catalog, Modifier.matchParentSize(), hero = true, headers = headers)
+        if (artworkContent != null) artworkContent(Modifier.matchParentSize())
+        else TmdbArtwork(image, true, catalog, Modifier.matchParentSize(), hero = true, headers = headers)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to backdrop, .32f to backdrop.copy(alpha = .98f), .57f to backdrop.copy(alpha = .80f),
             .78f to backdrop.copy(alpha = .24f), 1f to Color.Transparent,
@@ -138,14 +146,16 @@ internal fun DetailHero(
 
 @Composable
 private fun TelevisionDetailHero(
-    backdrop: String?, poster: String?, artwork: TmdbService, headers: Map<String, String>, heading: @Composable () -> Unit,
+    backdrop: String?, poster: String?, artwork: TmdbService, headers: Map<String, String>,
+    artworkContent: (@Composable (Modifier) -> Unit)?, heading: @Composable () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
     val heroImage = backdrop?.takeIf(String::isNotBlank) ?: poster
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val height = (maxWidth * .32f).coerceIn(250.dp, 360.dp)
-        if (!heroImage.isNullOrBlank()) {
-            TmdbArtwork(heroImage, true, artwork, Modifier.matchParentSize(), hero = true, flat = true, shimmer = true, headers = headers,
+        if (artworkContent != null || !heroImage.isNullOrBlank()) {
+            if (artworkContent != null) artworkContent(Modifier.matchParentSize())
+            else TmdbArtwork(heroImage, true, artwork, Modifier.matchParentSize(), hero = true, flat = true, shimmer = true, headers = headers,
                 fallback = {
                     if (!poster.isNullOrBlank() && poster != heroImage) {
                         TmdbArtwork(poster, true, artwork, Modifier.matchParentSize(), hero = true, flat = true,

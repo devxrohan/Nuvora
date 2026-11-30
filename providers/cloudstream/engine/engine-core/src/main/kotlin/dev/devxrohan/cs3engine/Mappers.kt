@@ -27,10 +27,10 @@ import com.lagradost.cloudstream3.utils.DrmExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import java.io.File
 
-/** CloudStream model objects → plain maps for the JSON protocol. */
+/** The upstream host model objects → plain maps for the JSON protocol. */
 internal object Mappers {
     /**
-     * Names CloudStream's id keys as its app does at start-up (mal, kitsu, anilist, simkl). The library's defaults are
+     * Names the upstream host's id keys as its app does at start-up (mal, kitsu, anilist, simkl). The library's defaults are
      * empty, so without this every addMalId/addAniListId/addImdbId/addTMDbId wrote the one key "" and each overwrote
      * the last.
      */
@@ -64,7 +64,7 @@ internal object Mappers {
             is AnimeSearchResponse -> item.year
             else -> null
         },
-        // The extension that answered: CloudStream lists a title's recommendations from that extension only.
+        // The extension that answered: the upstream host lists a title's recommendations from that extension only.
         "apiName" to item.apiName,
         "score" to score(item.score),
         "quality" to item.quality?.name,
@@ -126,7 +126,7 @@ internal object Mappers {
         "score" to score(episode.score),
         // Epoch milliseconds (an Anichi episode: 1736002800000).
         "date" to episode.date,
-        // Minutes, as CloudStream shows it (its episode list multiplies by 60), though the library's docs say seconds.
+        // Minutes, as the upstream host shows it (its episode list multiplies by 60), though the library's docs say seconds.
         "runTime" to episode.runTime,
     )
 
@@ -159,7 +159,7 @@ internal object Mappers {
         "headers" to subtitle.headers,
     )
 
-    /** A score out of ten; under 0.1 is none, as CloudStream hides it. Jackson would write a [Score] as {"data": …}. */
+    /** A score out of ten; under 0.1 is none, as the upstream host hides it. Jackson would write a [Score] as {"data": …}. */
     private fun score(score: Score?): Double? = score?.toDouble(10)?.takeIf { it >= 0.1 }
 
     private fun actor(data: ActorData): Map<String, Any?> = mapOf(
@@ -179,7 +179,7 @@ internal object Mappers {
     )
 
     /**
-     * The title's ids elsewhere, under the keys Nuvora's trackers read. CloudStream keeps IMDb, TMDb and Simkl ids
+     * The title's ids elsewhere, under the keys Nuvora's trackers read. The upstream host keeps IMDb, TMDb and Simkl ids
      * (and copies of MAL and AniList) as one JSON text under its Simkl key, which the library's getters read. A
      * missing id can arrive as the text "null".
      */

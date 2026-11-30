@@ -12,7 +12,7 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.util.concurrent.TimeUnit
 
 /**
- * NewPipe's HTTP client. CloudStream's app installs one at startup, and the YouTube
+ * NewPipe's HTTP client. The upstream host's app installs one at startup, and the YouTube
  * extractors in the library fail with "downloader is null" without it.
  */
 object NewPipeDownloader : Downloader() {

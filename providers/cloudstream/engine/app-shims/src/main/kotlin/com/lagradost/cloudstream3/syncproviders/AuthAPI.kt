@@ -25,7 +25,7 @@ data class AuthData(
     @JsonProperty("token") val token: AuthToken,
 )
 
-/** A service a person signs in to, as CloudStream has them since its 2025 account rework. */
+/** A service a person signs in to, as the upstream host has them since its 2025 account rework. */
 abstract class AuthAPI {
     open val name: String = "NONE"
     open val idPrefix: String = "NONE"

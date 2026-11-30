@@ -7,7 +7,7 @@ import android.webkit.WebSettings
 private var known: String? = null
 
 /**
- * The agent Android's WebView sends on its own, which CloudStream's resolver read from the WebView it made
+ * The agent Android's WebView sends on its own, which the upstream host's resolver read from the WebView it made
  * (`WebViewResolver.webViewUserAgent`); null when there's no WebView to ask. Asked once: the first call loads the
  * WebView provider, and its answer holds for the process.
  */

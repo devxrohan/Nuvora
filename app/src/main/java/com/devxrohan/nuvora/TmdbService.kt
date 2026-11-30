@@ -175,6 +175,28 @@ internal class TmdbService(context: android.content.Context, private val televis
             ?.also { imdbMappings.put(lookup, it) }
     }
 
+    suspend fun providerBackdrop(item: MediaItem, apiKey: String, language: String): String? {
+        if (!hasTmdbCatalog(apiKey) || item.title.isBlank()) return null
+        val kind = when (item.kind) {
+            MediaKind.movie -> "movie"
+            MediaKind.series -> "tv"
+            MediaKind.anime -> if (item.episodes.isEmpty()) "movie" else "tv"
+            else -> return null
+        }
+        val id = item.tmdbId?.takeIf { it > 0 } ?: item.imdbId
+            ?.takeIf { it.matches(Regex("tt[0-9]+")) }
+            ?.let { tmdbIdForImdb(it, kind, apiKey) }
+        if (id != null) {
+            val title = TmdbTitle(id, kind, item.title, null, null, "", item.year?.toString().orEmpty())
+            return cachedDetails(title, apiKey, language)?.title?.backdrop
+                ?: get("$kind/$id", apiKey, language).text("backdrop_path")
+        }
+        val query = metadataTitleWords(item.title).joinToString(" ")
+        if (query.isBlank()) return null
+        val candidates = get("search/$kind", apiKey, language, query).objects("results").mapNotNull { toTitle(it, kind) }
+        return selectMetadataMatch(item.title, item.year, candidates)?.backdrop
+    }
+
     suspend fun resolveProviderIdentity(item: MediaItem, apiKey: String, language: String): MediaItem {
         if (!hasTmdbCatalog(apiKey) || item.title.isBlank()) return item
         val validImdb = Regex("tt[0-9]+")

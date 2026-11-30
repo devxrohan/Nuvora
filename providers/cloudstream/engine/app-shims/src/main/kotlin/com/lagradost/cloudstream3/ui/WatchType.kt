@@ -10,7 +10,7 @@ enum class WatchType(val internalId: Int) {
     PLANTOWATCH(4),
     NONE(5);
 
-    /** The app's label and icon for it; Nuvora has none of CloudStream's resources. */
+    /** The app's label and icon for it; Nuvora has none of the upstream host's resources. */
     val stringRes: Int get() = 0
     val iconRes: Int get() = 0
 
@@ -29,7 +29,7 @@ enum class SyncWatchType(val internalId: Int) {
     PLANTOWATCH(4),
     REWATCHING(5);
 
-    /** The app's label and icon for it; Nuvora has none of CloudStream's resources. */
+    /** The app's label and icon for it; Nuvora has none of the upstream host's resources. */
     val stringRes: Int get() = 0
     val iconRes: Int get() = 0
 

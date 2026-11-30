@@ -2,7 +2,7 @@
 package com.lagradost.cloudstream3.syncproviders
 
 /**
- * Before CloudStream's 2025 account rework: a service signed in to from a dialog in the app.
+ * Before the upstream host's 2025 account rework: a service signed in to from a dialog in the app.
  * FStream still keeps its settings in one.
  */
 interface InAppAuthAPI {

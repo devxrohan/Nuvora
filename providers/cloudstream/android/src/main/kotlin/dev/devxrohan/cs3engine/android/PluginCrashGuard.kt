@@ -7,7 +7,7 @@ import dev.devxrohan.cs3engine.host.RestartRequested
 
 /**
  * Keeps a plugin's own threads and callbacks from crashing the app. Android kills the
- * process on any uncaught exception; CloudStream accepts that, but a plugin bug should not
+ * process on any uncaught exception; the upstream host accepts that, but a plugin bug should not
  * take down the app that embeds the engine.
  *
  * Only errors whose stack runs through a plugin's classes are dropped (and logged): on a

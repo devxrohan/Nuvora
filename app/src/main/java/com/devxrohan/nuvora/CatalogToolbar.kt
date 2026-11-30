@@ -3,7 +3,6 @@ package com.devxrohan.nuvora
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -89,13 +88,8 @@ internal fun CatalogToolbar(solid: Boolean, scrollShade: Float = 0f, title: Stri
         ) {
             if (title == null) {
                 BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    val height = ((maxWidth - 16.dp) / WordmarkAspectRatio).coerceIn(0.dp, 24.dp)
-                    NuvoraWordmark(
-                        height,
-                        Modifier
-                            .background(Color.Black.copy(alpha = .66f), CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    val height = (maxWidth / WordmarkAspectRatio).coerceIn(0.dp, 24.dp)
+                    NuvoraWordmark(height)
                 }
             } else Text(title, Modifier.weight(1f), color = foreground,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),

@@ -8,7 +8,7 @@ import dev.devxrohan.cs3engine.PluginLoader
 import dev.devxrohan.cs3engine.PreparedPlugin
 import java.io.File
 
-/** Android runs the plugin's DEX directly, as CloudStream does. */
+/** Android runs the plugin's DEX directly, as the upstream host does. */
 class AndroidPluginLoader(private val context: Context) : PluginLoader {
     override fun prepare(file: File): PreparedPlugin {
         // Android 14+ refuses to load dex code from a writable file.

@@ -3,12 +3,14 @@ package com.devxrohan.nuvora
 
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,9 +19,47 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+
+@Composable
+private fun ProviderDetailArtwork(
+    item: MediaItem?, title: ProviderTitle, artwork: TmdbService, apiKey: String,
+    language: String, modifier: Modifier,
+) {
+    var target by remember { mutableStateOf<ArtworkTarget?>(null) }
+    val bitmap by key(item?.url, title, artwork, target, apiKey, language) {
+        produceState<android.graphics.Bitmap?>(null, item) {
+            val size = target ?: return@produceState
+            val banner = item?.bannerUrl?.takeIf(String::isNotBlank)
+            val poster = title.poster?.takeIf(String::isNotBlank) ?: item?.posterUrl?.takeIf(String::isNotBlank)
+            val providerHeaders = item?.headers.orEmpty().ifEmpty { title.posterHeaders }
+            val bannerImage = banner?.let { artwork.artwork(it, true, hero = true, target = size, headers = providerHeaders) }
+            value = bannerImage
+            if (bannerImage != null && bannerImage.width >= bannerImage.height * 1.25f) return@produceState
+            val posterImage = if (poster == banner) bannerImage else poster?.let {
+                val headers = if (it == title.poster) title.posterHeaders.ifEmpty { providerHeaders } else providerHeaders
+                artwork.artwork(it, true, hero = true, target = size, headers = headers)
+            }
+            value = posterImage ?: bannerImage
+            if (posterImage != null && posterImage.width >= posterImage.height * 1.25f) return@produceState
+            if (item != null) {
+                val backdrop = try { artwork.providerBackdrop(item, apiKey, language) }
+                catch (_: java.io.IOException) { null }
+                if (backdrop != null) {
+                    artwork.artwork(backdrop, true, hero = true, target = size)?.let { value = it }
+                }
+            }
+        }
+    }
+    Box(modifier.onSizeChanged { target = artworkTarget(it.width, it.height, fit = false) }
+        .background(MaterialTheme.colorScheme.surfaceContainer)) {
+        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+    }
+}
 
 @Composable
 internal fun ProviderDetailDialog(
@@ -28,6 +68,8 @@ internal fun ProviderDetailDialog(
     artwork: TmdbService,
     downloads: DownloadRepository,
     history: HistoryRepository,
+    tmdbKey: String,
+    tmdbLanguage: String,
     close: () -> Unit,
     initialEpisodeToken: String? = null,
     preferredSeason: Int?,
@@ -186,9 +228,10 @@ internal fun ProviderDetailDialog(
             }
             DetailContentLayout(state = if (sourceToken == null) titleList else sourceList, overview = {
             if (sourceToken == null) item(key = "hero") {
-                val image = current?.bannerUrl?.takeIf(String::isNotBlank)
-                    ?: current?.posterUrl?.takeIf(String::isNotBlank) ?: title.poster
-                val headers = current?.headers.orEmpty().ifEmpty { title.posterHeaders }
+                val poster = current?.posterUrl?.takeIf(String::isNotBlank) ?: title.poster
+                val heroArtwork: @Composable (Modifier) -> Unit = { modifier ->
+                    ProviderDetailArtwork(current, title, artwork, tmdbKey, tmdbLanguage, modifier)
+                }
                 val heading: @Composable () -> Unit = {
                     DetailHeadingActions {
                         Text(current?.title ?: title.name, style = MaterialTheme.typography.headlineMedium, maxLines = 3,
@@ -199,9 +242,11 @@ internal fun ProviderDetailDialog(
                         current?.score?.let { String.format(java.util.Locale.getDefault(), "%.1f", it) })
                     Text(metadata.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (wide) Box(Modifier.padding(horizontal = inset)) { DetailHero(image, artwork, true, poster = current?.posterUrl?.takeIf(String::isNotBlank) ?: title.poster, headers = headers, heading = heading) }
+                if (wide) Box(Modifier.padding(horizontal = inset)) {
+                    DetailHero(current?.bannerUrl, artwork, true, poster = poster, artworkContent = heroArtwork, heading = heading)
+                }
                 else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MobileDetailArtwork(image, artwork, headers)
+                    MobileDetailArtwork(poster, artwork, artworkContent = heroArtwork)
                     Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(7.dp)) { heading() }
                 }
             }
@@ -279,7 +324,8 @@ internal fun ProviderDetailDialog(
                             val action: (() -> Unit)? = if (choice.url.isNotBlank() || entry?.offlineStream() != null)
                                 ({ playTitle(current, choice.url, choice) }) else null
                             DetailEpisodeRow("${choice.episode}. ${choice.name.ifBlank { "Episode ${choice.episode}" }}",
-                                choice.posterUrl ?: current.bannerUrl, choice.runtime, artwork, action,
+                                choice.posterUrl?.takeIf(String::isNotBlank) ?: current.bannerUrl?.takeIf(String::isNotBlank)
+                                    ?: current.posterUrl, choice.runtime, artwork, action,
                                 watchHistory = history.progressFor(epItem)) {
                                 if (choice.url.isNotBlank()) DetailDownloadButton(
                                     entry = entry,

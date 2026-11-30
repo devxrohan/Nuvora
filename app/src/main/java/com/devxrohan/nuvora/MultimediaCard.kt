@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 internal val LocalCatalogTitlePlacement = compositionLocalOf { CatalogTitlePlacement.Below }
 
 @Composable
-internal fun posterTitleSlotHeight(): androidx.compose.ui.unit.Dp {
+internal fun posterTitleSlotHeight(lines: Int): androidx.compose.ui.unit.Dp {
     val lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
-    return with(LocalDensity.current) { lineHeight.toDp() } * 2 + 12.dp
+    return with(LocalDensity.current) { lineHeight.toDp() } * lines + 12.dp
 }
 
 @Composable
@@ -41,6 +41,7 @@ internal fun MultimediaCard(
     open: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val titleLines = if (catalogCard) 1 else 2
     val placement = if (catalogCard) LocalCatalogTitlePlacement.current
         else if (overlay) CatalogTitlePlacement.Inside else CatalogTitlePlacement.Below
     val label = if (placement == CatalogTitlePlacement.Hidden && title.isNotBlank())
@@ -56,14 +57,14 @@ internal fun MultimediaCard(
                     .padding(start = 8.dp, end = 8.dp, top = 20.dp, bottom = 7.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         if (placement == CatalogTitlePlacement.Below) {
-            Box(Modifier.fillMaxWidth().height(posterTitleSlotHeight()).padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Box(Modifier.fillMaxWidth().height(posterTitleSlotHeight(titleLines)).padding(horizontal = 8.dp, vertical = 6.dp)) {
                 Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    maxLines = titleLines, overflow = TextOverflow.Ellipsis)
             }
         }
     }
