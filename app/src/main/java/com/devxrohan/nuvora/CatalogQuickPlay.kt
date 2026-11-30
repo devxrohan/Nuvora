@@ -19,6 +19,7 @@ internal suspend fun resolveDirectPlayback(
     item: MediaItem, token: String?, episode: MediaEpisode?, downloads: DownloadRepository,
     preference: QualityPreference, filter: QualityFilterMode,
     downloadOnly: Boolean = false,
+    refreshSources: (suspend (String, MediaEpisode?, StreamResult) -> List<StreamResult>)? = null,
     getSources: suspend (String, MediaEpisode?) -> List<StreamResult>,
 ): PlaybackLaunch? {
     val target = episode?.let { episodeMediaItem(item, it) } ?: item
@@ -30,7 +31,14 @@ internal suspend fun resolveDirectPlayback(
     }
     val source = saved ?: candidates.firstOrNull()?.takeIf { downloadOnly || it.hasDeclaredPlayableFormat() || it.playbackLicense() != null }
         ?: firstPlayableLink(candidates) ?: return null
-    return PlaybackLaunch(target, source, candidates, initialEpisode = episode) { next -> getSources(next.url, next) }
+    val refresh: (suspend (MediaEpisode?, StreamResult) -> List<StreamResult>)? =
+        if (saved != null || downloadOnly || refreshSources == null) null else { current, expired ->
+            val currentToken = current?.url ?: token
+            if (currentToken.isNullOrBlank()) emptyList() else refreshSources(currentToken, current, expired)
+        }
+    return PlaybackLaunch(target, source, candidates, initialEpisode = episode, refreshSources = refresh) { next ->
+        getSources(next.url, next)
+    }
 }
 
 private suspend fun firstPlayableLink(candidates: List<StreamResult>): StreamResult? = coroutineScope {
@@ -130,7 +138,14 @@ internal suspend fun resolveNuvioQuickPlay(
     val episode = if (selectedEpisode != null)
         item.episodes.firstOrNull { it.episode == selectedEpisode.episode.number } ?: return null
     else if (season != null) item.firstPlayableEpisode() ?: return null else null
-    return resolveDirectPlayback(item, item.url, episode, downloads, preference, settings.qualityFilter, downloadOnly) { _, selected ->
+    return resolveDirectPlayback(item, item.url, episode, downloads, preference, settings.qualityFilter, downloadOnly,
+        refreshSources = refresh@{ _, selected, expired ->
+            val (repo, scraper) = plugins.singleOrNull { (_, entry) -> entry.name == expired.providerName }
+                ?: return@refresh emptyList()
+            runtime.sources(store.code(repo, scraper), scraper, mapped, selected?.season, selected?.episode,
+                store.options(repo, scraper), apiKey)
+        },
+    ) { _, selected ->
         scanNuvioSources(plugins) { (repo, scraper) ->
             runtime.sources(store.code(repo, scraper), scraper, mapped, selected?.season, selected?.episode,
                 store.options(repo, scraper), apiKey)

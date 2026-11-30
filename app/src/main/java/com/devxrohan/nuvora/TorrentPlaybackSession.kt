@@ -44,6 +44,7 @@ private const val torrentTokenHeader = "X-TorrServer-Token"
 
 internal class TorrentPlaybackSession(context: Context) {
     private val app = context.applicationContext
+    private val seekHints = app.getSharedPreferences("torrent_seek_hints", Context.MODE_PRIVATE)
     private val lock = Mutex()
     private var binding: EngineConnection? = null
     private var liveHash: String? = null
@@ -88,6 +89,52 @@ internal class TorrentPlaybackSession(context: Context) {
 
     private var currentAddress: String? = null
     private var sourceFileIndex: Int? = null
+
+    fun saveHint(info: TorrentPlaybackInfo, positionMs: Long, durationMs: Long, bufferedMs: Long?, readerOffset: Long?) {
+        val size = info.selected.sizeBytes ?: return
+        val cursor = readerOffset?.takeIf { it in 1 until size } ?: return
+        val buffered = bufferedMs?.takeIf { it in positionMs..durationMs } ?: return
+        if (durationMs <= 0 || positionMs < 15_000L || buffered - positionMs > 60_000L ||
+            cursor > size * .98 && positionMs < durationMs * .8) return
+        val bytesAhead = ((buffered - positionMs).toDouble() / durationMs * size).toLong()
+        val offset = (cursor - bytesAhead).takeIf { it > 0 } ?: return
+        val key = hintKey(info)
+        val old = seekHints.getString(key, null)?.substringBefore(':')?.toLongOrNull()
+        if (old != null && kotlin.math.abs(old - positionMs) < 5_000L) return
+        val edit = seekHints.edit().putString(key, "$positionMs:$offset:${System.currentTimeMillis()}")
+        val all = seekHints.all
+        if (key !in all && all.size >= 96) {
+            all.entries.sortedBy { (_, value) -> (value as? String)?.substringAfterLast(':')?.toLongOrNull() ?: 0L }
+                .take(all.size - 95).forEach { edit.remove(it.key) }
+        }
+        edit.apply()
+    }
+
+    suspend fun warmSeek(info: TorrentPlaybackInfo, positionMs: Long, durationMs: Long?) {
+        val size = info.selected.sizeBytes?.takeIf { it > 256 * 1024 } ?: return
+        if (active != info || positionMs < 15_000L) return
+        val hint = seekHints.getString(hintKey(info), null)
+        val measuredPosition = hint?.substringBefore(':')?.toLongOrNull()
+        val measuredOffset = hint?.substringAfter(':')?.substringBefore(':')?.toLongOrNull()
+        val estimate = if (measuredPosition != null && kotlin.math.abs(positionMs - measuredPosition) <= 5_000L) measuredOffset
+        else durationMs?.takeIf { positionMs < it }?.let { (positionMs.toDouble() / it * size).toLong() }
+        val start = estimate?.takeIf { it in 1 until size } ?: return
+        val end = minOf(size - 1, start + 128 * 1024 - 1)
+        val token = binding?.takeIf { it.connected }?.token ?: return
+        val request = Request.Builder().url(info.url)
+            .header(torrentTokenHeader, token)
+            .header("Range", "bytes=$start-$end")
+            .build()
+        try {
+            localhost.read(request) { response ->
+                if (response.code == 206) response.body.source().skip(end - start + 1)
+            }
+        } catch (_: IOException) {
+            // The player still makes its own range request if warming times out.
+        }
+    }
+
+    private fun hintKey(info: TorrentPlaybackInfo) = "${info.hash}:${info.selected.index}"
 
     suspend fun status(hash: String): TorrentStatus? {
         val session = binding?.takeIf { it.connected }?.token ?: return null

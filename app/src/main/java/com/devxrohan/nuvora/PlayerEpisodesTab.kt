@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 internal fun PlayerEpisodesTab(
     episodes: List<MediaEpisode>,
     currentEpisode: MediaEpisode?,
+    item: MediaItem,
     artwork: TmdbService,
     progressFor: (MediaEpisode) -> EpisodeWatchState,
     focusCurrent: Boolean,
@@ -80,7 +81,7 @@ internal fun PlayerEpisodesTab(
                     Text(details, color = Color.White.copy(alpha = 0.72f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }),
                 leadingContent = {
-                    EpisodeStill(episode.posterUrl, artwork, active, watched, fraction)
+                    EpisodeStill(episode, item, artwork, active, watched, fraction)
                 },
                 trailingContent = if (!active) null else ({
                     Text(appStringResource(R.string.app_text_playing), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
@@ -100,14 +101,21 @@ internal fun PlayerEpisodesTab(
 
 @Composable
 private fun EpisodeStill(
-    poster: String?,
+    episode: MediaEpisode,
+    item: MediaItem,
     artwork: TmdbService,
     active: Boolean,
     watched: Boolean,
     fraction: Float,
 ) {
     Box(Modifier.width(96.dp).aspectRatio(BackdropAspectRatio).clip(RoundedCornerShape(6.dp))) {
-        TmdbArtwork(poster, true, artwork, Modifier.matchParentSize())
+        val fallback = item.bannerUrl?.takeIf(String::isNotBlank) ?: item.posterUrl.takeIf(String::isNotBlank)
+        val poster = episode.posterUrl?.takeIf(String::isNotBlank)
+        TmdbArtwork(poster ?: fallback, true, artwork, Modifier.matchParentSize(),
+            headers = if (poster == null) item.headers else episode.headers.ifEmpty { item.headers },
+            fallback = fallback?.takeIf { poster != null && poster != it }?.let { image ->
+                { TmdbArtwork(image, true, artwork, Modifier.matchParentSize(), headers = item.headers) }
+            })
         if (active || watched) Box(
             Modifier.matchParentSize().background(Color.Black.copy(alpha = if (active) 0.4f else 0.28f)),
             contentAlignment = Alignment.Center,

@@ -731,16 +731,19 @@ internal class VlcPlayerPlatformView(
     /// the picture as it is now - see VlcSubtitleMargin.
     private fun applySubtitleLook(): Boolean {
         val look = subtitleLook ?: return false
+        // A changed rendition can resize the picture without replacing the player.
+        dropCachedTracks()
+        val track = sizedVideoTrack()
+        val (viewWidth, viewHeight) = when (target) {
+            is VlcRenderTarget.VideoLayout -> target.container.width to target.container.height
+            is VlcRenderTarget.Texture -> videoLayoutWidth to videoLayoutHeight
+        }
+        val textScale = VlcSubtitleMargin.textScale(
+            look.textScale, track?.width ?: 0, track?.height ?: 0,
+            track?.sarNum ?: 1, track?.sarDen ?: 1, cropGeometry,
+            viewWidth, viewHeight, stretched = aspectRatio != null,
+        )
         val margin = if (look.raise > 0.0) {
-            // libvlc-android keeps the track list it first read, and an
-            // adaptive stream's rendition change resizes the picture without a
-            // word to it: read the picture afresh.
-            dropCachedTracks()
-            val track = sizedVideoTrack()
-            val (viewWidth, viewHeight) = when (target) {
-                is VlcRenderTarget.VideoLayout -> target.container.width to target.container.height
-                is VlcRenderTarget.Texture -> videoLayoutWidth to videoLayoutHeight
-            }
             VlcSubtitleMargin.pixels(
                 raise = look.raise,
                 videoWidth = track?.width ?: 0,
@@ -756,13 +759,13 @@ internal class VlcPlayerPlatformView(
         } else {
             0
         }
-        return VlcNativeSubtitles.apply(mediaPlayer, look, margin)
+        return VlcNativeSubtitles.apply(mediaPlayer, look.copy(textScale = textScale), margin)
     }
 
     /// Works the kept raise out again, for what changed the picture's size on
     /// screen or what libVLC lays the lines out on.
     private fun reapplySubtitleLook() {
-        if (disposed || (subtitleLook?.raise ?: 0.0) <= 0.0) {
+        if (disposed || subtitleLook == null) {
             return
         }
         applySubtitleLook()

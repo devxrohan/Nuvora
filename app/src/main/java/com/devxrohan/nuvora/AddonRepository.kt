@@ -1,5 +1,7 @@
 package com.devxrohan.nuvora
 
+import okio.ByteString.Companion.encodeUtf8
+
 import android.content.Context
 import android.util.LruCache
 import kotlinx.coroutines.CancellationException
@@ -321,6 +323,15 @@ internal class AddonRepository(context: Context) {
         return withTimeoutOrNull(12_000) { resolveAddonSources(addon, media, video, season, episode) }.orEmpty()
     }
 
+    suspend fun refreshSources(
+        media: AddonMedia, video: String, season: Int?, episode: Int?, expired: StreamResult,
+    ): List<StreamResult> {
+        val origin = expired.addonOrigin ?: return emptyList()
+        val addon = state.value.firstOrNull { it.enabled && it.address.encodeUtf8().sha256().hex() == origin }
+            ?: return emptyList()
+        return resolveAddonSources(addon, media, video, season, episode, refresh = true)
+    }
+
     suspend fun allSources(
         media: AddonMedia, video: String, season: Int? = null, episode: Int? = null,
         onProgress: ((finished: Int, total: Int, streams: List<StreamResult>) -> Unit)? = null,
@@ -352,10 +363,11 @@ internal class AddonRepository(context: Context) {
 
     private suspend fun resolveAddonSources(
         addon: InstalledAddon, media: AddonMedia, video: String, season: Int?, episode: Int?,
+        refresh: Boolean = false,
     ): List<StreamResult> {
         val found = addonSourceIds(media.id, video, media.item, season, episode).firstSuccessful { id ->
             addon.requestTypes("stream", media.type, id).firstSuccessful { type ->
-                sources(media.copy(owner = addon, type = type), id).takeIf { it.isNotEmpty() }
+                sources(media.copy(owner = addon, type = type), id, refresh).takeIf { it.isNotEmpty() }
             }
         }
         return found.orEmpty()
@@ -383,9 +395,11 @@ internal class AddonRepository(context: Context) {
         }.map { it.await() }
     }
 
-    suspend fun sources(media: AddonMedia, videoId: String = media.id): List<StreamResult> {
-        val json = request(endpoint(media.owner, "stream", media.type, videoId), ttl = 300_000)
+    suspend fun sources(media: AddonMedia, videoId: String = media.id, refresh: Boolean = false): List<StreamResult> {
+        val json = request(endpoint(media.owner, "stream", media.type, videoId), ttl = 300_000, refresh = refresh)
+        val origin = media.owner.address.encodeUtf8().sha256().hex()
         return orderedAddonStreams(json?.objects("streams").orEmpty(), media.owner.name, media.item)
+            .map { it.copy(addonOrigin = origin) }
     }
 
     suspend fun subtitleTracks(type: String, imdbId: String, season: Int?, episode: Int?): List<Triple<String, String, SubtitleFile>> {
@@ -457,8 +471,11 @@ internal class AddonRepository(context: Context) {
             else address.newBuilder().addPathSegment("manifest.json").build()
     }
 
-    private suspend fun request(url: HttpUrl, ttl: Long, metadata: Boolean = false): JSONObject? =
-        jsonRequests.await(if (metadata) "manifest:$url" else url.toString()) { fetchJson(url, ttl, metadata) }
+    private suspend fun request(url: HttpUrl, ttl: Long, metadata: Boolean = false, refresh: Boolean = false): JSONObject? =
+        jsonRequests.await(if (metadata) "manifest:$url" else url.toString()) {
+            if (refresh) cache.remove(url.toString())
+            fetchJson(url, ttl, metadata)
+        }
 
     private suspend fun fetchJson(url: HttpUrl, ttl: Long, metadata: Boolean): JSONObject? {
         val key = url.toString()

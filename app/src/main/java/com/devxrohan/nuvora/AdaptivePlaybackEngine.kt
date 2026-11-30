@@ -95,6 +95,10 @@ internal class AdaptivePlaybackEngine(
     private var trackRevision = 0
     private var sidecarDelayUs = 0L
     @Volatile private var adaptiveAudioDelayUs = 0L
+    private var torrentReadCursor: AtomicLong? = null
+
+    fun torrentReaderOffset(): Long? = torrentReadCursor?.get()?.takeIf { it > 0L }
+
     suspend fun open(
         uri: String, headers: Map<String, String>, options: List<String>, start: Long, keepPicture: Boolean,
         live: Boolean, useMedia3: Boolean = false, formatUrl: String = uri, qualityCap: Int = Int.MAX_VALUE,
@@ -103,8 +107,10 @@ internal class AdaptivePlaybackEngine(
         subtitlesOff: Boolean = false,
         videoDecoding: DecoderMode = DecoderMode.Automatic, audioDecoding: DecoderMode = DecoderMode.Automatic,
         diagnostics: PlaybackDiagnostics? = null,
+        trackTorrentOffset: Boolean = false,
     ) {
         manifestInfo.value = null
+        torrentReadCursor = null
         if (!useMedia3) {
             releaseAdaptive()
             diagnostics?.engine(media3 = false)
@@ -125,14 +131,22 @@ internal class AdaptivePlaybackEngine(
         audioId = -1
         subtitleId = -1
         val transferred = AtomicLong()
+        val readCursor = if (trackTorrentOffset) AtomicLong(-1L).also { torrentReadCursor = it } else null
+        val trackedReader = java.util.concurrent.atomic.AtomicReference<DataSource?>()
         adaptiveHttpBytes = transferred
         val http = OkHttpDataSource.Factory(playbackHttp).setDefaultRequestProperties(headers)
             .setTransferListener(object : TransferListener {
                 override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
-                override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+                override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+                    if (readCursor != null && isNetwork && dataSpec.uri.toString() == uri) {
+                        readCursor.set(dataSpec.position)
+                        trackedReader.set(source)
+                    }
+                }
                 override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
                 override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
                     if (isNetwork) transferred.addAndGet(bytesTransferred.toLong())
+                    if (trackedReader.get() === source) readCursor?.addAndGet(bytesTransferred.toLong())
                 }
             })
         val upstreamData = DefaultDataSource.Factory(context, http)
@@ -234,6 +248,11 @@ internal class AdaptivePlaybackEngine(
         }
         exoView = surface
         container.addView(surface, ViewGroup.LayoutParams(-1, -1))
+        // Keep PlayerView's cue listener, but lay captions out against the player viewport.
+        surface.subtitleView?.let { subtitles ->
+            (subtitles.parent as? ViewGroup)?.removeView(subtitles)
+            container.addView(subtitles, ViewGroup.LayoutParams(-1, -1))
+        }
         engine.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 rendered = true
@@ -330,6 +349,11 @@ internal class AdaptivePlaybackEngine(
             videoHeight = engine.videoSize.height,
         )
     }
+
+    fun httpFailureStatus(): Int? =
+        generateSequence<Throwable>(exo?.playerError) { it.cause }.take(8)
+            .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull()?.responseCode
 
     private fun tracks(engine: ExoPlayer, type: Int): List<Pair<Tracks.Group, Int>> =
         engine.currentTracks.groups.filter { it.type == type }.flatMap { group ->
@@ -517,6 +541,7 @@ internal class AdaptivePlaybackEngine(
         ticker = null
         exoView?.let { surface ->
             surface.player = null
+            surface.subtitleView?.let(container::removeView)
             container.removeView(surface)
         }
         exoView = null

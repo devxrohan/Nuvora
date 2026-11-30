@@ -43,6 +43,7 @@ internal data class StreamResult(
     val drmScheme: String? = null,
     val drmKeyType: String? = null,
     val drmKeyRequestParameters: Map<String, String> = emptyMap(),
+    val addonOrigin: String? = null,
 ) {
     val displaySource: String
         get() = buildSourceDetail(providerName.takeUnless { it.trim().equals("Unknown", ignoreCase = true) }, source)
@@ -53,6 +54,7 @@ internal data class StreamResult(
         .put("appLocalMedia", appLocalMedia).put("type", streamType).put("drmScheme", drmScheme)
         .put("drmKid", drmKid).put("drmKey", drmKey).put("licenseUrl", licenseUrl)
         .put("drmKeyType", drmKeyType).put("drmKeyRequestParameters", JSONObject(drmKeyRequestParameters))
+        .put("addonOrigin", addonOrigin)
 
     companion object {
         fun from(value: JSONObject): StreamResult = StreamResult(
@@ -70,6 +72,7 @@ internal data class StreamResult(
             drmScheme = value.text("drmScheme"),
             drmKeyType = value.text("drmKeyType"),
             drmKeyRequestParameters = value.stringMap("drmKeyRequestParameters"),
+            addonOrigin = value.text("addonOrigin"),
         )
     }
 }

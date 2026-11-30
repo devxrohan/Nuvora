@@ -61,6 +61,11 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
         playbackPip.modeChanged(isInPictureInPictureMode)
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        playbackPip.onUserLeave()
+    }
+
     override fun onResume() {
         super.onResume()
         if (applicationReady) engine.attach(this)
@@ -457,7 +462,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val detail = loaded ?: providerCatalog.details(title)
         val item = detail.item
         val episode = if (detail.movieData != null) null else item.firstPlayableEpisode()
-        return resolveDirectPlayback(item, detail.movieData, episode, downloads, preferredQuality, settings.qualityFilter, downloadOnly) { token, _ ->
+        return resolveDirectPlayback(item, detail.movieData, episode, downloads, preferredQuality, settings.qualityFilter, downloadOnly,
+            refreshSources = { token, _, _ -> providerCatalog.sources(title, token, refresh = true) },
+        ) { token, _ ->
             providerCatalog.sources(title, token)
         }
     }
@@ -476,7 +483,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                     it.season == selectedEpisode.season.number && it.episode == selectedEpisode.episode.number && it.url.isNotBlank()
                 }
                 match?.let { episode ->
-                    resolveDirectPlayback(detail.item, null, episode, downloads, preferredQuality, settings.qualityFilter, downloadOnly) { token, _ ->
+                    resolveDirectPlayback(detail.item, null, episode, downloads, preferredQuality, settings.qualityFilter, downloadOnly,
+                        refreshSources = { token, _, _ -> providerCatalog.sources(item, token, refresh = true) },
+                    ) { token, _ ->
                         providerCatalog.sources(item, token)
                     }
                 }
@@ -519,7 +528,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             val (media, episodes) = addons.describe(title)
             val item = media.item.copy(episodes = episodes.map(AddonEpisode::toMediaEpisode))
             val episode = if (item.kind == MediaKind.movie) null else item.firstPlayableEpisode()
-            resolveDirectPlayback(item, media.id, episode, downloads, preferredQuality, settings.qualityFilter) { token, ep ->
+            resolveDirectPlayback(item, media.id, episode, downloads, preferredQuality, settings.qualityFilter,
+                refreshSources = { token, ep, expired -> addons.refreshSources(media, token, ep?.season, ep?.episode, expired) },
+            ) { token, ep ->
                 addons.ownSources(media, token, ep?.season, ep?.episode)
                     .ifEmpty { addons.allSources(media, token, ep?.season, ep?.episode) }
             }
@@ -720,7 +731,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         }
         return
     }
-    if (!visible && (currentVideo != null || pendingPlayback != null)) return
+    if (!started && !inPip && (currentVideo != null || pendingPlayback != null)) return
     pendingPlayback?.let { request ->
         ResolvingPlayback(request, catalog, close = { pendingPlayback = null }) { launch ->
             pendingPlayback = null

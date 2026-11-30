@@ -266,7 +266,10 @@ internal fun AddonExploreDetails(
         requestPlayback(item) {
             val firstToken = episode?.url ?: media.id
             var loadedAll = false
-            val first = resolveDirectPlayback(item, media.id, episode, downloads, preference, filter) { token, ep ->
+            val refresh: suspend (String, MediaEpisode?, StreamResult) -> List<StreamResult> = { token, ep, expired ->
+                store.refreshSources(media, token, ep?.season, ep?.episode, expired)
+            }
+            val first = resolveDirectPlayback(item, media.id, episode, downloads, preference, filter, refreshSources = refresh) { token, ep ->
                 if (token != firstToken) store.allSources(media, token, ep?.season, ep?.episode)
                 else store.ownSources(media, token, ep?.season, ep?.episode).filter(StreamResult::canPlayInApp).ifEmpty {
                     loadedAll = true
@@ -275,7 +278,7 @@ internal fun AddonExploreDetails(
             }
             val playback = first ?: if (loadedAll) null else {
                 loadedAll = true
-                resolveDirectPlayback(item, media.id, episode, downloads, preference, filter) { token, ep ->
+                resolveDirectPlayback(item, media.id, episode, downloads, preference, filter, refreshSources = refresh) { token, ep ->
                     store.allSources(media, token, ep?.season, ep?.episode)
                 }
             }

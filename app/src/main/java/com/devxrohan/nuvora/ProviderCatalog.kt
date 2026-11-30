@@ -213,10 +213,11 @@ internal class ProviderCatalog(
         }
     }
 
-    suspend fun sources(title: ProviderTitle, token: String): List<StreamResult> {
+    suspend fun sources(title: ProviderTitle, token: String, refresh: Boolean = false): List<StreamResult> {
         val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
         return linkRequests.await(key) {
             val now = android.os.SystemClock.elapsedRealtime()
+            if (refresh) linkCache.remove(key)
             linkCache.get(key)?.takeIf { it.until > now }?.result ?: resolveSources(title, token).also { results ->
                 if (results.isNotEmpty()) {
                     val ttl = if (results.any(StreamResult::mayExpireQuickly)) 90_000L else 20 * 60_000L

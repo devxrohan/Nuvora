@@ -163,7 +163,9 @@ internal fun ProviderDetailDialog(
         if (selected != null && sourceToken == null) saveEpisodeScroll()
         selected?.season?.let(selectSeason)
         requestPlayback(item) {
-            resolveDirectPlayback(item, token, selected, downloads, preference, filter) { value, _ ->
+            resolveDirectPlayback(item, token, selected, downloads, preference, filter,
+                refreshSources = { value, _, _ -> catalog.sources(title, value, refresh = true) },
+            ) { value, _ ->
                 catalog.sources(title, value)
             }
         }
@@ -276,7 +278,10 @@ internal fun ProviderDetailDialog(
                     if (stream !in playable) {
                         ListItem(headlineContent = { Text(stream.displaySource) }, supportingContent = { Text(encryptedSourceDescription(stream)) })
                     } else SourceSheetRow(stream, play = {
-                        play(PlaybackLaunch(item, stream, playable, initialEpisode = selected) { ep -> catalog.sources(title, ep.url) })
+                        val savedToken = sourceToken ?: return@SourceSheetRow
+                        play(PlaybackLaunch(item, stream, playable, initialEpisode = selected,
+                            refreshSources = { ep, _ -> catalog.sources(title, ep?.url ?: savedToken, refresh = true) },
+                        ) { ep -> catalog.sources(title, ep.url) })
                     }, download = { download(item, stream) })
                 }
             } else {

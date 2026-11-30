@@ -77,7 +77,9 @@ internal suspend fun resolveHistoryPlayback(
                         ?: available.firstOrNull { it.name == parent.provider } ?: return@attemptResume null
                     val title = ProviderTitle(provider, parent.title, parent.url, parent.posterUrl.ifBlank { null }, parent.kind, parent.year)
                     val details = providerCatalog.details(title)
-                    prepareResume(entry, details.item, isEpisode, saved, preference, filter, details.movieData) { token, _, _ ->
+                    prepareResume(entry, details.item, isEpisode, saved, preference, filter, details.movieData,
+                        refresh = { token, _, _ -> providerCatalog.sources(title, token, refresh = true) },
+                    ) { token, _, _ ->
                         providerCatalog.sources(title, token)
                     }
                 }
@@ -85,7 +87,9 @@ internal suspend fun resolveHistoryPlayback(
                     val preview = addons.bookmarkedMedia(parent) ?: return@attemptResume null
                     val (media, episodes) = addons.describe(preview)
                     val item = media.item.copy(episodes = episodes.map(AddonEpisode::toMediaEpisode))
-                    prepareResume(entry, item, isEpisode, saved, preference, filter, media.id) { token, season, episode ->
+                    prepareResume(entry, item, isEpisode, saved, preference, filter, media.id,
+                        refresh = { token, ep, expired -> addons.refreshSources(media, token, ep?.season, ep?.episode, expired) },
+                    ) { token, season, episode ->
                         addons.ownSources(media, token, season, episode)
                             .ifEmpty { addons.allSources(media, token, season, episode) }
                     }
@@ -100,6 +104,7 @@ internal suspend fun resolveHistoryPlayback(
 private suspend fun prepareResume(
     entry: HistoryItem, parent: MediaItem, isEpisode: Boolean, saved: StreamResult?,
     preference: QualityPreference, filter: QualityFilterMode, movieToken: String?,
+    refresh: suspend (String, MediaEpisode?, StreamResult) -> List<StreamResult>,
     sources: suspend (String, Int?, Int?) -> List<StreamResult>,
 ): PlaybackLaunch? {
     val activeEpisode = if (isEpisode) entry.resumeEpisode(parent.episodes) ?: return null else null
@@ -111,7 +116,9 @@ private suspend fun prepareResume(
     val stream = playable.getOrNull(index) ?: return null
     val latest = activeEpisode?.let { episodeMediaItem(parent, it) } ?: parent
     val item = latest.copy(url = entry.item.url, playbackParentUrl = entry.item.playbackParentUrl ?: latest.playbackParentUrl)
-    return PlaybackLaunch(item, stream, playable, activeEpisode) { next ->
+    return PlaybackLaunch(item, stream, playable, activeEpisode, refreshSources = { current, expired ->
+        (current?.url ?: movieToken)?.let { refresh(it, current, expired) }.orEmpty()
+    }) { next ->
         sources(next.url, next.season, next.episode).filter(StreamResult::canPlayInApp)
     }
 }

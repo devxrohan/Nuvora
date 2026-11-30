@@ -8,12 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,19 +86,16 @@ internal fun PlayerFailureMessage(
     onAction: () -> Unit,
     openSources: (() -> Unit)?,
 ) {
-    Surface(modifier.padding(horizontal = 24.dp).widthIn(max = 420.dp),
-        shape = RoundedCornerShape(18.dp), color = Color(0xFF19191E)) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(appStringResource(R.string.player_link_unavailable_title), color = Color.White,
-                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            Text(message, color = Color.White.copy(alpha = .75f), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAction, modifier = actionFocus.tvFocusHighlight()) { Text(actionLabel) }
-                if (openSources != null) TextButton(onClick = openSources, modifier = Modifier.tvFocusHighlight()) {
-                    Text(appStringResource(R.string.app_text_sources))
-                }
+    Column(modifier.padding(horizontal = 24.dp).widthIn(max = 420.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(appStringResource(R.string.player_link_unavailable_title), color = Color.White,
+            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(message, color = Color.White.copy(alpha = .75f), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onAction, modifier = actionFocus.tvFocusHighlight()) { Text(actionLabel, color = Color.White) }
+            if (openSources != null) TextButton(onClick = openSources, modifier = Modifier.tvFocusHighlight()) {
+                Text(appStringResource(R.string.app_text_sources), color = Color.White)
             }
         }
     }

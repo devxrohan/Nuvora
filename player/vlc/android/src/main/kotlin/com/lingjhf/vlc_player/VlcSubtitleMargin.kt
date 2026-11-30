@@ -17,6 +17,31 @@ import kotlin.math.roundToInt
 ///
 /// A rotated video is laid out unrotated here, so its raise comes out short.
 internal object VlcSubtitleMargin {
+    fun textScale(
+        scale: Int,
+        videoWidth: Int,
+        videoHeight: Int,
+        sarNum: Int,
+        sarDen: Int,
+        crop: String?,
+        viewWidth: Int,
+        viewHeight: Int,
+        stretched: Boolean,
+    ): Int {
+        if (videoWidth <= 0 || videoHeight <= 0 || viewWidth <= 0 || viewHeight <= 0) return scale
+        if (crop == null && !stretched) return scale
+        val num = sarNum.takeIf { it > 0 }?.toLong() ?: 1L
+        val den = sarDen.takeIf { it > 0 }?.toLong() ?: 1L
+        val (fitWidth, fitHeight) = place(videoWidth.toLong(), videoHeight.toLong(), num, den, viewWidth, viewHeight)
+        val (cropWidth, cropHeight) = cropped(crop, videoWidth, videoHeight, num, den)
+        if (cropWidth <= 0 || cropHeight <= 0) return scale
+        val (width, height) = if (stretched) viewWidth.toLong() to viewHeight.toLong()
+        else place(cropWidth, cropHeight, num, den, viewWidth, viewHeight)
+        val currentSize = minOf(width, height)
+        if (currentSize <= 0) return scale
+        return (scale.toDouble() * minOf(fitWidth, fitHeight) / currentSize).roundToInt().coerceIn(10, 500)
+    }
+
     fun pixels(
         raise: Double,
         videoWidth: Int,

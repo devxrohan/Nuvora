@@ -17,6 +17,8 @@ internal data class PlaybackLaunch(
     val additionalSources: (suspend () -> List<StreamResult>)? = null,
     val episodeProgressParentUrl: String? = null,
     val explicitResume: Boolean = false,
+    val resumeOnPlay: Boolean = false,
+    val refreshSources: (suspend (MediaEpisode?, StreamResult) -> List<StreamResult>)? = null,
     val resolveEpisodeSources: (suspend (MediaEpisode) -> List<StreamResult>)? = null,
 )
 

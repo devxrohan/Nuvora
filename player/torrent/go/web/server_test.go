@@ -559,10 +559,8 @@ func TestSavedTorrentStillStreamsWithoutAToken(t *testing.T) {
 	}
 }
 
-// TestInMemoryTorrentStillStreamsWithoutAToken covers the shape the app
-// actually uses, which the saved-torrent case above does not. SkyStream adds
-// its torrents with save_to_db unset — the payload the Dart, Kotlin and Swift
-// plugins send is {"action":"add","link":...} and nothing else — so the
+// TestInMemoryTorrentStillStreamsWithoutAToken covers the app's playback flow.
+// The add request omits save_to_db, so the
 // torrent the media engine is then handed a URL for lives only in the engine's
 // memory and never reaches the library database. A capability check written as
 // "is it in the database?" would satisfy the test above and still break every

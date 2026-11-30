@@ -296,7 +296,7 @@ internal fun PlayerSidePanel(
                             }
                         }
                         PlayerPanelTab.Episodes -> PlayerEpisodesTab(
-                            episodes, currentEpisode, artwork, episodeProgress,
+                            episodes, currentEpisode, item, artwork, episodeProgress,
                             focusCurrent = initialTab == PlayerPanelTab.Episodes,
                             onPick = onPickEpisode,
                         )

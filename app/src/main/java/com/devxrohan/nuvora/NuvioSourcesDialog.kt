@@ -206,7 +206,15 @@ internal fun NuvioSourcesDialog(
                 )
                 items(visible, key = { it.url + "\u0000" + it.headers.toSortedMap() }) { stream ->
                     SourceSheetRow(stream, play = {
-                        play(PlaybackLaunch(media, stream, ordered, episodeListComplete = false) { ep ->
+                        play(PlaybackLaunch(media, stream, ordered, episodeListComplete = false,
+                            refreshSources = refresh@{ ep, expired ->
+                                val (repo, scraper) = plugins.singleOrNull { (_, entry) -> entry.name == expired.providerName }
+                                    ?: return@refresh emptyList()
+                                runtime.sources(store.code(repo, scraper), scraper, resolvedTitle,
+                                    ep?.season ?: media.playbackSeason, ep?.episode ?: media.playbackEpisode,
+                                    store.options(repo, scraper), apiKey)
+                            },
+                        ) { ep ->
                             scanNuvioSources(plugins) { (repo, scraper) ->
                                 runtime.sources(store.code(repo, scraper), scraper, resolvedTitle, ep.season, ep.episode,
                                     store.options(repo, scraper), apiKey)

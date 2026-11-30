@@ -38,23 +38,57 @@ internal object SkipServices {
     @Volatile private var introRateUntil = 0L
 
     suspend fun forEpisode(item: MediaItem, introDbEnabled: Boolean, animeSkipClient: String): List<SkipSegment> {
-        val episode = item.playbackEpisode?.takeIf { it > 0 } ?: return emptyList()
-        val season = item.playbackSeason?.coerceAtLeast(1) ?: 1
+        val episode = item.playbackEpisode?.takeIf { it > 0 }
+        if (episode == null && item.kind != MediaKind.movie) return emptyList()
+        val season = item.playbackSeason?.takeIf { it >= 0 } ?: 1
         val anilist = sequenceOf("anilist", "anilistId", "anilist_id")
             .mapNotNull { item.syncData[it]?.toIntOrNull()?.takeIf { id -> id > 0 } }.firstOrNull()
-        val anime = animeSkip(animeSkipClient, anilist, episode, item.duration?.times(60.0))
-        if (anime.isNotEmpty()) return anime
-        return if (introDbEnabled) introDb(item.imdbId, season, episode) else emptyList()
+        val primary = if (introDbEnabled) introDb(item.imdbId, season, episode) else emptyList()
+        val fallback = if (introDbEnabled && primary.map(SkipSegment::type).toSet().size < 3) {
+            theIntroDb(item, season, episode, version = 4)
+                .ifEmpty { theIntroDb(item, season, episode, version = 2) }
+        } else emptyList()
+        val known = primary + fallback.filter { segment -> primary.none { it.type == segment.type } }
+        if (episode == null || known.map(SkipSegment::type).toSet().size >= 3) return known
+        return known + animeSkip(animeSkipClient, anilist, episode, item.duration?.times(60.0))
+            .filter { segment -> known.none { it.type == segment.type } }
     }
 
-    private suspend fun introDb(imdb: String?, season: Int, episode: Int): List<SkipSegment> {
+    private suspend fun theIntroDb(item: MediaItem, season: Int, episode: Int?, version: Int): List<SkipSegment> {
+        val identifier = item.tmdbId?.takeIf { it > 0 }?.let { "tmdb_id" to it.toString() }
+            ?: item.imdbId?.takeIf { it.matches(Regex("tt[0-9]+")) }?.let { "imdb_id" to it }
+            ?: return emptyList()
+        return cached("theintrodb:$version:${identifier.first}:${identifier.second}:$season:$episode") {
+            val url = "https://api.theintrodb.org/v$version/media".toHttpUrl().newBuilder()
+                .addQueryParameter(identifier.first, identifier.second)
+                .apply {
+                    if (episode != null) {
+                        addQueryParameter("season", season.toString())
+                        addQueryParameter("episode", episode.toString())
+                    }
+                }.build()
+            client.read(Request.Builder().url(url).build()) { response ->
+                if (!response.isSuccessful) return@read emptyList()
+                val json = JSONObject(response.body.string())
+                listOf("intro" to SkipType.Intro, "recap" to SkipType.Recap, "credits" to SkipType.Outro)
+                    .flatMap { (key, type) -> json.objects(key).mapNotNull { it.toSkipSegment(type) } }
+            }
+        }
+    }
+
+    private suspend fun introDb(imdb: String?, season: Int, episode: Int?): List<SkipSegment> {
         if (imdb == null || !imdb.matches(Regex("tt[0-9]+"))) return emptyList()
         if (SystemClock.elapsedRealtime() < introRateUntil) return emptyList()
         return cached("intro:$imdb:$season:$episode") {
             val url = "https://api.introdb.app/segments".toHttpUrl().newBuilder()
                 .addQueryParameter("imdb_id", imdb)
-                .addQueryParameter("season", season.toString())
-                .addQueryParameter("episode", episode.toString()).build()
+                .apply {
+                    if (episode == null) addQueryParameter("is_movie", "true")
+                    else {
+                        addQueryParameter("season", season.toString())
+                        addQueryParameter("episode", episode.toString())
+                    }
+                }.build()
             client.read(Request.Builder().url(url).build()) { response ->
                 if (response.code == 429) {
                     val seconds = response.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: 60
@@ -63,10 +97,22 @@ internal object SkipServices {
                 if (!response.isSuccessful) return@read emptyList()
                 val json = JSONObject(response.body.string())
                 listOf("intro" to SkipType.Intro, "recap" to SkipType.Recap, "outro" to SkipType.Outro).mapNotNull { (key, type) ->
-                    json.optJSONObject(key)?.let { SkipSegment(it.optDouble("start_sec"), it.optDouble("end_sec"), type) }
+                    if (json.optBoolean("no_$key") || (type == SkipType.Outro && json.optJSONObject("post_credits") != null)) null
+                    else json.optJSONObject(key)?.toSkipSegment(type)
                 }
             }
         }
+    }
+
+    private fun JSONObject.toSkipSegment(type: SkipType): SkipSegment? {
+        val end = optDouble("end_ms").takeIf(Double::isFinite)?.div(1000.0) ?: optDouble("end_sec")
+        val start = optDouble("start_ms").takeIf(Double::isFinite)?.div(1000.0)
+            ?: optDouble("start_sec").takeIf(Double::isFinite)
+            ?: if (has("start_ms") && isNull("start_ms") && end.isFinite()) 0.0 else return null
+        if (!start.isFinite()) return null
+        if (end.isFinite()) return SkipSegment(start, end, type)
+        // The credits timestamp can be open-ended. The player caps it to the actual runtime.
+        return if (type == SkipType.Outro) SkipSegment(start, Double.MAX_VALUE, type) else null
     }
 
     private suspend fun animeSkip(clientId: String, anilist: Int?, episode: Int, duration: Double?): List<SkipSegment> {
@@ -110,7 +156,7 @@ internal object SkipServices {
         val data = try { sanitizeSegments(work(), null) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { emptyList() }
-        cache.put(key, Cached(now + 3_600_000, data))
+        cache.put(key, Cached(now + if (data.isEmpty()) 300_000L else 3_600_000L, data))
         return data
     }
 
