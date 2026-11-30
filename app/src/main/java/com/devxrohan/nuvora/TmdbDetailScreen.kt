@@ -128,8 +128,8 @@ internal fun TmdbDetailDialog(
                     } else requestPlayback(current, null, details?.logo)
                 }
                 if (television) TelevisionDetailActions(bookmarked, { bookmark(current, !bookmarked) },
-                    play = playAction.takeIf { showActions }, resume = resumePlayback)
-                else DetailPlayButton(resumePlayback, playAction)
+                    play = playAction, resume = resumePlayback)
+                else DetailPlayButton(resumePlayback, play = playAction)
                 if (!series) {
                     DetailWatchProgress(resumePlayback)
                     val movieEntry = downloadEntries.findForItem(current.toMediaItem().url)
@@ -142,7 +142,7 @@ internal fun TmdbDetailDialog(
         DetailContentLayout(state = detailList, spacing = 16.dp, overview = {
             item(key = "hero") {
                 val image = current.backdrop?.takeIf(String::isNotBlank) ?: current.poster
-                if (wide) Box(Modifier.padding(horizontal = inset)) {
+                if (wide) Box(if (television) Modifier else Modifier.padding(horizontal = inset)) {
                     DetailHero(image, catalog, true, poster = current.poster) { TmdbDetailHeading(current, details, catalog) }
                 } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MobileDetailArtwork(image, catalog)

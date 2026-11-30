@@ -326,7 +326,7 @@ internal fun AddonExploreDetails(
                     }
                     if (television) TelevisionDetailActions(bookmarked, { bookmark?.invoke(item, !bookmarked) },
                         play = playAction, resume = resumePlayback)
-                    else if (playAction != null) DetailPlayButton(resumePlayback, playAction)
+                    else if (playAction != null) DetailPlayButton(resumePlayback, play = playAction)
                     if (item.kind == MediaKind.movie) {
                         DetailWatchProgress(resumePlayback)
                         DetailDownloadButton(downloaded.findForItem(item.url),
@@ -343,7 +343,7 @@ internal fun AddonExploreDetails(
                         if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val image = item.bannerUrl?.takeIf(String::isNotBlank) ?: item.posterUrl.takeIf(String::isNotBlank)
-                    if (wide) Box(Modifier.padding(horizontal = inset)) { DetailHero(image, artwork, true, poster = item.posterUrl.takeIf(String::isNotBlank), heading = heading) }
+                    if (wide) Box(if (television) Modifier else Modifier.padding(horizontal = inset)) { DetailHero(image, artwork, true, poster = item.posterUrl.takeIf(String::isNotBlank), heading = heading) }
                     else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         MobileDetailArtwork(image, artwork)
                         Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(6.dp)) { heading() }
@@ -364,7 +364,9 @@ internal fun AddonExploreDetails(
                 if (visible.isNotEmpty()) {
                     item {
                         Row(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { seasonPicker = true }) { Text(appStringResource(R.string.ui_season_number, season ?: 0)) }
+                            OutlinedButton(onClick = { seasonPicker = true }, modifier = Modifier.tvFocusHighlight()) {
+                                Text(if (season != null && season > 0) appStringResource(R.string.ui_season_number, season) else "Specials")
+                            }
                             OutlinedButton(onClick = reverseOrder, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first)) }
                         }
                     }
@@ -384,7 +386,7 @@ internal fun AddonExploreDetails(
             })
         }
     }
-    if (seasonPicker) SeasonPicker(groups.keys.sorted().map { TmdbSeason(it, "Season $it") }, season,
+    if (seasonPicker) SeasonPicker(groups.keys.sorted().map { TmdbSeason(it, if (it > 0) "Season $it" else "Specials") }, season,
         close = { seasonPicker = false }) { customSeason = it.number; selectSeason(it.number) }
     downloadOptions?.let { request ->
         DownloadSourcePickerDialog(request, close = { downloadOptions = null }) { target, chosen ->

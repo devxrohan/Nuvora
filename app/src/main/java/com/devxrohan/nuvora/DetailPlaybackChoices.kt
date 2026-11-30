@@ -6,6 +6,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,7 +80,28 @@ internal fun TelevisionDetailActions(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically) {
-        if (play != null) DetailPlayButton(resume, play)
+        if (play != null) {
+            val focus = remember { FocusRequester() }
+            val navigation = LocalTelevisionDetailFocus.current
+            DisposableEffect(navigation, focus) {
+                navigation?.play = focus
+                onDispose {
+                    navigation?.let {
+                        if (it.play === focus) {
+                            it.play = null
+                            it.playFocused = false
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(focus) {
+                withFrameNanos { }
+                focus.requestFocus()
+            }
+            DetailPlayButton(resume, Modifier.focusRequester(focus)
+                .focusProperties { navigation?.let { up = it.back } }
+                .onFocusChanged { navigation?.playFocused = it.isFocused }, play)
+        }
         DetailPlaybackChoices()
         DetailChoiceButton(if (saved) R.drawable.ic_action_check else R.drawable.ic_action_watchlist,
             null, appStringResource(R.string.nuvora_watchlist), selected = saved, open = toggleSaved)

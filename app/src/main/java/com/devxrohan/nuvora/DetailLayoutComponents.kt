@@ -3,7 +3,6 @@ package com.devxrohan.nuvora
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 
 import androidx.compose.foundation.background
@@ -92,23 +91,19 @@ internal fun SeasonPicker(seasons: List<TmdbSeason>, selected: Int?, close: () -
     }
 }
 @Composable
-internal fun DetailPlayButton(resume: HistoryItem? = null, play: () -> Unit) {
+internal fun DetailPlayButton(resume: HistoryItem? = null, modifier: Modifier = Modifier, play: () -> Unit) {
     val television = usesTelevisionLayout()
     val width = if (television) Modifier.widthIn(min = 150.dp, max = 320.dp) else Modifier.fillMaxWidth()
-    Button(
+    LightPlaybackButton(
         onClick = play,
-        modifier = width.heightIn(min = 52.dp).tvFocusHighlight(verticalInset = 4.dp),
-        shape = androidx.compose.foundation.shape.CircleShape,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = Color.White, contentColor = Color.Black,
-        ),
+        modifier = modifier.then(width).heightIn(min = 52.dp),
     ) {
         Icon(painterResource(R.drawable.ic_action_play), null, Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(appStringResource(if (resume != null) R.string.ui_action_resume else R.string.ui_home_play))
             if (resume?.episode != null) {
-                val episode = appStringResource(R.string.ui_season_episode, resume.season ?: 1, resume.episode)
+                val episode = episodeDisplayTag(resume.season, resume.episode)
                 Text(listOfNotNull(episode, resume.episodeTitle?.takeIf(String::isNotBlank)).joinToString(" · "),
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }

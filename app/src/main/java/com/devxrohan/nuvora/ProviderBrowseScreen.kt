@@ -217,7 +217,7 @@ internal fun ProviderDetailDialog(
                     Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (television) TelevisionDetailActions(bookmarked, { bookmark(media, !bookmarked) },
                             play = playAction.takeIf { playable }, resume = resumePlayback)
-                        else DetailPlayButton(resumePlayback, playAction)
+                        else DetailPlayButton(resumePlayback, play = playAction)
                         if (media.kind == MediaKind.movie) DetailWatchProgress(resumePlayback)
                         if (token != null && media.kind != MediaKind.livestream &&
                             (episodes.seasons.isEmpty() || media.kind == MediaKind.movie)) DetailDownloadButton(
@@ -244,7 +244,7 @@ internal fun ProviderDetailDialog(
                         current?.score?.let { String.format(java.util.Locale.getDefault(), "%.1f", it) })
                     Text(metadata.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (wide) Box(Modifier.padding(horizontal = inset)) {
+                if (wide) Box(if (television) Modifier else Modifier.padding(horizontal = inset)) {
                     DetailHero(current?.bannerUrl, artwork, true, poster = poster, artworkContent = heroArtwork, heading = heading)
                 }
                 else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -308,11 +308,12 @@ internal fun ProviderDetailDialog(
                 if (hasEpisodePane && current != null) {
                     item(key = "episode-filters") {
                         val seasons = episodes.seasons.map { id ->
-                            id to (current.seasonNames.firstOrNull { it.number("season") == id }?.text("name") ?: "Season $id")
+                            val name = current.seasonNames.firstOrNull { it.number("season") == id }?.text("name")
+                            id to if (id <= 0 && (name.isNullOrBlank() || name.equals("Season $id", true))) "Specials" else (name ?: "Season $id")
                         }
                         Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ProviderEpisodeFilters(seasonName = seasons.firstOrNull { it.first == selectedSeason }?.second
-                                ?: "Season $selectedSeason", seasons = seasons, selectedSeason = selectedSeason,
+                                ?: if (selectedSeason == 0) "Specials" else "Season $selectedSeason", seasons = seasons, selectedSeason = selectedSeason,
                                 chooseSeason = { selectedSeason = it; selectSeason(it) }, dub = dub.takeIf { episodes.hasDubChoices(selectedSeason) },
                                 changeDub = { dub = it }, currentRange = if (pages.size < 2) null else episodeRangeLabel(page, visibleEpisodes),
                                 chooseRange = { rangePicker = true }, ascending = ascending, reverse = reverseOrder)

@@ -10,12 +10,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,9 +48,18 @@ import androidx.core.view.WindowCompat
 
 internal val LocalTvOverscan = compositionLocalOf { 0.dp }
 
+internal class TelevisionDetailFocus {
+    val back = FocusRequester()
+    var play by mutableStateOf<FocusRequester?>(null)
+    var playFocused by mutableStateOf(false)
+}
+
+internal val LocalTelevisionDetailFocus = compositionLocalOf<TelevisionDetailFocus?> { null }
+
 @Composable
 internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWithConstraintsScope.() -> Unit) {
     val television = usesTelevisionLayout()
+    val focus = remember(television) { if (television) TelevisionDetailFocus() else null }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         val useDarkIcons = MaterialTheme.colorScheme.background != Color.Black
@@ -59,9 +74,19 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
             true
         }, color = MaterialTheme.colorScheme.background) {
             Box(Modifier.pageEntrance(Unit)) {
-                BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()
-                    .then(if (usesTelevisionLayout()) Modifier.padding(LocalTvOverscan.current).padding(bottom = 12.dp) else Modifier), content = content)
-                if (!usesTelevisionLayout()) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                CompositionLocalProvider(LocalTelevisionDetailFocus provides focus) {
+                    BoxWithConstraints(Modifier.fillMaxSize().then(if (television) Modifier else Modifier.safeDrawingPadding()),
+                        content = content)
+                }
+                if (focus != null) {
+                    IconButton(onClick = close, modifier = Modifier.align(Alignment.TopStart)
+                        .padding(LocalTvOverscan.current).padding(start = 24.dp, top = 10.dp)
+                        .focusRequester(focus.back).focusProperties { focus.play?.let { down = it } }.tvIconFocus(),
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = .45f),
+                            contentColor = Color.White)) {
+                        Icon(painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous))
+                    }
+                } else Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
                     .background(MaterialTheme.colorScheme.surfaceContainer))
             }
         }
@@ -71,14 +96,15 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
 @Composable
 internal fun DetailNavigationBar(close: () -> Unit, saved: Boolean, toggleSaved: () -> Unit) {
     val television = usesTelevisionLayout()
-    val background = if (television) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainer
+    if (television) return
+    val background = MaterialTheme.colorScheme.surfaceContainer
     Surface(color = background, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = if (television) 24.dp else 8.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = close, modifier = Modifier.tvIconFocus()) {
                 Icon(painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous))
             }
-            if (!usesTelevisionLayout()) IconButton(onClick = toggleSaved, modifier = Modifier.tvIconFocus()) {
+            IconButton(onClick = toggleSaved, modifier = Modifier.tvIconFocus()) {
                 Icon(painterResource(if (saved) R.drawable.ic_action_check else R.drawable.ic_action_watchlist),
                     if (saved) "Remove from watchlist" else "Add to watchlist")
             }
@@ -163,14 +189,15 @@ private fun TelevisionDetailHero(
                     }
                 })
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
-                0f to background.copy(alpha = .94f), .44f to background.copy(alpha = .68f),
+                0f to background.copy(alpha = .66f), .44f to background.copy(alpha = .42f),
                 .8f to Color.Transparent,
             )))
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 .54f to Color.Transparent, 1f to background,
             )))
         }
-        Column(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 24.dp, vertical = 22.dp),
+        Column(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 32.dp + LocalTvOverscan.current)
+            .padding(top = 56.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.Bottom) {
             heading()
         }
@@ -201,10 +228,16 @@ internal fun DetailContentLayout(
     episodes: LazyListScope.() -> Unit = {},
     related: LazyListScope.() -> Unit = {},
 ) {
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing)) {
-            overview()
-            episodes()
-            related()
+    val playFocused = LocalTelevisionDetailFocus.current?.playFocused == true
+    LaunchedEffect(state, playFocused) {
+        if (playFocused && (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0)) {
+            state.requestScrollToItem(0)
         }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing)) {
+        overview()
+        episodes()
+        related()
+    }
 }
