@@ -33,8 +33,6 @@ internal class PendingPlayback(
 internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, close: () -> Unit, play: (PlaybackLaunch) -> Unit) {
     var failure by remember(request) { mutableStateOf(false) }
     var attempt by remember(request) { mutableIntStateOf(0) }
-    var skipped by remember(request) { mutableStateOf(false) }
-    var waitingOption by remember(request) { mutableStateOf<String?>(null) }
     val owner = LocalContext.current.findActivity() as? androidx.lifecycle.LifecycleOwner
     LaunchedEffect(request, attempt, owner) {
         suspend fun resolve() {
@@ -47,7 +45,7 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, c
                         work.cancel()
                     }
                 }
-                if (found != null) play(found.copy(skipFindingScreen = skipped)) else failure = true
+                if (found != null) play(found) else failure = true
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -61,20 +59,6 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, c
         }
     }
     BackHandler(onBack = close)
-    if (skipped && !failure) {
-        PlaybackWaitingScreen(request.item.title, close, openOptions = { waitingOption = it })
-        waitingOption?.let { option ->
-            AlertDialog(
-                onDismissRequest = { waitingOption = null },
-                title = { Text(option) },
-                text = { Text(if (option == "Source") "Looking for sources…" else "Tracks will show when a source opens.") },
-                confirmButton = {
-                    TextButton(onClick = { waitingOption = null }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.nuvora_close)) }
-                },
-            )
-        }
-        return
-    }
     PlaybackFindingScreen(request.item, artwork) {
         if (failure) {
             Text(appStringResource(R.string.app_text_no_playable_link_found), color = Color.White)
@@ -84,7 +68,6 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, c
             }
         } else {
             PlaybackFindingProgress()
-            SkipFindingButton { skipped = true }
         }
     }
 }
@@ -100,42 +83,10 @@ internal fun PlaybackFindingScreen(item: MediaItem, artwork: TmdbService,
         Column(Modifier.widthIn(max = 480.dp).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             val mark = logo
-            if (mark == null) Text(item.title, color = Color.White,
+            if (mark == null) Text(playbackDisplayTitle(item), color = Color.White,
                 style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             else Image(mark.asImageBitmap(), item.title, Modifier.heightIn(max = 126.dp), contentScale = ContentScale.Fit)
             content()
-        }
-    }
-}
-
-@Composable
-private fun PlaybackWaitingScreen(title: String, close: () -> Unit, openOptions: (String) -> Unit) {
-    val backFocus = remember { FocusRequester() }
-    val remote = usesTelevisionLayout()
-    LaunchedEffect(remote) { if (remote) backFocus.requestFocus() }
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayerIcon(R.drawable.ic_action_back, appStringResource(R.string.setup_previous), Modifier.focusRequester(backFocus), close)
-            Text(title, Modifier.padding(start = 8.dp), color = Color.White,
-                style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
-        CircularProgressIndicator(Modifier.align(Alignment.Center).size(30.dp), color = Color.White, strokeWidth = 2.dp)
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { openOptions("Source") }, modifier = Modifier.tvFocusHighlight()) {
-                Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_player_sources), null, tint = Color.White)
-                Spacer(Modifier.width(6.dp))
-                Text(appStringResource(R.string.ui_video_source), color = Color.White)
-            }
-            TextButton(onClick = { openOptions("Tracks") }, modifier = Modifier.tvFocusHighlight()) {
-                Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_player_tracks), null, tint = Color.White)
-                Spacer(Modifier.width(6.dp))
-                Text(appStringResource(R.string.ui_tracks), color = Color.White)
-            }
         }
     }
 }

@@ -101,6 +101,19 @@ private fun indexOfEpisode(episodes: List<MediaEpisode>, current: MediaEpisode?,
     return episodes.indexOfFirst { it.url == item.url }
 }
 
+internal fun episodeDisplayTag(season: Int?, episode: Int?): String? {
+    if (episode == null || episode <= 0) return null
+    return if (season != null && season > 0) "S${season} E${episode}" else "E$episode"
+}
+
+private val playerEpisodeSuffix = Regex("""\s+·\s+S(\d+)\s*E(\d+)$""")
+
+internal fun playbackDisplayTitle(item: MediaItem): String = playerEpisodeSuffix.replace(item.title) { match ->
+    if (item.kind == MediaKind.movie) ""
+    else episodeDisplayTag(match.groupValues[1].toIntOrNull(), match.groupValues[2].toIntOrNull())
+        ?.let { " · $it" }.orEmpty()
+}
+
 internal fun episodeMediaItem(parent: MediaItem, episode: MediaEpisode): MediaItem {
     val baseUrl = parent.parentPlaybackUrl
     val episodeSuffix = currentEpisodeOf(parent)?.name?.let { " · $it" }
@@ -115,8 +128,9 @@ internal fun episodeMediaItem(parent: MediaItem, episode: MediaEpisode): MediaIt
         else -> "$baseUrl:S${episode.season}E${episode.episode}"
     }
     return parent.copy(
-        title = if (parent.source == "stremio") "$baseTitle · ${episode.name}"
-            else "$baseTitle · S${episode.season} E${episode.episode}",
+        title = listOfNotNull(baseTitle,
+            if (parent.source == "stremio") episode.name.takeIf { episode.episode > 0 && it.isNotBlank() }
+            else episodeDisplayTag(episode.season, episode.episode)).joinToString(" · "),
         url = epUrl,
         playbackSeason = episode.season,
         playbackEpisode = episode.episode,

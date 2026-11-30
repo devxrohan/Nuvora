@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
@@ -52,7 +53,9 @@ internal fun PlayerMattePill(
         modifier.defaultMinSize(minWidth = if (primary) 64.dp else 48.dp, minHeight = if (primary) 64.dp else 48.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape).background(background)
-            .border(PlayerChromeStyle.FocusWidth, if (remote && focused) Color.White else Color.Transparent, CircleShape)
+            .border(PlayerChromeStyle.FocusWidth, if (remote && focused) {
+                if (primary) TvLightControlFocus else Color.White
+            } else Color.Transparent, CircleShape)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 if (!remote || !enabled || event.key != Key.ButtonA) false
@@ -102,6 +105,33 @@ internal fun PlayerFailureMessage(
 }
 
 @Composable
+internal fun TelevisionPauseDetails(item: MediaItem, artwork: TmdbService) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .78f))) {
+        val posterWidth = (maxWidth * .14f).coerceIn(82.dp, 172.dp)
+        Row(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(.72f)
+                .padding(start = 32.dp + LocalTvOverscan.current, end = 20.dp, bottom = 105.dp),
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (item.posterUrl.isNotBlank() || !item.bannerUrl.isNullOrBlank()) {
+                TmdbArtwork(item.posterUrl.takeIf(String::isNotBlank) ?: item.bannerUrl, false, artwork,
+                    Modifier.width(posterWidth).aspectRatio(PosterAspectRatio), headers = item.headers)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(playbackDisplayTitle(item), color = Color.White, style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val metadata = listOfNotNull(item.year?.toString(), item.duration?.let { "$it min" }, item.contentRating)
+                if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "), color = Color.White.copy(alpha = .75f))
+                item.description?.takeIf(String::isNotBlank)?.let {
+                    Text(it, color = Color.White.copy(alpha = .85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun PlayerTransport(
     playing: Boolean, seekSeconds: Int, canSeek: Boolean, remote: Boolean, focus: FocusRequester,
     rewind: () -> Unit, toggle: () -> Unit, forward: () -> Unit, modifier: Modifier = Modifier,
@@ -143,9 +173,9 @@ internal fun TvPlayerAction(
         modifier = modifier.onFocusChanged { focused = it.isFocused }.graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
-        }.heightIn(min = 46.dp)
-            .border(2.dp, if (focused) Color.White else Color.Transparent, shape),
+        }.heightIn(min = 46.dp),
         shape = shape,
+        border = if (focused) BorderStroke(2.dp, TvLightControlFocus) else null,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (filled) Color.White else Color(0x901C1D21),
             contentColor = if (filled) Color.Black else Color.White,

@@ -120,9 +120,32 @@ internal fun stallActionFor(
     return StallAction.None
 }
 
-internal fun isFalseEnd(positionMs: Long, durationMs: Long, isLive: Boolean): Boolean {
-    if (isLive) return false
-    return durationMs <= 0L || positionMs < durationMs - 2_000L
+internal class PlaybackEndProgress {
+    private var lastPositionMs = 0L
+    private var lastDurationMs = 0L
+
+    fun remember(positionMs: Long, durationMs: Long) {
+        if (durationMs <= 0L || positionMs !in 1L..durationMs) return
+        lastPositionMs = positionMs
+        lastDurationMs = durationMs
+    }
+
+    fun reset() {
+        lastPositionMs = 0L
+        lastDurationMs = 0L
+    }
+
+    fun isInterrupted(positionMs: Long, durationMs: Long, isLive: Boolean): Boolean {
+        return !isLive && !hasReachedEnd(positionMs, durationMs)
+    }
+
+    fun hasReachedEnd(positionMs: Long, durationMs: Long): Boolean {
+        // At EOF some VLC sources release their timing data before reporting the state.
+        val duration = durationMs.takeIf { it > 0L } ?: lastDurationMs
+        val position = positionMs.takeIf { it > 0L } ?: lastPositionMs
+        val tolerance = (duration / 100).coerceIn(2_000L, 20_000L)
+        return duration > 0L && position > 0L && position >= duration - tolerance
+    }
 }
 
 internal fun nextFailoverIndex(

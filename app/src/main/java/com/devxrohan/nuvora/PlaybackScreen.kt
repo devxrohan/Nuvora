@@ -208,6 +208,7 @@ internal fun PlaybackScreen(
     var resumeHintMs by remember(launch) { mutableLongStateOf(history.resumeFor(launch.item) ?: 0L) }
     var resumeHintDismissed by remember(launch) { mutableStateOf(launch.explicitResume) }
     var hadFrames by remember(activeStream.url, currentItem.url) { mutableStateOf(false) }
+    var displayedEpisode by remember(launch, currentItem.url) { mutableStateOf(false) }
     var openGeneration by remember { mutableIntStateOf(0) }
     val activeManifestInfo = remember(activeStream) { mutableStateOf<AdaptiveManifestInfo?>(null) }
     var qualityPick by remember(launch) { mutableStateOf<Int?>(null) }
@@ -234,6 +235,7 @@ internal fun PlaybackScreen(
     var bufferFraction by remember { mutableFloatStateOf(0f) }
     var bufferCapacityBytes by remember { mutableLongStateOf(VLC_DEFAULT_PREFETCH_BYTES) }
     var pendingBufferSeekMs by remember { mutableStateOf<Long?>(null) }
+    var seekDisplayMs by remember(currentItem.url) { mutableStateOf<Long?>(null) }
     val starvedVideoWatch = remember { StarvedVideoWatch() }
     val adaptiveSource = remember(activeStream.url, activeStream.streamType) { activeStream.adaptiveMimeType() != null }
     val triedSources = remember(currentItem.url) { mutableSetOf(activeSourceIndex) }
@@ -245,6 +247,7 @@ internal fun PlaybackScreen(
     val tvSeekFocus = remember { FocusRequester() }
     val tvNextFocus = remember { FocusRequester() }
     val tvBackFocus = remember { FocusRequester() }
+    val tvEpisodesFocus = remember { FocusRequester() }
     val tvFailureFocus = remember { FocusRequester() }
     val dispatch by rememberUpdatedState(sync)
     var reported by remember(launch) { mutableStateOf<String?>(null) }
@@ -254,11 +257,13 @@ internal fun PlaybackScreen(
     var currentEpisode by remember(launch) { mutableStateOf(launch.initialEpisode ?: currentEpisodeOf(launch.item)) }
     val watchRevision by history.episodeWatchUpdates.collectAsState()
     val completion = remember(currentItem.url, currentEpisode, openGeneration) { EpisodeCompletionCheck() }
+    val endProgress = remember(player) { PlaybackEndProgress() }
     var completedHistoryUrl by remember(launch) { mutableStateOf<String?>(null) }
     val episodeProgress: (MediaEpisode) -> EpisodeWatchState = remember(currentItem, watchRevision) {
         { episode -> history.episodeWatchState(episodeMediaItem(currentItem, episode), episode) }
     }
     val episodes = remember(currentItem, currentEpisode) { effectiveEpisodes(currentItem, currentEpisode) }
+    val hasEpisodePanel = episodes.size > 1 && launch.resolveEpisodeSources != null
     val nextEpisode = remember(currentItem, currentEpisode) { nextEpisodeFor(currentItem, currentEpisode) }
     val episodeRequests = remember(launch) { RequestCoalescer<MediaEpisode, List<StreamResult>>() }
     var nextPrefetch by remember(launch) { mutableStateOf<Pair<MediaEpisode, List<StreamResult>>?>(null) }
@@ -313,8 +318,8 @@ internal fun PlaybackScreen(
     val liveSource = remember(currentItem, activeStream.url) { isLiveSource(currentItem, activeStream.url) }
     val isLive = state.isLive || liveSource
     val manifestSegmentMs = (engineManifest ?: activeManifestInfo.value)?.segmentMs
-    val canSeek by nativeSnapshot.selectPlayerValue(isLive, manifestSegmentMs) {
-        if (isLive) LiveWindow.from(it, manifestSegmentMs) != null else it.isSeekable
+    val canSeek by nativeSnapshot.selectPlayerValue(isLive, manifestSegmentMs, switchingEpisode) {
+        !switchingEpisode && (if (isLive) LiveWindow.from(it, manifestSegmentMs) != null else it.isSeekable)
     }
     val playableNext = nextEpisode?.takeIf { launch.resolveEpisodeSources != null && torrentFileOverride == null && !isLive }
     val showNext by nativeSnapshot.selectPlayerValue(playableNext, availableSkips, switchingEpisode, hadFrames) {
@@ -324,7 +329,13 @@ internal fun PlaybackScreen(
                 availableSkips.any { segment -> segment.type == SkipType.Outro && it.position >= segment.start * 1000 })
     }
     val skipAction = activeSkip?.takeUnless { it.type == SkipType.Outro && showNext }
-    val hasTimedAction = !switchingEpisode && !awaitingResumePlay && failure == null && (skipAction != null || showNext)
+    val timedAction = if (!switchingEpisode && !awaitingResumePlay && failure == null && seekDisplayMs == null && scrub == null) {
+        if (skipAction != null) skipAction to null
+        else playableNext?.takeIf { showNext }?.let { null to it }
+    } else null
+    val hasTimedAction = timedAction != null
+    var previousTimedAction by remember(currentItem.url) { mutableStateOf<Pair<SkipSegment?, MediaEpisode?>?>(null) }
+    SideEffect { if (timedAction != null) previousTimedAction = timedAction }
 
     fun persist(snapshotItem: MediaItem = currentItem, snapshotStream: StreamResult = activeStream) {
         val latest = player.state.value
@@ -386,6 +397,7 @@ internal fun PlaybackScreen(
         liveSeekJob?.cancel()
         liveSeekJob = null
         openGeneration++
+        endProgress.reset()
         val generation = openGeneration
         scrub = null
         endedCardVisible = false
@@ -548,6 +560,7 @@ internal fun PlaybackScreen(
         skippedFinding = true
         controlsVisible = true
         switchingEpisode = true
+        endedCardVisible = false
         episodeRetry = target
         failure = null
         recoveryLabel = "Loading S${target.season} E${target.episode}…"
@@ -605,8 +618,50 @@ internal fun PlaybackScreen(
         switchSource(next, keepPicture = false)
     }
 
+    fun completeHistory() {
+        if (isLive || torrentOpening || torrentFileOverride != null) return
+        if (!trackingCompleted && currentItem.trackingTargetValid()) {
+            trackingCompleted = true
+            dispatch(currentItem, "watched", 1.0, trackingSession)
+        }
+        if (!settings.recordHistory || completedHistoryUrl == currentItem.url) return
+        val series = currentItem.kind == MediaKind.series || currentItem.kind == MediaKind.anime
+        if (currentItem.playbackEpisode != null || currentEpisode != null) {
+            history.setEpisodeWatched(currentItem, currentEpisode, watched = true)
+        }
+        val next = nextEpisode
+        when {
+            next != null && next.url.isNotBlank() && launch.resolveEpisodeSources != null -> {
+                persist()
+                history.advanceToNextEpisode(currentItem, next)
+            }
+            series && next == null && currentEpisode != null && launch.episodeListComplete &&
+                launch.resolveEpisodeSources != null && episodes.any { it == currentEpisode } -> history.remove(currentItem.parentPlaybackUrl)
+            !series && currentItem.kind == MediaKind.movie -> history.remove(currentItem.parentPlaybackUrl)
+            else -> return
+        }
+        completedHistoryUrl = currentItem.url
+    }
+
+    fun finishPlayback() {
+        diagnostics?.ended()
+        completeHistory()
+        val next = playableNext
+        if (next != null) {
+            switchEpisode(next)
+        } else {
+            endedCardVisible = true
+            controlsVisible = true
+        }
+    }
+
     suspend fun triggerRecovery(reason: String, keepPicture: Boolean, resumeAtMs: Long? = null, checkSource: Boolean = false) {
-        if (torrentOpening || recovering || switchingEpisode || endedCardVisible) return
+        if (torrentOpening || recovering || switchingEpisode || endedCardVisible || episodeRetry != null) return
+        val playback = player.state.value
+        if (!isLive && hadFrames && endProgress.hasReachedEnd(playback.position, playback.duration)) {
+            finishPlayback()
+            return
+        }
         diagnostics?.recovery(activeSourceIndex, sameSourceRetries)
         recovering = true
         try {
@@ -997,6 +1052,7 @@ internal fun PlaybackScreen(
         if (torrentOpening) return@rememberUpdatedState
         if (!hadFrames) {
             hadFrames = true
+            displayedEpisode = true
             diagnostics?.firstPicture(activeSourceIndex)
             playedSources = playedSources + activeSourceIndex
             recoveryLabel = null
@@ -1011,37 +1067,14 @@ internal fun PlaybackScreen(
         }
     }
 
-    fun completeHistory() {
-        if (isLive || torrentOpening || torrentFileOverride != null) return
-        if (!trackingCompleted && currentItem.trackingTargetValid()) {
-            trackingCompleted = true
-            dispatch(currentItem, "watched", 1.0, trackingSession)
-        }
-        if (!settings.recordHistory || completedHistoryUrl == currentItem.url) return
-        val series = currentItem.kind == MediaKind.series || currentItem.kind == MediaKind.anime
-        if (currentItem.playbackEpisode != null || currentEpisode != null) {
-            history.setEpisodeWatched(currentItem, currentEpisode, watched = true)
-        }
-        val next = nextEpisode
-        when {
-            next != null && next.url.isNotBlank() && launch.resolveEpisodeSources != null -> {
-                persist()
-                history.advanceToNextEpisode(currentItem, next)
-            }
-            series && next == null && currentEpisode != null && launch.episodeListComplete &&
-                launch.resolveEpisodeSources != null && episodes.any { it == currentEpisode } -> history.remove(currentItem.parentPlaybackUrl)
-            !series && currentItem.kind == MediaKind.movie -> history.remove(currentItem.parentPlaybackUrl)
-            else -> return
-        }
-        completedHistoryUrl = currentItem.url
-    }
-
     val finishHistory by rememberUpdatedState { completeHistory() }
     LaunchedEffect(player, completion, isLive) {
-        if (isLive) return@LaunchedEffect
         player.state.map { Triple(it.position, it.duration, it.state) }.distinctUntilChanged()
             .collect { (pos, length, stage) ->
-                if ((stage == "playing" || stage == "ended") && completion.observe(pos, length)) finishHistory()
+                if (stage == "playing" || stage == "buffering" || stage == "paused") {
+                    endProgress.remember(pos, length)
+                }
+                if (!isLive && (stage == "playing" || stage == "ended") && completion.observe(pos, length)) finishHistory()
             }
     }
 
@@ -1059,25 +1092,23 @@ internal fun PlaybackScreen(
         }
     }
 
-    // Recover from an interrupted stream, or advance or offer replay after completion.
+    // Some progressive streams report a container/source error on their final bytes.
     LaunchedEffect(state.state, openGeneration) {
-        if (state.state == "ended" && !switchingEpisode && !recovering) {
-            val latest = player.state.value
-            if (isFalseEnd(latest.position, latest.duration, isLive)) {
-                triggerRecovery("Stream ended unexpectedly", keepPicture = true)
-            } else {
-                diagnostics?.ended()
-                completeHistory()
-                val next = playableNext
-                if (next != null) {
-                    switchEpisode(next)
+        if (switchingEpisode || recovering || failure != null || endedCardVisible) return@LaunchedEffect
+        val latest = player.state.value
+        when (latest.state) {
+            "ended" -> {
+                if (endProgress.isInterrupted(latest.position, latest.duration, isLive)) {
+                    triggerRecovery("Stream ended unexpectedly", keepPicture = true)
+                } else finishPlayback()
+            }
+            "error" -> {
+                if (!isLive && endProgress.hasReachedEnd(latest.position, latest.duration)) {
+                    finishPlayback()
                 } else {
-                    endedCardVisible = true
-                    controlsVisible = true
+                    triggerRecovery(latest.error ?: "Playback failed", keepPicture = true, checkSource = true)
                 }
             }
-        } else if (state.state == "error" && !switchingEpisode && !recovering) {
-            triggerRecovery(state.error ?: "Playback failed", keepPicture = true, checkSource = true)
         }
     }
 
@@ -1241,7 +1272,7 @@ internal fun PlaybackScreen(
         }
     }
     val chromeHeld = panelTab != null || speedDialog || volumeDialogLevel != null || failure != null ||
-        endedCardVisible || scrub != null || showResumeHint || accessibleNavigation
+        switchingEpisode || endedCardVisible || scrub != null || showResumeHint || accessibleNavigation
     LaunchedEffect(controlsVisible, state.state, chromeHeld, controlsLocked, chromeInteraction) {
         if (!controlsVisible || state.state != "playing" || chromeHeld) return@LaunchedEffect
         delay(if (controlsLocked) 3000L else 3800L)
@@ -1348,6 +1379,7 @@ internal fun PlaybackScreen(
     }
 
     fun seekTo(targetMs: Long) {
+        if (switchingEpisode) return
         val latest = player.state.value
         diagnostics?.seek(targetMs)
         if (liveSource || latest.isLive) {
@@ -1355,7 +1387,9 @@ internal fun PlaybackScreen(
             return
         }
         val clamped = if (latest.duration > 0) targetMs.coerceIn(0L, latest.duration) else targetMs.coerceAtLeast(0L)
+        endProgress.reset()
         lastSeekAtMs = SystemClock.elapsedRealtime()
+        seekDisplayMs = clamped
         pendingBufferSeekMs = clamped
         bufferFraction = 0f
         torrentWarmJob?.cancel()
@@ -1364,6 +1398,13 @@ internal fun PlaybackScreen(
             torrentWarmJob = scope.launch { torrent.warmSeek(torrentTarget, clamped, latest.duration) }
         }
         command { player.seekTo(clamped) }
+    }
+    LaunchedEffect(seekDisplayMs, lastSeekAtMs) {
+        val target = seekDisplayMs ?: return@LaunchedEffect
+        kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+            player.state.first { sample -> kotlin.math.abs(sample.position - target) <= 1_500L }
+        }
+        seekDisplayMs = null
     }
 
     LaunchedEffect(player, launch) {
@@ -1449,23 +1490,43 @@ internal fun PlaybackScreen(
         finishPlayer(currentItem, currentEpisode)
     }
     fun togglePlayback() = command {
+        if (switchingEpisode) return@command
         when {
             awaitingResumePlay -> openCurrentStream(resumeTargetMs, keepPicture = false)
             state.state == "playing" -> player.pause()
             else -> player.play()
         }
     }
-    val finding = !awaitingResumePlay && !skippedFinding && ((!hadFrames && state.state != "paused") || switchingEpisode) && state.state != "ended" &&
+    val finding = !displayedEpisode && !awaitingResumePlay && !skippedFinding &&
+        ((!hadFrames && state.state != "paused") || switchingEpisode) && state.state != "ended" &&
         failure == null && !endedCardVisible && panelTab == null
-    LaunchedEffect(remote, controlsVisible, panelTab, endedCardVisible, inPip, failure, finding, showResumeHint) {
+    var pauseDetailsDismissed by remember(state.state, currentItem.url) { mutableStateOf(false) }
+    val pauseDetailsReady by produceState(false, remote, state.state, displayedEpisode, panelTab, failure, showResumeHint, seekDisplayMs == null) {
+        value = false
+        if (remote && state.state == "paused" && displayedEpisode && panelTab == null && failure == null &&
+            !showResumeHint && seekDisplayMs == null) {
+            delay(700)
+            value = true
+        }
+    }
+    val showPauseDetails = pauseDetailsReady && state.state == "paused" && !pauseDetailsDismissed && !switchingEpisode
+    LaunchedEffect(remote, timedAction, panelTab, controlsLocked, endedCardVisible, inPip, showPauseDetails) {
+        if (remote && timedAction != null && panelTab == null && !controlsLocked && !endedCardVisible && !inPip && !showPauseDetails) {
+            withFrameNanos { }
+            tvNextFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(remote, controlsVisible, panelTab, endedCardVisible, inPip, failure, finding, showResumeHint, showPauseDetails) {
         if (!remote || showResumeHint) return@LaunchedEffect
         if (panelTab == null && !inPip) {
-            if (endedCardVisible) {
+            if (showPauseDetails) {
+                playerFocus.requestFocus()
+            } else if (endedCardVisible) {
                 withFrameNanos { }
                 playPauseFocus.requestFocus()
             } else if (controlsVisible && failure == null && !finding) {
                 withFrameNanos { }
-                if (!tvActionFocus.requestFocus()) playPauseFocus.requestFocus()
+                if (!hasTimedAction || !tvNextFocus.requestFocus()) playPauseFocus.requestFocus()
             } else if (failure != null) {
                 withFrameNanos { }
                 tvFailureFocus.requestFocus()
@@ -1505,6 +1566,50 @@ internal fun PlaybackScreen(
                 }
             }
             .onPreviewKeyEvent { event ->
+                if (showPauseDetails) {
+                    if (event.key.activatesPlayerControl()) {
+                        if (event.type == KeyEventType.KeyUp) togglePlayback()
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.key in setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Menu)) {
+                        if (event.type == KeyEventType.KeyDown) {
+                            pauseDetailsDismissed = true
+                            controlsVisible = true
+                            chromeInteraction++
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                if (remote && panelTab == null && !finding && !endedCardVisible && failure == null) {
+                    val keyCode = event.nativeKeyEvent.keyCode
+                    when (keyCode) {
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
+                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
+                        android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+                        android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+                        android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD,
+                        android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> {
+                            if (event.type == KeyEventType.KeyUp) {
+                                controlsVisible = true
+                                chromeInteraction++
+                                when (keyCode) {
+                                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePlayback()
+                                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> if (state.state != "playing") togglePlayback()
+                                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> if (state.state == "playing" || state.state == "buffering") command { player.pause() }
+                                    else -> if (canSeek) {
+                                        val rewind = keyCode == android.view.KeyEvent.KEYCODE_MEDIA_REWIND ||
+                                            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD
+                                        val step = if (rewind) -settings.seekSeconds else settings.seekSeconds
+                                        seekTo((seekDisplayMs ?: player.state.value.position) + step * 1000L)
+                                        gestureStatus.showSeek(step.toLong(), rewind)
+                                    }
+                                }
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+                }
                 if (!remote || event.type != KeyEventType.KeyDown || panelTab != null || endedCardVisible) {
                     return@onPreviewKeyEvent false
                 }
@@ -1513,7 +1618,7 @@ internal fun PlaybackScreen(
                         Key.DirectionLeft, Key.DirectionRight -> {
                             if (canSeek) {
                                 val step = (if (event.key == Key.DirectionLeft) -1 else 1) * settings.seekSeconds
-                                seekTo(player.state.value.position + step * 1000L)
+                                seekTo((seekDisplayMs ?: player.state.value.position) + step * 1000L)
                                 gestureStatus.showSeek(step.toLong(), step < 0)
                             }
                             true
@@ -1549,12 +1654,18 @@ internal fun PlaybackScreen(
         if (finding) {
             PlaybackFindingScreen(findingEpisode, artwork) {
                 PlaybackFindingProgress()
-                SkipFindingButton {
-                    skippedFinding = true
-                    controlsVisible = true
+                if (activeStream.url.isNotBlank() && !torrentOpening && !debridOpening) {
+                    SkipFindingButton {
+                        skippedFinding = true
+                        controlsVisible = true
+                    }
                 }
             }
             return@Box
+        }
+        androidx.compose.animation.AnimatedVisibility(showPauseDetails, enter = androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.fadeOut()) {
+            TelevisionPauseDetails(currentItem, artwork)
         }
 
         if (!remote && !controlsLocked && panelTab == null) {
@@ -1580,10 +1691,11 @@ internal fun PlaybackScreen(
             else -> recoveryLabel
         }, Modifier.fillMaxSize())
 
-        val loadingPlayback = !awaitingResumePlay && (state.state == "opening" || state.state == "buffering" || switchingEpisode ||
-                skippedFinding && !hadFrames && state.state !in setOf("paused", "ended")) && failure == null &&
-            panelTab == null && recoveryLabel == null && !torrentOpening && !endedCardVisible
-        val transportVisible = controlsVisible && !controlsLocked && !endedCardVisible && panelTab == null &&
+        val loadingPlayback = failure == null && panelTab == null && (switchingEpisode ||
+            !awaitingResumePlay && !endedCardVisible && recoveryLabel == null && !torrentOpening &&
+                (state.state == "opening" || state.state == "buffering" ||
+                    skippedFinding && !hadFrames && state.state !in setOf("paused", "ended")))
+        val transportVisible = controlsVisible && !showPauseDetails && !controlsLocked && !endedCardVisible && panelTab == null &&
             failure == null && !showResumeHint
         if (loadingPlayback && !transportVisible) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp), color = Color.White, strokeWidth = 3.dp)
@@ -1600,7 +1712,7 @@ internal fun PlaybackScreen(
 
         // Top Bar
         androidx.compose.animation.AnimatedVisibility(
-            visible = (controlsVisible || endedCardVisible || failure != null) && !controlsLocked && panelTab == null,
+            visible = (controlsVisible || endedCardVisible || failure != null) && !showPauseDetails && !controlsLocked && panelTab == null,
             modifier = Modifier.align(Alignment.TopCenter),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
@@ -1608,7 +1720,8 @@ internal fun PlaybackScreen(
             Row(
                 Modifier.fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)))
-                    .statusBarsPadding().padding(horizontal = if (remote) PlayerChromeStyle.TvEdge else 12.dp, vertical = 10.dp),
+                    .statusBarsPadding().padding(start = if (remote) 18.dp else 12.dp,
+                        end = if (remote) PlayerChromeStyle.TvEdge else 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 val backModifier = if (remote) Modifier.focusRequester(tvBackFocus).focusProperties {
@@ -1621,7 +1734,7 @@ internal fun PlaybackScreen(
                 PlayerIcon(R.drawable.ic_player_back, appStringResource(R.string.setup_previous), modifier = backModifier, onClick = ::close)
                 Column(Modifier.weight(1f).padding(start = 8.dp, end = 8.dp, top = 11.dp)) {
                     Text(
-                        currentItem.title,
+                        playbackDisplayTitle(episodeRetry?.let { episodeMediaItem(currentItem, it) } ?: currentItem),
                         color = Color.White,
                         style = if (remote) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                         maxLines = 1,
@@ -1636,8 +1749,11 @@ internal fun PlaybackScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (remote && episodes.size > 1 && launch.resolveEpisodeSources != null) {
-                    TvPlayerAction(R.drawable.ic_player_episodes, appStringResource(R.string.ui_episodes)) { showPanel(PlayerPanelTab.Episodes) }
+                if (remote && hasEpisodePanel) {
+                    TvPlayerAction(R.drawable.ic_player_episodes, appStringResource(R.string.ui_episodes),
+                        Modifier.focusRequester(tvEpisodesFocus).focusProperties { down = playPauseFocus }) {
+                        showPanel(PlayerPanelTab.Episodes)
+                    }
                 }
             }
         }
@@ -1646,7 +1762,7 @@ internal fun PlaybackScreen(
         val timedActionInset = if (controlsVisible && bottomControlsHeight > 0)
             with(density) { bottomControlsHeight.toDp() } + 6.dp else navigationInset + 24.dp
         androidx.compose.animation.AnimatedVisibility(
-            visible = hasTimedAction && !controlsLocked && !endedCardVisible && panelTab == null,
+            visible = hasTimedAction && !showPauseDetails && !controlsLocked && !endedCardVisible && panelTab == null,
             modifier = Modifier.align(Alignment.BottomEnd).padding(
                 end = if (remote) PlayerChromeStyle.TvEdge else PlayerChromeStyle.Edge,
                 bottom = timedActionInset,
@@ -1654,20 +1770,19 @@ internal fun PlaybackScreen(
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
         ) {
-            val next = playableNext.takeIf { showNext }
-            val label = skipAction?.type?.label ?: appStringResource(R.string.ui_player_next_episode)
+            val (skip, next) = (timedAction ?: previousTimedAction) ?: return@AnimatedVisibility
+            val label = skip?.type?.label ?: appStringResource(R.string.ui_player_next_episode)
             val focus = if (remote) Modifier.focusRequester(tvNextFocus).focusProperties {
                 up = tvActionFocus
                 down = if (canSeek && state.duration > 0) tvSeekFocus else tvToolsFocus
             } else Modifier
-            Button(
+            LightPlaybackButton(
                 onClick = {
-                    val skip = skipAction
                     if (skip != null) seekTo((skip.end * 1000).toLong())
                     else next?.let(::switchEpisode)
                 },
-                modifier = focus.tvFocusHighlight(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                enabled = hasTimedAction,
+                modifier = focus,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
             ) { Text(label) }
         }
@@ -1736,7 +1851,7 @@ internal fun PlaybackScreen(
                 },
                 modifier = transport,
                 controlModifier = if (remote) Modifier.focusProperties {
-                    up = tvBackFocus
+                    up = if (hasEpisodePanel) tvEpisodesFocus else tvBackFocus
                     down = when {
                         hasTimedAction -> tvNextFocus
                         canSeek && state.duration > 0 -> tvSeekFocus
@@ -1748,7 +1863,7 @@ internal fun PlaybackScreen(
 
         // Bottom Controls
         androidx.compose.animation.AnimatedVisibility(
-            visible = panelTab == null && controlsVisible && !controlsLocked && !endedCardVisible && failure == null,
+            visible = panelTab == null && controlsVisible && !showPauseDetails && !controlsLocked && !endedCardVisible && failure == null,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
@@ -1772,14 +1887,14 @@ internal fun PlaybackScreen(
                     showRemaining = settings.showRemainingTime,
                     toggleRemaining = { settingsRepository.setShowRemainingTime(!settings.showRemainingTime) },
                     bufferFraction = { bufferFraction },
-                    pendingSeek = { pendingBufferSeekMs },
+                    pendingSeek = seekDisplayMs,
                     scrub = scrub,
                     updateScrub = { scrub = it },
                     seekTo = ::seekTo,
                     seekLive = { fraction, edge -> seekLive(fraction, edge) },
                     sliderModifier = if (remote && failure == null) Modifier.focusRequester(tvSeekFocus)
                         .focusProperties {
-                            up = if (hasTimedAction) tvNextFocus else tvActionFocus
+                            up = playPauseFocus
                             down = tvToolsFocus
                         } else Modifier,
                 )
@@ -2020,7 +2135,7 @@ private fun PlayerSeekControls(
     showRemaining: Boolean,
     toggleRemaining: () -> Unit,
     bufferFraction: () -> Float,
-    pendingSeek: () -> Long?,
+    pendingSeek: Long?,
     scrub: Float?,
     updateScrub: (Float?) -> Unit,
     seekTo: (Long) -> Unit,
@@ -2030,7 +2145,7 @@ private fun PlayerSeekControls(
     val state by snapshot
     if (!isLive && state.duration <= 0) return
     val liveWindow = if (isLive) LiveWindow.from(state, segmentMs) else null
-    val displayPos = scrub?.let { (it * state.duration).toLong() } ?: state.position
+    val displayPos = scrub?.let { (it * state.duration).toLong() } ?: pendingSeek ?: state.position
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (liveWindow != null) {
             val behind = liveWindow.behind(scrub ?: liveWindow.fraction)
@@ -2043,12 +2158,13 @@ private fun PlayerSeekControls(
             Text(formatClock(displayPos), color = Color.White, style = MaterialTheme.typography.bodySmall)
         }
         val fraction = scrub ?: liveWindow?.fraction
-            ?: if (state.duration > 0) (state.position.toDouble() / state.duration).toFloat() else 0f
+            ?: if (state.duration > 0) (displayPos.toDouble() / state.duration).toFloat() else 0f
         if (!isLive || liveWindow != null) {
             val range = liveWindow?.let { it.startFraction..it.endFraction } ?: (0f..1f)
             val displayedFraction = fraction.coerceIn(range)
             val seekState = remember(range) { SliderState(displayedFraction, 0, range) }
             var sliderFocused by remember { mutableStateOf(false) }
+            var remoteTarget by remember { mutableStateOf<Long?>(null) }
             SideEffect { seekState.value = displayedFraction }
             Slider(
                 state = seekState,
@@ -2072,13 +2188,27 @@ private fun PlayerSeekControls(
                     val progress = (slider.value - range.start) / (range.endInclusive - range.start)
                     PlaybackSeekTrack(progress, if (isLive) 0f else bufferFraction(), remote)
                 },
-                modifier = Modifier.weight(1f).then(sliderModifier).onFocusChanged { sliderFocused = remote && it.isFocused }.onPreviewKeyEvent { event ->
-                    if (!remote || !canSeek || event.type != KeyEventType.KeyDown ||
+                modifier = Modifier.weight(1f).then(sliderModifier).onFocusChanged {
+                    sliderFocused = remote && it.isFocused
+                    if (!sliderFocused && remoteTarget != null) {
+                        remoteTarget = null
+                        updateScrub(null)
+                    }
+                }.onPreviewKeyEvent { event ->
+                    if (!remote || !canSeek ||
                         event.key !in setOf(Key.DirectionLeft, Key.DirectionRight)
                     ) return@onPreviewKeyEvent false
                     val direction = if (event.key == Key.DirectionLeft) -1 else 1
-                    val base = pendingSeek() ?: state.position
-                    seekTo(base + direction * stepMs)
+                    if (event.type == KeyEventType.KeyDown) {
+                        val base = remoteTarget ?: pendingSeek ?: state.position
+                        val target = (base + direction * stepMs).coerceIn(0L, state.duration)
+                        remoteTarget = target
+                        updateScrub(target.toFloat() / state.duration)
+                    } else if (event.type == KeyEventType.KeyUp) {
+                        remoteTarget?.let(seekTo)
+                        remoteTarget = null
+                        updateScrub(null)
+                    }
                     true
                 },
             )
@@ -2133,8 +2263,7 @@ private fun PlayerResumeHint(positionMs: Long, remote: Boolean, resume: () -> Un
             TextButton(onClick = restart, modifier = Modifier.tvFocusHighlight()) {
                 Text(appStringResource(R.string.app_text_start_over), color = Color.White)
             }
-            FilledTonalButton(onClick = resume, modifier = Modifier.focusRequester(resumeFocus).tvFocusHighlight(),
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
+            LightPlaybackButton(onClick = resume, modifier = Modifier.focusRequester(resumeFocus)) {
                 Text(appStringResource(R.string.ui_resume))
             }
         }
