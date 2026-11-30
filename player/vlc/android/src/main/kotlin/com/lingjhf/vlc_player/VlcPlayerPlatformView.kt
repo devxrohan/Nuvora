@@ -72,7 +72,7 @@ internal class VlcPlayerPlatformView(
     /// Not fixed for the life of the view: a new source gets a fresh one, and
     /// the one it replaces is released off the main thread - see
     /// [replacePlayer] for why that is the only safe way to leave a stream.
-    private var mediaPlayer = MediaPlayer(libVLC)
+    private var mediaPlayer = GeometryMediaPlayer(libVLC)
 
     /// What [setSource] last loaded, so [stop] can leave it loaded on the
     /// player that replaces the stopped one, as libVLC's own stop does.
@@ -444,7 +444,7 @@ internal class VlcPlayerPlatformView(
             viewsAttached = false
         }
 
-        mediaPlayer = MediaPlayer(libVLC)
+        mediaPlayer = GeometryMediaPlayer(libVLC)
         videoLayouts?.let { layouts ->
             val layout = layouts.newLayout()
             videoLayout = layout
@@ -1140,6 +1140,9 @@ internal class VlcPlayerPlatformView(
             MediaPlayer.Event.Vout -> {
                 // A new video output: the picture's size, and whether its
                 // display draws the lines itself, are known from here.
+                if (event.voutCount > 0 && (cropGeometry != null || aspectRatio != null)) {
+                    applyVideoGeometry(mediaPlayer)
+                }
                 reapplySubtitleLook()
                 sendSnapshot()
             }
@@ -1311,9 +1314,24 @@ internal class VlcPlayerPlatformView(
         result.success(null)
     }
 
-    private fun applyVideoGeometry(player: MediaPlayer) {
-        player.aspectRatio = aspectRatio
+    private fun applyVideoGeometry(player: GeometryMediaPlayer) {
+        player.setViewAspectRatio(aspectRatio)
         VlcNativeGeometry.setCrop(player, cropGeometry)
+    }
+
+    private class GeometryMediaPlayer(libVLC: LibVLC) : MediaPlayer(libVLC) {
+        private var viewAspectRatio: String? = null
+
+        fun setViewAspectRatio(ratio: String?) {
+            viewAspectRatio = ratio
+            super.setAspectRatio(ratio)
+        }
+
+        override fun setAspectRatio(aspect: String?) {
+            // The view helper resets this during layout updates, including
+            // when VLC recreates the video output after a seek.
+            if (viewAspectRatio == null) super.setAspectRatio(aspect)
+        }
     }
 
     private fun attachViewsIfNeeded() {
