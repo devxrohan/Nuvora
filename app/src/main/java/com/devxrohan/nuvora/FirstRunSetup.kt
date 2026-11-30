@@ -122,6 +122,7 @@ internal fun FirstRunSetup(
                                         preset, artwork, installedNames.containsAll(preset.plugins), downloading == null,
                                         installStatus[preset.url],
                                     ) {
+                                        if (remote) nextFocus.requestFocus()
                                         downloading = preset.url
                                         scope.launch {
                                             try {
@@ -184,7 +185,8 @@ internal fun FirstRunSetup(
                         TextButton(onClick = ::finish, enabled = downloading == null, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_skip)) }
                     }
                     Button(onClick = { if (step == SetupStep.Layout) finish() else index++ },
-                        enabled = downloading == null, modifier = Modifier.focusRequester(nextFocus).tvFocusHighlight()) {
+                        enabled = downloading == null || remote && step != SetupStep.Layout,
+                        modifier = Modifier.focusRequester(nextFocus).tvFocusHighlight()) {
                         Text(appStringResource(if (step == SetupStep.Layout) R.string.setup_done else R.string.setup_next))
                     }
                 }

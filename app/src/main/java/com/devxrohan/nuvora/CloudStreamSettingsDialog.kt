@@ -54,6 +54,7 @@ internal fun CloudStreamExtensionDialog(
     settingsApplied: () -> Unit = {},
     dismiss: (String?) -> Unit,
 ) {
+    val usesTvLayout = usesTelevisionLayout()
     val waitingId = (request as? CloudStreamScreen.Waiting)?.id
     var session by remember(request) { mutableStateOf(waitingId) }
     var windows by remember(request) { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -100,6 +101,7 @@ internal fun CloudStreamExtensionDialog(
             }
             try {
                 if (waitingId == null) {
+                    if (embeddedInPicker && usesTvLayout) withFrameNanos { }
                     withContext(NonCancellable) { session = store.openExtensionScreen(request) }
                     early.forEach(::receive)
                     early.clear()
@@ -174,7 +176,7 @@ internal fun CloudStreamExtensionDialog(
     }
 
     val top = windows.lastOrNull()
-    if (request is CloudStreamScreen.Settings && (session != null || top?.optBoolean("native") == true)) return
+    if (request is CloudStreamScreen.Settings && error == null) return
     val topRoot = top?.optJSONObject("root")
     val topKey = top?.text("id")
     val full = windows.lastOrNull { it.optBoolean("fullScreen") }
