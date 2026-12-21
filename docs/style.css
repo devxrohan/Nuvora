@@ -27,3 +27,4 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(4rem,8vw,7.3rem);line-height:.92;letter-s
 @media(max-width:43rem){.shell{width:calc(100% - 2rem)}.hero{grid-template-columns:1fr}.artwork{min-height:0;aspect-ratio:1.54}.section-heading{grid-template-columns:1fr}}
 @media(max-width:26rem){.availability{grid-template-columns:1fr}.package{align-items:flex-start;flex-direction:column}.package>span{text-align:start}.header nav{font-size:.88rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.button[hidden]{display:none}

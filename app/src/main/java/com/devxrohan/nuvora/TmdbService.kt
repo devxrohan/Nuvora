@@ -90,7 +90,7 @@ private val searchLanguages = mapOf(
 )
 
 internal fun hasTmdbCatalog(apiKey: String): Boolean =
-    apiKey.isNotBlank() || BuildConfig.TMDB_FALLBACK_URL.isNotBlank()
+    apiKey.isNotBlank() || BuildConfig.TMDB_API_KEY.isNotBlank() || BuildConfig.TMDB_FALLBACK_URL.isNotBlank()
 
 internal class TmdbService(
     context: android.content.Context,
@@ -114,9 +114,9 @@ internal class TmdbService(
         homePages.get(HomePageKey(shelf, apiKey, language, filters))
             ?.takeIf { android.os.SystemClock.elapsedRealtime() - it.loadedAt < 120_000L }?.page
 
-    suspend fun homePage(shelf: ExploreShelf, apiKey: String, language: String, filters: ExploreFilters): ExplorePage<TmdbTitle> {
+    suspend fun homePage(shelf: ExploreShelf, apiKey: String, language: String, filters: ExploreFilters, refresh: Boolean = false): ExplorePage<TmdbTitle> {
         if (BuildConfig.CATALOG_PREVIEW != "picker") return shelf.load(this, apiKey, language, filters, 1)
-        return cachedHomePage(shelf, apiKey, language, filters)
+        return cachedHomePage(shelf, apiKey, language, filters).takeUnless { refresh }
             ?: shelf.load(this, apiKey, language, filters, 1).also {
                 homePages.put(HomePageKey(shelf, apiKey, language, filters), HomePage(it, android.os.SystemClock.elapsedRealtime()))
             }
@@ -154,7 +154,6 @@ internal class TmdbService(
     private data class RecentSuggestions(val loadedAt: Long, val titles: List<String>)
     private val suggestionCache = LruCache<SuggestionKey, RecentSuggestions>(80)
     private val suggestionRequests = RequestCoalescer<SuggestionKey, List<String>>()
-    private val successfulSuggestionKeys = LruCache<String, String>(4)
     private val browsedTitles = LruCache<String, String>(600)
     private val suggestionsClient = client.newBuilder().callTimeout(1_800, TimeUnit.MILLISECONDS)
         .followRedirects(false).followSslRedirects(false).build()
@@ -170,10 +169,18 @@ internal class TmdbService(
     }
 
     suspend fun resolveNuvioTitle(title: TmdbTitle, apiKey: String): TmdbTitle? {
-        if (title.playbackTmdbId != null) return title
-        val imdb = title.imdbId?.trim()?.takeIf { it.matches(Regex("tt[0-9]+")) } ?: return null
+        if (title.playbackTmdbId?.let { it > 0 } == true) return title
         if (!hasTmdbCatalog(apiKey) || title.kind !in setOf("movie", "tv")) return null
-        return tmdbIdForImdb(imdb, title.kind, apiKey)?.let { title.copy(mappedTmdbId = it) }
+        val imdb = title.imdbId?.trim()?.takeIf { it.matches(Regex("tt[0-9]+")) }
+        if (imdb != null) {
+            val id = tmdbIdForImdb(imdb, title.kind, apiKey)
+            if (id != null) return if (title.anilist) title.copy(mappedTmdbId = id) else title.copy(id = id)
+        }
+        if (title.anilist) return null
+        return search(title.title, apiKey, 1).titles.filter {
+            it.kind == title.kind && foldForSearch(it.title) == foldForSearch(title.title) &&
+                (title.year.isBlank() || it.year == title.year)
+        }.distinctBy(TmdbTitle::key).singleOrNull()
     }
 
     suspend fun syncedTitle(entry: SyncProgressItem, apiKey: String): TmdbTitle? {
@@ -318,18 +325,18 @@ internal class TmdbService(
             .take(10).map { (title, _) -> title }
     }
 
-    suspend fun titleSuggestions(query: String, apiKey: String): List<String> {
+    suspend fun titleSuggestions(query: String, apiKey: String, allowAddonFallback: Boolean = true): List<String> {
         val term = query.trim()
         if (term.length < 2) return emptyList()
         val key = SuggestionKey(apiKey, term.lowercase(java.util.Locale.ROOT))
-        return suggestionRequests.await(key) {
-            val tmdb = cachedTitleSuggestions(term, apiKey) ?: loadTmdbTitleSuggestions(term, apiKey).also { names ->
+        val tmdb = suggestionRequests.await(key) {
+            cachedTitleSuggestions(term, apiKey) ?: loadTmdbTitleSuggestions(term, apiKey).also { names ->
                 if (names.isNotEmpty()) {
                     suggestionCache.put(key, RecentSuggestions(android.os.SystemClock.elapsedRealtime(), names))
                 }
             }
-            tmdb.ifEmpty { addons.publicCatalogSuggestions(term) }
         }
+        return if (allowAddonFallback && tmdb.isEmpty()) addons.publicCatalogSuggestions(term) else tmdb
     }
 
     private suspend fun loadTmdbTitleSuggestions(term: String, apiKey: String): List<String> {
@@ -337,7 +344,7 @@ internal class TmdbService(
         if (direct.isNotEmpty()) return direct
 
         val fallback = BuildConfig.TMDB_FALLBACK_URL
-        if (fallback.isNotBlank()) {
+        if (apiKey.isBlank() && fallback.isNotBlank()) {
             try {
                 val names = readTitleSuggestions(fallback.toHttpUrl(), term, null)
                 if (names.isNotEmpty()) return names
@@ -350,25 +357,15 @@ internal class TmdbService(
 
     private suspend fun directTitleSuggestions(term: String, apiKey: String): List<String> {
         val direct = "https://api.themoviedb.org/3".toHttpUrl()
-        val keys = buildList {
-            successfulSuggestionKeys.get(apiKey)?.let(::add)
-            add(apiKey)
-        }.filter(String::isNotBlank).distinct()
-        for (key in keys) {
-            try {
-                // An empty response is shared catalog data, so use the alternate catalog next.
-                return readTitleSuggestions(direct, term, key).also { titles ->
-                    if (titles.isNotEmpty()) successfulSuggestionKeys.put(apiKey, key)
-                }
-            } catch (failure: CatalogHttpException) {
-                if (failure.status !in setOf(401, 403, 429)) break
-            } catch (_: IOException) {
-                break
-            } catch (_: JSONException) {
-                break
-            }
+        val key = apiKey.ifBlank { BuildConfig.TMDB_API_KEY }
+        if (key.isBlank()) return emptyList()
+        return try {
+            readTitleSuggestions(direct, term, key)
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: JSONException) {
+            emptyList()
         }
-        return emptyList()
     }
 
     private suspend fun readTitleSuggestions(base: okhttp3.HttpUrl, term: String, key: String?): List<String> {
@@ -587,11 +584,11 @@ internal class TmdbService(
                 if (query.isNotBlank()) addQueryParameter("query", query)
                 extra.forEach { (name, value) -> addQueryParameter(name, value) }
             }
-        val keys = listOf(apiKey).filter(String::isNotBlank)
+        val keys = listOf(apiKey.ifBlank { BuildConfig.TMDB_API_KEY }).filter(String::isNotBlank)
         val keyed = keys.map { key ->
             requestUrl("https://api.themoviedb.org/3").addQueryParameter("api_key", key).build()
         }
-        val secondary = fallback.takeIf(String::isNotBlank)?.let { requestUrl(it).build() }
+        val secondary = fallback.takeIf { apiKey.isBlank() && it.isNotBlank() }?.let { requestUrl(it).build() }
         val key = (keyed.firstOrNull() ?: checkNotNull(secondary)).toString()
 
         suspend fun readCatalog(url: okhttp3.HttpUrl): String =

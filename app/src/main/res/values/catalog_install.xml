@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_add">Add catalog</string>
+    <string name="catalog_added">Catalog added and selected</string>
+    <string name="catalog_no_cloudstream_providers">Install a CloudStream provider to search for this title.</string>
+    <string name="extension_link_install_title">Add from %1$s</string>
+    <string name="extension_link_install_failed">Couldn’t add this source. Check the manifest URL and try again.</string>
+    <string name="extension_link_installed">Added %1$s</string>
+    <string name="catalog_finding_nuvio">Finding Nuvio links…</string>
+    <string name="catalog_finding_stremio">Finding Stremio links…</string>
+    <string name="catalog_personal_key">Using your API key</string>
+    <string name="catalog_app_key">Using the app catalog settings</string>
+    <string name="catalog_downloaded">Downloaded</string>
+    <string name="catalog_download_cinemeta">Download Cinemeta</string>
+    <string name="catalog_restore_cinemeta">Add Cinemeta to Catalog</string>
+    <string name="catalog_remove_named">Remove %1$s from Catalog</string>
+    <string name="catalog_available_to_download">Available to download</string>
+</resources>

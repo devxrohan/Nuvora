@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,6 +50,9 @@ internal fun SettingsScreen(
     openAccounts: () -> Unit,
     openPlayer: () -> Unit,
     page: SettingsPage = SettingsPage.General,
+    addonCatalogOptions: List<InstalledAddon> = emptyList(),
+    selectCatalog: suspend (InstalledAddon) -> Unit = {},
+    installCatalog: suspend (String) -> Unit = {},
     openTmdbKeyOnEntry: Boolean = false,
     consumeTmdbKeyRequest: () -> Unit = {},
     accountsContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {},
@@ -71,6 +78,10 @@ internal fun SettingsScreen(
     }
     var clearingHistory by rememberSaveable { mutableStateOf(false) }
     var keyInput by remember { mutableStateOf("") }
+    var catalogInput by rememberSaveable { mutableStateOf("") }
+    var catalogInstalling by remember { mutableStateOf(false) }
+    var catalogError by remember { mutableStateOf<String?>(null) }
+    val notices = LocalAppNotices.current
     val pickDownloadFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try {
@@ -97,6 +108,30 @@ internal fun SettingsScreen(
     val system = appStringResource(R.string.nuvora_system)
     val languages = remember { appLanguageOptions() }
     val selectedLanguage = settings.language?.let { resolveAppLanguage(it, emptyList()) }
+    val visibleCatalogs = addonCatalogOptions.filter { it.streamOrigin !in settings.hiddenHomeCatalogs }
+    val selectedCatalog = visibleCatalogs.firstOrNull { it.enabled && it.streamOrigin == settings.catalogHomeSource }
+    val cinemeta = addonCatalogOptions.firstOrNull { it.manifest.text("id") == CinemetaManifestId }
+    val tmdbKeyStatus = if (settings.tmdbKey.isNotBlank()) appStringResource(R.string.catalog_personal_key)
+        else appStringResource(R.string.catalog_app_key)
+
+    fun addCatalog(address: String, returnToCatalogs: Boolean = false) {
+        if (catalogInstalling) return
+        catalogInstalling = true
+        catalogError = null
+        cacheScope.launch {
+            try {
+                installCatalog(address)
+                sheet = if (returnToCatalogs) "catalogHomeSource" else null
+                notices.show(context.getString(R.string.catalog_added))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                catalogError = failure.message ?: context.getString(R.string.extension_link_install_failed)
+            } finally {
+                catalogInstalling = false
+            }
+        }
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = if (remote) 960.dp else 720.dp).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(17.dp)) {
@@ -108,6 +143,11 @@ internal fun SettingsScreen(
                         HorizontalDivider()
                         SettingsTile(appStringResource(R.string.nuvora_defaulthomescreen), appStringResource(settings.startScreen.label)) {
                             sheet = "startScreen"
+                        }
+                        HorizontalDivider()
+                        SettingsTile(appStringResource(R.string.catalog_home_source), selectedCatalog?.name ?: "TMDB") {
+                            catalogError = null
+                            sheet = "catalogHomeSource"
                         }
                         HorizontalDivider()
                         SettingsSwitchRow(appStringResource(R.string.nuvora_recordwatchhistory), settings.recordHistory, repository::setRecordHistory)
@@ -297,6 +337,30 @@ internal fun SettingsScreen(
     }
     fun close() { sheet = null }
     when (sheet) {
+        "catalogHomeSource" -> CatalogSettingsDialog(
+            catalogs = visibleCatalogs, cinemeta = cinemeta, selected = selectedCatalog?.streamOrigin,
+            tmdbKeyStatus = tmdbKeyStatus, busy = catalogInstalling, error = catalogError, close = ::close,
+            selectTmdb = { repository.setCatalogHomeSource("tmdb"); close() },
+            editTmdbKey = { sheet = "catalogTmdbKey" },
+            select = { addon ->
+                cacheScope.launch { selectCatalog(addon); close() }
+            },
+            remove = { repository.hideHomeCatalog(it.streamOrigin) },
+            downloadCinemeta = { addCatalog(CinemetaManifestUrl, returnToCatalogs = true) },
+            restoreCinemeta = { addon -> cacheScope.launch { selectCatalog(addon) } },
+            add = {
+                catalogInput = ""
+                catalogError = null
+                sheet = "addCatalog"
+            },
+        )
+        "catalogTmdbKey" -> TmdbKeyDialog(settings.tmdbKey, artwork, { sheet = "catalogHomeSource" }, repository::setTmdbKey)
+        "addCatalog" -> RepositoryInputDialog(
+            appStringResource(R.string.catalog_add),
+            appStringResource(R.string.app_text_manifest_url),
+            catalogInput, { catalogInput = it; catalogError = null }, ::close,
+            busy = catalogInstalling, error = catalogError,
+        ) { address -> addCatalog(address, returnToCatalogs = true) }
         "titlePosition" -> ChoiceDialog(
             appStringResource(R.string.nuvora_titleposition),
             CatalogTitlePlacement.entries.map { it.id to appStringResource(it.label) },
@@ -539,7 +603,7 @@ internal fun SettingsActionTile(
                 Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (remote) 68.dp else 64.dp).tvFocusHighlight(RectangleShape)
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (remote) 68.dp else 64.dp).tvFocusHighlight(RoundedCornerShape(12.dp), verticalInset = 2.dp, horizontalInset = 2.dp)
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = open),
     )
 }
@@ -550,7 +614,7 @@ internal fun SettingsSwitchRow(title: String, checked: Boolean, change: (Boolean
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = description?.let { { Text(it) } },
-        modifier = if (remote) Modifier.fillMaxWidth().heightIn(min = 68.dp).tvFocusHighlight(RectangleShape)
+        modifier = if (remote) Modifier.fillMaxWidth().heightIn(min = 68.dp).tvFocusHighlight(RoundedCornerShape(12.dp), verticalInset = 2.dp, horizontalInset = 2.dp)
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = change) else Modifier,
         trailingContent = { Switch(checked, onCheckedChange = if (remote) null else change, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -566,3 +630,114 @@ private fun displayDownloadDirectory(context: Context, rawUri: String?): String 
     }.getOrDefault(rawUri)
 }
 
+
+@Composable
+private fun CatalogSettingsDialog(
+    catalogs: List<InstalledAddon>,
+    cinemeta: InstalledAddon?,
+    selected: String?,
+    tmdbKeyStatus: String,
+    busy: Boolean,
+    error: String?,
+    close: () -> Unit,
+    selectTmdb: () -> Unit,
+    editTmdbKey: () -> Unit,
+    select: (InstalledAddon) -> Unit,
+    remove: (InstalledAddon) -> Unit,
+    downloadCinemeta: () -> Unit,
+    restoreCinemeta: (InstalledAddon) -> Unit,
+    add: () -> Unit,
+) {
+    val remote = usesTelevisionLayout()
+    val focus = remember { FocusRequester() }
+    val initialIndex = (catalogs.indexOfFirst { it.streamOrigin == selected } + 1).coerceAtLeast(0)
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(if (remote) initialIndex else 0)
+    val cinemetaVisible = cinemeta != null && catalogs.any { it.streamOrigin == cinemeta.streamOrigin }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) close() },
+        title = { Text(appStringResource(R.string.catalog_home_source)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(Modifier.heightIn(max = 310.dp), state = list) {
+                    item(key = "tmdb") {
+                        CatalogSettingsRow("TMDB", tmdbKeyStatus, selected == null, !busy,
+                            if (initialIndex == 0 && remote) Modifier.focusRequester(focus) else Modifier, selectTmdb,
+                        ) {
+                            ManagerIcon(R.drawable.ic_nav_settings, appStringResource(R.string.app_text_tmdb_api_key), !busy, editTmdbKey)
+                        }
+                    }
+                    items(catalogs.size, key = { catalogs[it].streamOrigin }) { index ->
+                        val addon = catalogs[index]
+                        val isCinemeta = addon.manifest.text("id") == CinemetaManifestId
+                        CatalogSettingsRow(addon.name, appStringResource(R.string.catalog_downloaded).takeIf { isCinemeta },
+                            addon.streamOrigin == selected, !busy,
+                            if (index + 1 == initialIndex && remote) Modifier.focusRequester(focus) else Modifier,
+                            { select(addon) },
+                        ) {
+                            ManagerIcon(R.drawable.ic_action_trash,
+                                appStringResource(R.string.catalog_remove_named, addon.name), !busy) { remove(addon) }
+                        }
+                    }
+                    if (!cinemetaVisible) item(key = "cinemeta-preset") {
+                        val description = appStringResource(
+                            if (cinemeta == null) R.string.catalog_download_cinemeta else R.string.catalog_restore_cinemeta,
+                        )
+                        val action = { if (cinemeta == null) downloadCinemeta() else restoreCinemeta(cinemeta) }
+                        val hint = if (cinemeta == null) R.string.catalog_available_to_download else R.string.catalog_downloaded
+                        CatalogSettingsRow(
+                            "Cinemeta", appStringResource(hint), selected = false, enabled = !busy,
+                            modifier = Modifier, showRadio = false, select = action,
+                        ) {
+                            val icon = if (cinemeta == null) R.drawable.ic_action_download else R.drawable.ic_action_plus
+                            ManagerIcon(icon, description, !busy, action)
+                        }
+                    }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { DialogActionButton(onClick = add, enabled = !busy) { Text(appStringResource(R.string.catalog_add)) } },
+        dismissButton = { DialogActionButton(onClick = close, enabled = !busy) { Text(appStringResource(R.string.nuvora_close)) } },
+    )
+    LaunchedEffect(remote, initialIndex, busy, catalogs.size) {
+        if (remote && !busy) {
+            list.scrollToItem(initialIndex)
+            withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
+    }
+}
+
+@Composable
+private fun CatalogSettingsRow(
+    name: String,
+    description: String?,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier,
+    select: () -> Unit,
+    showRadio: Boolean = true,
+    action: @Composable () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier.weight(1f).heightIn(min = 58.dp)
+                .tvFocusHighlight(MaterialTheme.shapes.small)
+                .then(if (showRadio) Modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = select)
+                    else Modifier.clickable(enabled = enabled, onClick = select))
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showRadio) RadioButton(selected = selected, onClick = null, enabled = enabled)
+            else Spacer(Modifier.size(24.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)) {
+                Text(name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (description != null) Text(description, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        action()
+    }
+}

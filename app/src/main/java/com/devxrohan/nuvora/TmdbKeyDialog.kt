@@ -6,6 +6,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -23,6 +27,12 @@ internal fun TmdbKeyDialog(initialKey: String, catalog: TmdbService, close: () -
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val remote = usesTelevisionLayout()
+    val field = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(remote) { if (remote) { withFrameNanos { }; field.requestFocus() } }
+    LaunchedEffect(editing) { if (editing) { withFrameNanos { }; keyboard?.show() } }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(appStringResource(R.string.app_text_tmdb_api_key)) },
@@ -30,10 +40,13 @@ internal fun TmdbKeyDialog(initialKey: String, catalog: TmdbService, close: () -
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     input, { input = it; error = null }, enabled = !checking, singleLine = true,
-                    modifier = Modifier.remoteTextField(),
+                    readOnly = remote && !editing,
+                    modifier = Modifier.focusRequester(field)
+                        .onFocusChanged { if (!it.isFocused) editing = false }
+                        .remoteTextField(startEditing = { editing = true }),
                     label = { Text(appStringResource(R.string.app_text_api_key)) },
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, showKeyboardOnFocus = !remote),
                     isError = error != null,
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

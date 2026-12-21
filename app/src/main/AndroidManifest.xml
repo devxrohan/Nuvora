@@ -31,7 +31,23 @@
         <service android:name=".VideoDownloadJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode"
-            android:supportsPictureInPicture="true" android:resizeableActivity="true" />
+            android:supportsPictureInPicture="true" android:resizeableActivity="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nuvora" android:host="install" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stremio" />
+                <data android:scheme="nuvio" />
+                <data android:scheme="nuviorepo" />
+                <data android:scheme="cloudstreamrepo" />
+            </intent-filter>
+        </activity>
         <activity android:name=".SplashActivity" android:exported="true" android:theme="@style/Nuvora.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

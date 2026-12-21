@@ -94,6 +94,8 @@ internal data class SettingsState(
     val downloadDirectory: String? = null,
     val exploreLanguage: String = "en-US",
     val exploreMode: ExploreMode = ExploreMode.movies,
+    val catalogHomeSource: String = "tmdb",
+    val hiddenHomeCatalogs: Set<String> = emptySet(),
     val animeTitleLanguage: AnimeTitleLanguage = AnimeTitleLanguage.english,
 ) {
     val tmdbKey: String
@@ -184,6 +186,17 @@ internal class SettingsRepository(context: Context) {
     fun setSubtitleOutline(value: Int) = edit { putInt("subtitle_outline", value.takeIf { it in subtitleOutlines } ?: 2) }
     fun setSubtitleRaise(value: Float) = edit { putFloat("subtitle_raise", value.coerceIn(0f, 0.2f)) }
     fun setSubtitleLanguage(value: String) = edit { putString("subtitle_search_language", value.ifBlank { "en" }) }
+    fun setCatalogHomeSource(value: String) = edit {
+        putString("catalog_home_source", value)
+        putStringSet("hidden_home_catalogs", state.value.hiddenHomeCatalogs - value)
+    }
+
+    fun hideHomeCatalog(id: String) = edit {
+        if (id != "tmdb") {
+            putStringSet("hidden_home_catalogs", state.value.hiddenHomeCatalogs + id)
+            if (state.value.catalogHomeSource == id) putString("catalog_home_source", "tmdb")
+        }
+    }
     fun setExploreMode(value: ExploreMode) = edit { putString("explore_mode_type", value.name) }
     fun usesCatalogPreviewHome(): Boolean = preferences.getBoolean("catalog_preview_home", false)
     fun setCatalogPreviewHome(mode: ExploreMode?) = edit {
@@ -287,6 +300,8 @@ internal class SettingsRepository(context: Context) {
         downloadChunks = preferences.getInt("download_chunks", DEFAULT_DOWNLOAD_CONNECTIONS).coerceIn(1, 8),
         downloadDirectory = preferences.getString("download_directory", null)?.takeIf(String::isNotBlank),
         exploreLanguage = preferences.getString("explore_language", "en-US") ?: "en-US",
+        catalogHomeSource = preferences.getString("catalog_home_source", "tmdb").takeUnless { it == "nuvio" } ?: "tmdb",
+        hiddenHomeCatalogs = preferences.getStringSet("hidden_home_catalogs", null).orEmpty(),
         exploreMode = ExploreMode.entries.firstOrNull { it.name == preferences.getString("explore_mode_type", null) }
             ?: if (preferences.getBoolean("explore_mode_is_anime", false)) ExploreMode.anime else ExploreMode.movies,
         animeTitleLanguage = AnimeTitleLanguage.entries.firstOrNull { it.name == preferences.getString("anime_title_language", null) }

@@ -68,6 +68,11 @@ internal data class InstalledAddon(val address: String, val manifest: JSONObject
     fun json() = JSONObject().put("address", address).put("manifest", manifest).put("enabled", enabled).put("error", error)
 }
 
+internal fun InstalledAddon.hasHomeCatalog(): Boolean = hasResource("catalog") && catalogs.any { catalog ->
+    catalog.type.lowercase() in setOf("movie", "series", "tv", "anime") &&
+        catalog.requiredOptions.all { it == "genre" || it == "year" }
+}
+
 internal fun InstalledAddon.catalogKey(catalog: AddonCatalog): String = "$streamOrigin|${catalog.type}|${catalog.id}"
 
 internal fun InstalledAddon.matchesMainCatalog(key: String?): Boolean =
@@ -153,7 +158,7 @@ internal class AddonRepository(context: Context) {
         return entries
     }
 
-    suspend fun install(rawUrl: String) = refreshes.withLock {
+    suspend fun install(rawUrl: String, requireCatalog: Boolean = false): InstalledAddon = refreshes.withLock {
         val url = manifestUrl(rawUrl)
         val manifest = fetchManifest(url)
         mutations.withLock {
@@ -162,10 +167,19 @@ internal class AddonRepository(context: Context) {
             val index = addons.indexOfFirst { it.address == url.toString() || it.manifest.text("id") == id }
             val old = addons.getOrNull(index)
             val entry = InstalledAddon(url.toString(), manifest, old?.enabled ?: true)
+            require(!requireCatalog || entry.hasHomeCatalog()) { "This add-on has no browsable catalog." }
             if (index == -1) addons.add(entry) else addons[index] = entry
             old?.let { invalidate(manifestUrl(it.address)) }
             save(addons)
+            entry
         }
+    }
+
+    suspend fun installHomeCatalog(address: String, settings: SettingsRepository): String {
+        val addon = install(address, requireCatalog = true)
+        if (!addon.enabled) setEnabled(addon, true)
+        settings.setCatalogHomeSource(addon.streamOrigin)
+        return addon.name
     }
 
     suspend fun refreshAll(onFailure: (String) -> Unit): List<String> = refreshes.withLock {
@@ -246,7 +260,7 @@ internal class AddonRepository(context: Context) {
     suspend fun presetLogo(address: String): String? =
         request(manifestUrl(address), ttl = 86_400_000, metadata = true)?.text("logo")
 
-    suspend fun browse(addon: InstalledAddon, catalog: AddonCatalog, skip: Int = 0, term: String = "", genre: String? = null, year: String? = null): List<AddonMedia> {
+    suspend fun browse(addon: InstalledAddon, catalog: AddonCatalog, skip: Int = 0, term: String = "", genre: String? = null, year: String? = null, refresh: Boolean = false): List<AddonMedia> {
         val extra = buildMap {
             if (catalog.searchable && term.isNotBlank()) put("search", term.trim())
             if (catalog.pageable && skip > 0) put("skip", skip.toString())
@@ -254,7 +268,7 @@ internal class AddonRepository(context: Context) {
             if (year != null && year in catalog.years) put(if (year in catalog.genreYears) "genre" else "year", year)
         }
         val url = endpoint(addon, "catalog", catalog.type, catalog.id, extra)
-        return request(url, ttl = 900_000)?.objects("metas")
+        return request(url, ttl = 900_000, refresh = refresh)?.objects("metas")
             ?.mapNotNull { row -> media(addon, catalog.type, row) }.orEmpty().distinctBy { it.type to it.id }
     }
 
@@ -301,10 +315,11 @@ internal class AddonRepository(context: Context) {
 
     suspend fun search(
         term: String, selected: Set<String>? = null, providerOrder: List<String> = emptyList(),
+        honorMainCatalog: Boolean = true,
         onResults: ((List<AddonMedia>) -> Unit)? = null,
     ): List<AddonMedia> = coroutineScope {
         val installed = state.value
-        val preferredKey = mainCatalog.value
+        val preferredKey = mainCatalog.value.takeIf { honorMainCatalog }
         val preferred = installed.firstOrNull { it.enabled && it.hasResource("catalog") && it.matchesMainCatalog(preferredKey) }
         val targets = if (preferred != null) {
             preferred.catalogs.filter { catalog ->
@@ -677,8 +692,11 @@ private val openSubtitlesAddon = InstalledAddon(
     true,
 )
 
+internal const val CinemetaManifestUrl = "https://v3-cinemeta.strem.io/manifest.json"
+internal const val CinemetaManifestId = "com.linvo.cinemeta"
+
 private val cinemeta = InstalledAddon(
-    "https://v3-cinemeta.strem.io/manifest.json",
+    CinemetaManifestUrl,
     JSONObject("""{
         "id":"com.linvo.cinemeta",
         "name":"Cinemeta",
