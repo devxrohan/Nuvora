@@ -51,14 +51,6 @@ internal fun List<NuvioManifest>.sourceScrapers(kind: String): List<Pair<NuvioMa
             .map { repo to it }
     }
 
-internal class NuvioVerificationBatch : AbstractCoroutineContextElement(Key) {
-    companion object Key : CoroutineContext.Key<NuvioVerificationBatch>
-
-    enum class Choice { Ask, OpenInOrder, CloseAll }
-    @Volatile var choice = Choice.Ask
-    val attemptedHosts = mutableSetOf<String>()
-}
-
 private data class ScraperResult(val streams: List<StreamResult>?, val verification: Boolean = false)
 
 internal suspend fun <T> scanNuvioSources(
@@ -70,13 +62,12 @@ internal suspend fun <T> scanNuvioSources(
     onProgress(progress)
     if (plugins.isEmpty()) return@coroutineScope emptyList()
 
-    val verification = currentCoroutineContext()[NuvioVerificationBatch] ?: NuvioVerificationBatch()
     val completed = Channel<ScraperResult>(capacity = NUVIO_SCAN_WORKERS)
     val queue = plugins.iterator()
     // Workers claim each scraper once. Only the consumer updates the sheet.
     val queueLock = Any()
     repeat(minOf(plugins.size, NUVIO_SCAN_WORKERS)) {
-        launch(verification) {
+        launch {
             while (true) {
                 val next = synchronized(queueLock) { if (queue.hasNext()) queue.next() else return@launch }
                 val rows = try {

@@ -8,14 +8,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
-import okhttp3.HttpUrl
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,52 +25,8 @@ import org.json.JSONArray
 private val nuvioWorkers = NuvioWorkerPool()
 private val nuvioHttpSlots = Semaphore(8)
 
-internal class NuvioVerificationRequest(val address: HttpUrl, val batch: NuvioVerificationBatch) {
-    val openImmediately: Boolean get() = batch.choice == NuvioVerificationBatch.Choice.OpenInOrder
-    internal val answer = CompletableDeferred<Boolean>()
-}
-
-private class NuvioVerificationRequired(val address: HttpUrl) : IOException(ProviderIssue.Verification.message)
-
 internal class NuvioRuntime(context: Context) {
     private val app = context.applicationContext
-    private val verificationLock = Mutex()
-    private val lastVerification = android.util.LruCache<String, Long>(64)
-    private val pendingVerification = MutableStateFlow<NuvioVerificationRequest?>(null)
-    val verificationRequests = pendingVerification.asStateFlow()
-
-    fun finishVerification(request: NuvioVerificationRequest, retry: Boolean) {
-        if (pendingVerification.value === request) request.answer.complete(retry)
-    }
-
-    fun openVerificationBatch(request: NuvioVerificationRequest) {
-        if (pendingVerification.value === request) request.batch.choice = NuvioVerificationBatch.Choice.OpenInOrder
-    }
-
-    fun closeVerificationBatch(request: NuvioVerificationRequest) {
-        if (pendingVerification.value !== request) return
-        request.batch.choice = NuvioVerificationBatch.Choice.CloseAll
-        request.answer.complete(false)
-    }
-
-    private suspend fun requestVerification(address: HttpUrl, batch: NuvioVerificationBatch): Boolean = verificationLock.withLock {
-        if (batch.choice == NuvioVerificationBatch.Choice.CloseAll) return@withLock false
-        val now = SystemClock.elapsedRealtime()
-        if (lastVerification.get(address.host)?.let { now - it < 120_000 } == true) return@withLock false
-        val safe = kotlinx.coroutines.withContext(Dispatchers.IO) {
-            runCatching { AppNetwork.lookup(address.host).let { it.isNotEmpty() && it.all(::isPublicBrowserAddress) } }.getOrDefault(false)
-        }
-        if (!safe || !batch.attemptedHosts.add(address.host)) return@withLock false
-        val request = NuvioVerificationRequest(address, batch)
-        pendingVerification.value = request
-        try {
-            val retry = withTimeoutOrNull(120_000) { request.answer.await() } == true
-            if (retry) lastVerification.put(address.host, SystemClock.elapsedRealtime())
-            retry
-        } finally {
-            pendingVerification.value = null
-        }
-    }
     private val polyfill by lazy { app.assets.open("extensions/nuvio_polyfill.js").bufferedReader().use { it.readText() } }
     private val js by lazy { QuickJsRuntime() }
     private data class SourceKey(
@@ -89,42 +37,23 @@ internal class NuvioRuntime(context: Context) {
     private val sourceCache = android.util.LruCache<SourceKey, CachedSources>(100)
     private val diagnosticReports = android.util.LruCache<String, String>(120)
     fun diagnosticReport(scraperId: String): String? = diagnosticReports.get(scraperId)
-    private val sourceRequests = RequestCoalescer<Triple<SourceKey, Boolean, NuvioVerificationBatch?>, List<StreamResult>>()
+    private val sourceRequests = RequestCoalescer<Pair<SourceKey, Boolean>, List<StreamResult>>()
 
     suspend fun sources(code: String, scraper: NuvioScraper, item: TmdbTitle, season: Int?, episode: Int?,
-                        settings: JSONObject, tmdbKey: String, refresh: Boolean = false, interactive: Boolean = false): List<StreamResult> {
+                        settings: JSONObject, tmdbKey: String, refresh: Boolean = false): List<StreamResult> {
         val scan = currentCoroutineContext()[ProviderScanSession]
         val force = refresh || scan?.forceRefresh == true
-        val verification = if (interactive || scan != null) {
-            currentCoroutineContext()[NuvioVerificationBatch] ?: NuvioVerificationBatch()
-        } else null
         val key = SourceKey(scraper, code.hashCode(), item.key, season, episode, settings.toString(), tmdbKey)
-        return sourceRequests.await(Triple(key, force, verification)) {
+        return sourceRequests.await(key to force) {
             if (force) sourceCache.remove(key)
             val cached = sourceCache.get(key)?.takeIf { it.expires > SystemClock.elapsedRealtime() }
-            cached?.streams ?: resolveWithVerification(code, scraper, item, season, episode, settings, tmdbKey, verification).also { streams ->
+            cached?.streams ?: loadSources(code, scraper, item, season, episode, settings, tmdbKey).also { streams ->
                 val ttl = when {
                     streams.isEmpty() -> 30_000L
                     streams.any(StreamResult::mayExpireQuickly) -> 75_000L
                     else -> 180_000L
                 }
                 sourceCache.put(key, CachedSources(SystemClock.elapsedRealtime() + ttl, streams))
-            }
-        }
-    }
-
-    private suspend fun resolveWithVerification(
-        code: String, scraper: NuvioScraper, item: TmdbTitle, season: Int?, episode: Int?,
-        settings: JSONObject, tmdbKey: String, verification: NuvioVerificationBatch?,
-    ): List<StreamResult> {
-        return try {
-            loadSources(code, scraper, item, season, episode, settings, tmdbKey)
-        } catch (required: NuvioVerificationRequired) {
-            if (verification == null || !requestVerification(required.address, verification)) throw ProviderIssueException(ProviderIssue.Verification)
-            try {
-                loadSources(code, scraper, item, season, episode, settings, tmdbKey)
-            } catch (_: NuvioVerificationRequired) {
-                throw ProviderIssueException(ProviderIssue.Verification)
             }
         }
     }
@@ -137,7 +66,7 @@ internal class NuvioRuntime(context: Context) {
             val arguments = listOf(JSONObject.quote(id.toString()), JSONObject.quote(type),
                 season?.toString() ?: "undefined", episode?.toString() ?: "undefined").joinToString(", ")
             diagnosticReports.remove(scraper.id)
-            android.util.Log.d("NuvoraScraper", "${scraper.id}: starting $type scraper; catalog=${if (tmdbKey.isNotBlank()) "configured" else if (BuildConfig.TMDB_FALLBACK_URL.isNotBlank()) "fallback" else "missing"}")
+            android.util.Log.d("NuvoraScraper", "${scraper.id}: starting $type scraper; catalog=${if (tmdbKey.isNotBlank()) "configured" else if ((BuildConfig.TMDB_FALLBACK_URL.isNotBlank() || BuildConfig.TMDB_API_KEY.isNotBlank())) "fallback" else "missing"}")
             val body = """
                 (async function() {
                     const exported = module.exports && (module.exports.default || module.exports);
@@ -152,7 +81,7 @@ internal class NuvioRuntime(context: Context) {
                 })()
             """.trimIndent()
             val result = try {
-                evaluate(code, scraper, settings, tmdbKey, body, allowManualVerification = true)
+                evaluate(code, scraper, settings, tmdbKey, body)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -210,20 +139,15 @@ internal class NuvioRuntime(context: Context) {
         return evaluate(code, scraper, settings, tmdbKey, body).objects("layout")
     }
 
-    private suspend fun evaluate(code: String, scraper: NuvioScraper, settings: JSONObject, tmdbKey: String, body: String, allowManualVerification: Boolean = false): JSONObject = nuvioWorkers.run {
+    private suspend fun evaluate(code: String, scraper: NuvioScraper, settings: JSONObject, tmdbKey: String, body: String): JSONObject = nuvioWorkers.run {
         val timeout = 60_000
         val deadline = SystemClock.elapsedRealtime() + timeout
         val dom = NuvioDom()
-        val fallbackCatalog = tmdbKey.isBlank() && BuildConfig.TMDB_FALLBACK_URL.isNotBlank()
+        val fallbackCatalog = tmdbKey.isBlank() &&
+            (BuildConfig.TMDB_API_KEY.isNotBlank() || BuildConfig.TMDB_FALLBACK_URL.isNotBlank())
         val scraperCatalogKey = if (fallbackCatalog) NUVIO_CATALOG_MARKER else tmdbKey
         val http = ExtensionHttp(useCatalogFallback = fallbackCatalog)
         val verification = AtomicBoolean()
-        val verificationPage = AtomicReference<HttpUrl?>(null)
-        fun verificationFailure(): IOException {
-            val page = verificationPage.get()
-            return if (allowManualVerification && page != null) NuvioVerificationRequired(page)
-            else ProviderIssueException(ProviderIssue.Verification)
-        }
         val fetchJob = SupervisorJob(currentCoroutineContext()[Job])
         val fetchScope = CoroutineScope(fetchJob + Dispatchers.IO)
         val scraperSlots = Semaphore(3)
@@ -250,10 +174,7 @@ internal class NuvioRuntime(context: Context) {
                                 val requestHost = request.text("url")?.toHttpUrlOrNull()?.host
                                 val stage = if (requestHost == "api.themoviedb.org") "Catalog" else "Provider"
                                 countStatus("$stage HTTP ${payload.optInt("status")}")
-                                if (payload.optBoolean("verificationRequired")) {
-                                    verification.set(true)
-                                    publicExtensionPage(payload.text("url"))?.let { verificationPage.compareAndSet(null, it) }
-                                }
+                                if (payload.optBoolean("verificationRequired")) verification.set(true)
                                 reply.put("payload", payload)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
@@ -323,14 +244,14 @@ internal class NuvioRuntime(context: Context) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            if (verification.get()) throw verificationFailure()
+            if (verification.get()) throw ProviderIssueException(ProviderIssue.Verification)
             throw failure
         } finally {
             fetchJob.cancel()
         }
         if (verification.get() && (result.optJSONArray("streams")?.length() ?: 0) == 0 &&
             (result.optJSONArray("layout")?.length() ?: 0) == 0) {
-            throw verificationFailure()
+            throw ProviderIssueException(ProviderIssue.Verification)
         }
         result.put("_httpReport", httpReport())
     }

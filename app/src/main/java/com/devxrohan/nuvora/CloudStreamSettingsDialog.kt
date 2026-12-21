@@ -279,7 +279,7 @@ private fun ExtensionControl(
     val id = node.number("id") ?: return
     val words = node.text("text") ?: node.text("label")
     val enabled = node.optBoolean("enabled", true)
-    val interactive = if (node.optBoolean("tappable")) modifier.clickable(enabled = enabled) { action(id, "click", null) } else modifier
+    val interactive = if (node.optBoolean("tappable")) modifier.tvFocusHighlight(MaterialTheme.shapes.small).clickable(enabled = enabled) { action(id, "click", null) } else modifier
 
     when (node.text("kind")) {
         "column", "list" -> Column(interactive.padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -294,12 +294,12 @@ private fun ExtensionControl(
                 key(child.number("id")) { ExtensionControl(child, store, session, fullScreen, action, layout, showPage) }
             }
         }
-        "button", "iconButton" -> FilledTonalButton(modifier = modifier.tvFocusHighlight(), onClick = { action(id, "click", null) }, enabled = enabled) {
+        "button", "iconButton" -> FilledTonalButton(modifier = modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { action(id, "click", null) }, enabled = enabled) {
             Text(words ?: "Open")
         }
         "switch", "checkbox", "radio" -> {
             val checked = node.optBoolean("checked")
-            Row(modifier.tvFocusHighlight().toggleable(checked, enabled = enabled, onValueChange = { action(id, "click", null) }).padding(4.dp),
+            Row(modifier.tvFocusHighlight(MaterialTheme.shapes.small).toggleable(checked, enabled = enabled, onValueChange = { action(id, "click", null) }).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (node.text("kind")) {
                     "switch" -> Switch(checked, null, enabled = enabled)
@@ -335,7 +335,7 @@ private fun ExtensionControl(
             LaunchedEffect(current) { if (drag?.roundToInt() == current.roundToInt()) drag = null }
             val remote = usesTelevisionLayout()
             Slider(drag ?: current, onValueChange = { drag = it },
-                modifier = modifier.tvFocusHighlight().remoteSliderKeys(
+                modifier = modifier.tvFocusHighlight(MaterialTheme.shapes.small).remoteSliderKeys(
                     remote && enabled, drag ?: current, 0f..max, (max / 100f).coerceAtLeast(1f),
                 ) {
                     drag = it

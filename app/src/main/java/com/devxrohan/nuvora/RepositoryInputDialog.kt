@@ -33,6 +33,8 @@ internal fun RepositoryInputDialog(
     value: String,
     onChange: (String) -> Unit,
     dismiss: () -> Unit,
+    busy: Boolean = false,
+    error: String? = null,
     add: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -46,35 +48,39 @@ internal fun RepositoryInputDialog(
             keyboard?.show()
         }
     }
-    val ready = value.isNotBlank()
+    val ready = !busy && value.isNotBlank()
     fun submit() {
         if (ready) add(value.trim())
     }
 
     AlertDialog(
-        onDismissRequest = dismiss,
+        onDismissRequest = { if (!busy) dismiss() },
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = value,
                     onValueChange = onChange,
+                    enabled = !busy,
                     readOnly = remote && !editing,
                     modifier = Modifier.fillMaxWidth().focusRequester(field)
                         .onFocusChanged { if (!it.isFocused) editing = false }
                         .remoteTextField(startEditing = { editing = true }),
                     label = { Text(label) },
+                    isError = error != null,
+                    supportingText = error?.let { message -> { Text(message) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, showKeyboardOnFocus = !remote),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
-                DialogActionButton(onClick = {
+                if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                DialogActionButton(enabled = !busy, onClick = {
                     val item = context.getSystemService(ClipboardManager::class.java)?.primaryClip
                         ?.takeIf { it.itemCount > 0 }?.getItemAt(0)
                     val pasted = item?.text?.toString() ?: item?.uri?.toString()
                     if (!pasted.isNullOrBlank()) onChange(pasted.trim())
                     field.requestFocus()
-                }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.app_text_paste)) }
+                }) { Text(appStringResource(R.string.app_text_paste)) }
             }
             LaunchedEffect(Unit) { field.requestFocus() }
         },
@@ -82,7 +88,7 @@ internal fun RepositoryInputDialog(
             DialogActionButton(onClick = ::submit, enabled = ready) { Text(appStringResource(R.string.ui_duplicate_add)) }
         },
         dismissButton = {
-            DialogActionButton(onClick = dismiss) { Text(appStringResource(R.string.nuvora_cancel)) }
+            DialogActionButton(onClick = dismiss, enabled = !busy) { Text(appStringResource(R.string.nuvora_cancel)) }
         },
     )
 }

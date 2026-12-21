@@ -100,7 +100,7 @@ internal fun AddonsScreen(
                     Text(appStringResource(R.string.app_text_quick_install), style = MaterialTheme.typography.titleLarge)
                 }
                 val presets = listOf(
-                    "Cinemeta" to "https://v3-cinemeta.strem.io/manifest.json",
+                    "Cinemeta" to CinemetaManifestUrl,
                     "OpenSubtitles v3" to "https://opensubtitles-v3.strem.io/manifest.json",
                 )
                 items(presets, key = { it.second }) { (name, url) ->

@@ -2,6 +2,7 @@ package com.devxrohan.nuvora
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
@@ -114,6 +115,7 @@ private fun ExtensionDiagnosticsDialog(
     automaticTitle: Boolean = false,
     providerTest: Boolean = false,
 ) {
+    val television = usesTelevisionLayout()
     var query by remember { mutableStateOf("") }
     var series by remember { mutableStateOf(false) }
     var season by remember { mutableStateOf("1") }
@@ -173,8 +175,8 @@ private fun ExtensionDiagnosticsDialog(
                 modifier = Modifier.fillMaxWidth().remoteTextField(),
                 label = { Text("Title") })
             if (!providerTest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!series, { series = false }, { Text("Movie") }, enabled = !running, modifier = Modifier.tvFocusHighlight())
-                FilterChip(series, { series = true }, { Text("Series") }, enabled = !running, modifier = Modifier.tvFocusHighlight())
+                FilterChip(!series, { series = false }, { Text("Movie") }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
+                FilterChip(series, { series = true }, { Text("Series") }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
             }
             if (series && !automaticTitle && !providerTest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(season, { season = it.filter(Char::isDigit).take(4) }, singleLine = true,
@@ -188,10 +190,10 @@ private fun ExtensionDiagnosticsDialog(
                 LinearProgressIndicator(progress = { completed.toFloat() / targets.size }, modifier = Modifier.fillMaxWidth())
             }
             notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            LazyColumn(Modifier.heightIn(max = if (usesTelevisionLayout()) 170.dp else 255.dp),
+            LazyColumn(Modifier.heightIn(max = if (television) 170.dp else 255.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(targets) { index, target ->
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().then(if (television) Modifier.tvFocusHighlight(MaterialTheme.shapes.small).focusable() else Modifier).padding(horizontal = if (television) 6.dp else 0.dp, vertical = if (television) 3.dp else 0.dp)) {
                         Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         Text(results[index], color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         HorizontalDivider(Modifier.padding(top = 6.dp))
@@ -202,8 +204,7 @@ private fun ExtensionDiagnosticsDialog(
     }, confirmButton = {
         DialogActionButton(enabled = !running && targets.isNotEmpty() && (automaticTitle || providerTest || query.isNotBlank()) &&
             (!series || (season.toIntOrNull() ?: -1) >= 0 && (episode.toIntOrNull() ?: 0) > 0),
-            onClick = { run = DiagnosticInput(query.trim(), series, season.toIntOrNull() ?: 1, episode.toIntOrNull() ?: 1) },
-            modifier = Modifier.tvFocusHighlight()) { Text("Start test") }
+            onClick = { run = DiagnosticInput(query.trim(), series, season.toIntOrNull() ?: 1, episode.toIntOrNull() ?: 1) }) { Text("Start test") }
     }, dismissButton = {
         DialogActionButton(onClick = close) { Text(if (running) "Cancel" else "Close") }
     })

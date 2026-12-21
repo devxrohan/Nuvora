@@ -162,9 +162,12 @@ internal class ExtensionHttp(private val useCatalogFallback: Boolean = false) {
             Regex("""(?:movie|tv)/(?:popular|top_rated|now_playing|upcoming|on_the_air|airing_today)"""),
         )
         if (publicMetadata.none { it.matches(path) }) return null
-        val base = publicExtensionPage(BuildConfig.TMDB_FALLBACK_URL) ?: return null
+        val key = BuildConfig.TMDB_API_KEY
+        val base = if (key.isNotBlank()) url.newBuilder().query(null).build()
+            else publicExtensionPage(BuildConfig.TMDB_FALLBACK_URL) ?: return null
         val result = base.newBuilder()
-        segments.drop(1).forEach(result::addPathSegment)
+        if (key.isNotBlank()) result.addQueryParameter("api_key", key)
+        else segments.drop(1).forEach(result::addPathSegment)
         for (name in url.queryParameterNames) {
             if (name !in setOf("language", "page", "query", "append_to_response", "external_source",
                     "include_adult", "include_image_language", "region", "year", "first_air_date_year",
