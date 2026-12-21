@@ -54,7 +54,7 @@ internal fun PlayerTorrentFilesTab(
                 } else null,
                 colors = ListItemDefaults.colors(containerColor = if (active) Color.White.copy(alpha = 0.12f) else Color.Transparent),
                 modifier = Modifier.fillMaxWidth().then(if (requestFocus) Modifier.focusRequester(focus) else Modifier)
-                    .tvFocusHighlight().clickable { onPick(file) },
+                    .tvFocusHighlight(androidx.compose.material3.MaterialTheme.shapes.small).clickable { onPick(file) },
             )
         }
     }

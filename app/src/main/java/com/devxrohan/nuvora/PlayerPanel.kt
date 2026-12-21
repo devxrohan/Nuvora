@@ -221,7 +221,7 @@ internal fun PlayerSidePanel(
                 } else {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(selectedTab.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        if (selectedTab != PlayerPanelTab.Episodes) IconButton(onClick = onClose, modifier = Modifier.focusRequester(panelFocus).tvFocusHighlight()) {
+                        if (selectedTab != PlayerPanelTab.Episodes) IconButton(onClick = onClose, modifier = Modifier.focusRequester(panelFocus).tvIconFocus()) {
                             Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous), tint = Color.White)
                         }
                     }
@@ -439,7 +439,7 @@ private fun SubtitleOnlineSearchView(
                     },
                     trailingContent = { if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(enabled = downloadingId == null) {
+                    modifier = Modifier.tvFocusHighlight(MaterialTheme.shapes.small).clickable(enabled = downloadingId == null) {
                         downloadingId = sub.id
                         error = null
                         scope.launch {
@@ -468,6 +468,6 @@ private fun QualityRow(label: String, selected: Boolean, open: () -> Unit) {
         headlineContent = { Text(label, color = Color.White) },
         trailingContent = { if (selected) Text(appStringResource(R.string.app_text_on), color = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent),
-        modifier = Modifier.clickable(onClick = open),
+        modifier = Modifier.tvFocusHighlight(MaterialTheme.shapes.small).clickable(onClick = open),
     )
 }

@@ -31,11 +31,11 @@ internal fun PlayerPanelPage(title: String, divider: Color, back: () -> Unit, cl
         else { back(); true }
     }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = back, modifier = Modifier.focusRequester(focus).tvFocusHighlight()) {
+            TextButton(onClick = back, modifier = Modifier.focusRequester(focus).tvFocusHighlight(verticalInset = 4.dp)) {
                 Text(appStringResource(R.string.setup_previous), color = Color.White)
             }
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Color.White)
-            TextButton(onClick = close, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.nuvora_close), color = Color.White) }
+            TextButton(onClick = close, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.nuvora_close), color = Color.White) }
         }
         HorizontalDivider(color = divider)
         Spacer(Modifier.height(8.dp))

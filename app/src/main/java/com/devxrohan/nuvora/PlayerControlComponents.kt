@@ -149,8 +149,8 @@ internal fun PlayerFailureMessage(
         Text(message, color = Color.White.copy(alpha = .75f), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onAction, modifier = actionFocus.tvFocusHighlight()) { Text(actionLabel, color = Color.White) }
-            if (openSources != null) TextButton(onClick = openSources, modifier = Modifier.tvFocusHighlight()) {
+            TextButton(onClick = onAction, modifier = actionFocus.tvFocusHighlight(verticalInset = 4.dp)) { Text(actionLabel, color = Color.White) }
+            if (openSources != null) TextButton(onClick = openSources, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                 Text(appStringResource(R.string.app_text_sources), color = Color.White)
             }
         }

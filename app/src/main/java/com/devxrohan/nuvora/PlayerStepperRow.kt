@@ -32,7 +32,8 @@ internal fun PlayerStepperRow(
 ) {
     val remote = usesTelevisionLayout()
     var focused by remember { mutableStateOf(false) }
-    val input = if (remote) Modifier.onFocusChanged { focused = it.isFocused }
+    val shape = RoundedCornerShape(8.dp)
+    val input = if (remote) Modifier.tvFocusHighlight(shape).onFocusChanged { focused = it.isFocused }
         .onPreviewKeyEvent { event ->
             val repeated = event.nativeKeyEvent.repeatCount > 0
             when (event.key) {
@@ -51,7 +52,7 @@ internal fun PlayerStepperRow(
         }.focusable() else Modifier
     Row(
         Modifier.fillMaxWidth().then(input).heightIn(min = 48.dp)
-            .background(if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent, RoundedCornerShape(8.dp))
+            .background(if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent, shape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

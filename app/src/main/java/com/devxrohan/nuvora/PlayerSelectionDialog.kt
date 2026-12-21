@@ -91,12 +91,12 @@ internal fun PlayerSelectionDialog(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 item {
                                     FilterChip(providerFilter == null, onClick = { providerFilter = null },
-                                        label = { Text("All providers") }, modifier = Modifier.tvFocusHighlight())
+                                        label = { Text("All providers") }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                                 items(sourceGroups.keys.toList(), key = { it }) { provider ->
                                     FilterChip(providerFilter == provider, onClick = { providerFilter = provider },
                                         label = { Text(sourceGroups.getValue(provider).first().providerName) },
-                                        modifier = Modifier.tvFocusHighlight())
+                                        modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                             }
                         }

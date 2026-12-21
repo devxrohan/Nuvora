@@ -191,6 +191,7 @@ internal fun PlaybackScreen(
     val gestureStatus = remember { PlayerTransientMessage() }
     var recoveryLabel by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var sourceOpenFailure by remember(launch) { mutableStateOf<Pair<Int, String>?>(null) }
     val verification = remember { PlaybackVerification(SystemClock::elapsedRealtime, PlaybackSourceChecker::check) }
     val verificationNotice by verification.notice.collectAsState()
     var verificationJob by remember { mutableStateOf<Job?>(null) }
@@ -232,7 +233,10 @@ internal fun PlaybackScreen(
 
     var endedCardVisible by remember(currentItem.url, activeStream.url) { mutableStateOf(false) }
 
-    var resumeTargetMs by remember(currentItem.url) { mutableLongStateOf(launch.startPositionMs ?: history.resumeFor(currentItem) ?: 0L) }
+    val initialPosition = remember(launch, currentItem.url) {
+        launch.startPositionMs.takeIf { currentItem.url == launch.item.url } ?: history.resumeFor(currentItem) ?: 0L
+    }
+    var resumeTargetMs by remember(launch, currentItem.url) { mutableLongStateOf(initialPosition) }
     var resumeHintMs by remember(launch) { mutableLongStateOf(history.resumeFor(launch.item) ?: 0L) }
     var resumeHintDismissed by remember(launch) { mutableStateOf(launch.explicitResume) }
     var hadFrames by remember(activeStream.url, currentItem.url) { mutableStateOf(false) }
@@ -294,6 +298,7 @@ internal fun PlaybackScreen(
     val hasEpisodePanel = episodes.size > 1 && launch.resolveEpisodeSources != null
     val nextEpisode = remember(currentItem, currentEpisode) { nextEpisodeFor(currentItem, currentEpisode) }
     val episodeRequests = remember(launch) { RequestCoalescer<MediaEpisode, List<StreamResult>>() }
+    var episodeScanJob by remember(launch) { mutableStateOf<Job?>(null) }
     var nextPrefetch by remember(launch) { mutableStateOf<Pair<MediaEpisode, List<StreamResult>>?>(null) }
     val nearPrefetchPoint by nativeSnapshot.selectPlayerValue {
         it.duration > 0L && it.duration - it.position in 1..45_000L && it.position >= it.duration * 3 / 4
@@ -431,6 +436,7 @@ internal fun PlaybackScreen(
         scrub = null
         endedCardVisible = false
         failure = null
+        sourceOpenFailure = null
         verification.clear()
         showingVerification = false
         hadFrames = false
@@ -546,7 +552,10 @@ internal fun PlaybackScreen(
         } catch (error: Exception) {
             if (generation == openGeneration) {
                 if (torrentSource) torrentInfo = null
-                failure = error.message ?: "Couldn't play this source"
+                val message = error.message ?: "Couldn't play this source"
+                if (launch.preferNextSourceOnStartup && currentItem.url == launch.item.url) {
+                    sourceOpenFailure = generation to message
+                } else failure = message
             }
         } finally {
             if (generation == openGeneration) {
@@ -606,6 +615,7 @@ internal fun PlaybackScreen(
 
     fun switchEpisode(target: MediaEpisode) {
         if (launch.resolveEpisodeSources == null || switchingEpisode || target.url.isBlank()) return
+        episodeScanJob?.cancel()
         sourceSwitch?.cancel()
         sourceSwitchPosition = null
         heldSwitchFrame = null
@@ -623,8 +633,28 @@ internal fun PlaybackScreen(
                 if (player.state.value.state in setOf("playing", "buffering")) player.pause()
                 val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
                 val pref = if (metered) settings.mobileQuality else settings.wifiQuality
-                val resolved = orderSources(episodeSources(target).filter(StreamResult::canPlayInApp), pref, settings.qualityFilter)
+                val progressive = launch.streamEpisodeSources
+                val prefetched = nextPrefetch?.takeIf { it.first == target }?.second.orEmpty()
+                val scan = if (progressive == null || prefetched.isNotEmpty()) null else ContinuousProviderScan()
+                if (scan != null && progressive != null) {
+                    episodeScanJob = scope.launch {
+                        try {
+                            val links = progressive(target) { scan.publish(orderSources(it, pref, settings.qualityFilter)) }
+                            scan.publish(orderSources(links, pref, settings.qualityFilter), finished = true)
+                        }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { }
+                        finally { scan.finish() }
+                    }
+                }
+                val nuvio = currentItem.syncData["nuvoraDiscovery"] == "nuvio" ||
+                    activeStream.addonOrigin?.startsWith("nuvio:") == true
+                val episodeLinks = if (nuvio || scan != null) kotlinx.coroutines.withTimeoutOrNull(25_000L) {
+                    scan?.first() ?: episodeSources(target)
+                }.orEmpty() else episodeSources(target)
+                val resolved = orderSources(episodeLinks.filter(StreamResult::canPlayInApp), pref, settings.qualityFilter)
                 if (resolved.isEmpty()) {
+                    episodeScanJob?.cancel()
                     failure = "No playback sources found for S${target.season} E${target.episode}"
                     recoveryLabel = null
                     return@launch
@@ -655,6 +685,14 @@ internal fun PlaybackScreen(
                 recoveryLabel = null
                 episodeRetry = null
                 openCurrentStream(resumeTargetMs, keepPicture = false)
+                if (scan != null) scope.launch {
+                    scan.updates { streams ->
+                        if (currentEpisode == target) {
+                            val ordered = orderSources(streams, pref, settings.qualityFilter)
+                            candidates = (candidates + ordered).distinctBy(StreamResult::sourceChoiceKey)
+                        }
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -667,7 +705,7 @@ internal fun PlaybackScreen(
     }
 
     LaunchedEffect(extraSourcesRequested, candidates.size, failure) {
-        if (!extraSourcesRequested || failure == null || recovering) return@LaunchedEffect
+        if (!extraSourcesRequested || failure == null || recovering || episodeRetry != null) return@LaunchedEffect
         val next = nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) ?: return@LaunchedEffect
         switchSource(next, keepPicture = false)
     }
@@ -723,6 +761,7 @@ internal fun PlaybackScreen(
             val generation = openGeneration
             val stream = activeStream
             val engineHttpStatus = if (checkSource) player.httpFailureStatus() else null
+            val preferNextAtStartup = launch.preferNextSourceOnStartup && !hadFrames && currentItem.url == launch.item.url
             resumeTargetMs = pos
             if (sessionReopens >= SESSION_REOPEN_CAP) {
                 failure = reason
@@ -753,7 +792,7 @@ internal fun PlaybackScreen(
                 return
             }
             val check = if (sameSourceRetries == 0 && checkSource &&
-                !(launch.selectedSourceOnly && !hadFrames && engineHttpStatus != null)) {
+                !(preferNextAtStartup && engineHttpStatus != null)) {
                 recoveryLabel = "Checking source…"
                 PlaybackSourceChecker.check(stream).also {
                     diagnostics?.checked(it)
@@ -803,16 +842,15 @@ internal fun PlaybackScreen(
             val noRanges = sourceChecks[activeSourceIndex] == SourceReachability.NoRanges
             val cannotResume = !isLive && pos > 0L && (noRanges || hadFrames && !playback.isSeekable)
             val unsuitable = if (pos > 0L && !isLive) sourceChecks.filterValues { it == SourceReachability.NoRanges }.keys else emptySet()
-            val pinned = launch.selectedSourceOnly && currentItem.url == launch.item.url
-            val nextIdx = if (pinned) null else nextFailoverIndex(activeSourceIndex, candidates.size, triedSources + unsuitable)
+            val nextIdx = nextFailoverIndex(activeSourceIndex, candidates.size, triedSources + unsuitable)
             val invalidLicense = stream.playbackLicense() != null &&
                 reason in setOf("ERROR_CODE_DRM_DEVICE_REVOKED", "ERROR_CODE_DRM_CONTENT_ERROR", "ERROR_CODE_DRM_SCHEME_UNSUPPORTED")
             val invalidSource = invalidLicense || rejectedStatus ||
                 check?.reachability == SourceReachability.NotVideo || check?.kind == SourceCheckClass.Gone
             val retryAfterMs = check?.retryAfterMs ?: 0L
             val failedVlcStartup = !hadFrames && !player.usesMedia3 && stream.url in preferVlc
-            val preferNextSource = nextIdx != null && (retryAfterMs > 15_000L || failedVlcStartup || cannotResume)
-            val retryLimit = if (pinned && !hadFrames) 1 else RECOVERY_BACKOFF_MS.size
+            val preferNextSource = nextIdx != null && (preferNextAtStartup || retryAfterMs > 15_000L || failedVlcStartup || cannotResume)
+            val retryLimit = if (preferNextAtStartup) 1 else RECOVERY_BACKOFF_MS.size
             if (!invalidSource && !preferNextSource && sameSourceRetries < retryLimit) {
                 val delayMs = maxOf(RECOVERY_BACKOFF_MS[sameSourceRetries], retryAfterMs.coerceAtMost(15_000L))
                 sameSourceRetries++
@@ -850,7 +888,9 @@ internal fun PlaybackScreen(
                     failure = reason
                     recoveryLabel = null
                 } else {
-                    if (check?.access == SourceAccess.Verification) {
+                    if (check?.access == SourceAccess.Verification &&
+                        stream.addonOrigin?.startsWith("nuvio:") != true &&
+                        currentItem.syncData["nuvoraDiscovery"] != "nuvio") {
                         verification.show(stream, check.site ?: "Provider")
                     }
                     failure = when {
@@ -880,6 +920,14 @@ internal fun PlaybackScreen(
             if (generation == openGeneration && stream == activeStream && failure == null) {
                 recoverPlayback(reason, keepPicture, resumeAtMs, checkSource)
             }
+        }
+    }
+
+    LaunchedEffect(sourceOpenFailure) {
+        val (generation, reason) = sourceOpenFailure ?: return@LaunchedEffect
+        recoveryJob?.join()
+        if (generation == openGeneration && failure == null) {
+            triggerRecovery(reason, keepPicture = false)
         }
     }
 
@@ -925,9 +973,11 @@ internal fun PlaybackScreen(
         currentItem.syncData["imdbId"], currentItem.syncData["imdb_id"])
         .filterNotNull().map(String::trim).firstOrNull { it.matches(Regex("tt[0-9]+")) }
     val providerRating = currentItem.contentRating?.takeIf(String::isNotBlank)
-    val advisoryLines by produceState(emptyList<String>(), advisoryId, advisoryParent, providerRating) {
+    val resumedPlayback = initialPosition > 0L || currentItem.url == launch.item.url &&
+        (launch.explicitResume || launch.resumeOnPlay || (launch.resumeFraction ?: 0.0) > 0.0)
+    val advisoryLines by produceState(emptyList<String>(), advisoryId, advisoryParent, providerRating, resumedPlayback) {
         value = emptyList()
-        if (currentItem.kind == MediaKind.livestream) return@produceState
+        if (currentItem.kind == MediaKind.livestream || resumedPlayback) return@produceState
         val apiKey = if (currentItem.syncData["nuvoraDiscovery"] == "nuvio") settings.nuvioTmdbKey else settings.tmdbKey
         val metadata = try {
             kotlinx.coroutines.withTimeoutOrNull(6_000) {
@@ -946,7 +996,7 @@ internal fun PlaybackScreen(
     }
     var advisoryDismissed by remember(currentItem.url) { mutableStateOf(false) }
     var revealedAdvisories by remember(currentItem.url) { mutableIntStateOf(0) }
-    val showAdvisory = titleStarted && !advisoryDismissed && advisoryLines.isNotEmpty() && foreground
+    val showAdvisory = titleStarted && !resumedPlayback && !advisoryDismissed && advisoryLines.isNotEmpty() && foreground
     LaunchedEffect(showAdvisory, advisoryLines, currentItem.url) {
         if (showAdvisory) {
             revealedAdvisories = 0
@@ -2578,7 +2628,7 @@ private fun PlayerResumeHint(positionMs: Long, remote: Boolean, resume: () -> Un
     ) {
         Text(appStringResource(R.string.ui_resume_from_position, formatClock(positionMs)), style = MaterialTheme.typography.titleLarge, color = Color.White)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TextButton(onClick = restart, modifier = Modifier.tvFocusHighlight()) {
+            TextButton(onClick = restart, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                 Text(appStringResource(R.string.app_text_start_over), color = Color.White)
             }
             LightPlaybackButton(onClick = resume, modifier = Modifier.focusRequester(resumeFocus)) {
