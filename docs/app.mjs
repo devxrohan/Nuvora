@@ -4,6 +4,13 @@ const releaseApi = 'https://api.github.com/repos/devxrohan/Nuvora/releases/lates
 const callToAction = document.querySelector('#download');
 const downloadInfo = document.querySelector('#download-info');
 const fallback = { href: callToAction.href, info: downloadInfo.textContent };
+const fallbackTag = document.querySelector('#release').textContent;
+const fallbackPackages = new Map(
+  [...document.querySelectorAll('[data-abi]')].filter(row => row.querySelector('a[data-action]')).map(row => {
+    const link = row.querySelector('a[data-action]');
+    return [row.dataset.abi, { browser_download_url: link.href, size: Number(link.dataset.size) }];
+  })
+);
 callToAction.removeAttribute('href');
 callToAction.setAttribute('aria-disabled', 'true');
 callToAction.textContent = 'Preparing download…';
@@ -36,13 +43,13 @@ async function latestRelease() {
   const timeout = setTimeout(() => controller.abort(), 6500);
   try {
     const response = await fetch(releaseApi, { signal: controller.signal });
-    if (response.status === 404) return { message: 'The first stable release is pending.' };
+    if (response.status === 404) return { packages: fallbackPackages, message: fallbackTag };
     if (!response.ok) throw new Error('Release feed unavailable');
     const release = await response.json();
     const packages = releasePackages(release);
-    return { packages, message: packages.size ? release.tag_name : 'No signed APKs are listed yet.' };
+    return packages.size ? { packages, message: release.tag_name } : { packages: fallbackPackages, message: fallbackTag };
   } catch {
-    return { message: 'Release information is unavailable. Check GitHub for updates.' };
+    return { packages: fallbackPackages, message: fallbackTag };
   } finally {
     clearTimeout(timeout);
   }
