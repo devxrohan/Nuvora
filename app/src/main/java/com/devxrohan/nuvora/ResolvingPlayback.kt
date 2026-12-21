@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
@@ -120,13 +119,11 @@ internal class LinkPageSession {
 
 @Composable
 internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, scanScope: CoroutineScope,
-    providerIcon: (StreamResult) -> String?, close: () -> Unit, handingOff: Boolean = false,
-    landscapeReady: Boolean = true,
+    quality: QualityPreference, settings: SettingsState, providerIcon: (StreamResult) -> String?, close: () -> Unit, handingOff: Boolean = false,
     play: (PlaybackLaunch) -> Unit) {
     var failure by remember(request) { mutableStateOf(false) }
     var attempt by remember(request) { mutableIntStateOf(0) }
     var closing by remember(request) { mutableStateOf(false) }
-    val candidates = request.candidates
     val owner = LocalContext.current.findActivity() as? androidx.lifecycle.LifecycleOwner
     LaunchedEffect(request, attempt, owner, closing) {
         if (closing) return@LaunchedEffect
@@ -190,8 +187,15 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
             failure = false
             attempt++
         }
-        val groups = candidates.groupBy { it.addonOrigin ?: it.providerName }
-        val visibleGroups = groups.filterKeys { request.provider == null || request.provider == it }
+        val candidates = request.candidates
+        val ranked = remember(candidates, quality, settings.qualityFilter, settings.audioLanguage) {
+            orderLinkPageSources(candidates, quality, settings.qualityFilter, settings.audioLanguage)
+        }
+        val groups = remember(ranked) { ranked.groupBy(StreamResult::linkProviderKey) }
+        val selectedProvider = request.provider?.takeIf(groups::containsKey)
+        val visibleSources = if (selectedProvider == null) ranked else groups.getValue(selectedProvider)
+        val recoveryOrder = if (selectedProvider == null) ranked
+            else visibleSources + ranked.filter { it.linkProviderKey() != selectedProvider }
         val remote = usesTelevisionLayout()
         val backFocus = remember { FocusRequester() }
         Dialog(onDismissRequest = { if (!handingOff) closing = true },
@@ -211,12 +215,6 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                 }
             }
             BackHandler { if (!handingOff) closing = true }
-            if (handingOff && landscapeReady) {
-                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(36.dp))
-                }
-                return@Dialog
-            }
             Box(Modifier.fillMaxSize()
                 .focusGroup()
                 .graphicsLayer {
@@ -224,21 +222,30 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                     translationX = 18.dp.toPx() * (1f - transition.value)
                 }
                 .background(Color.Black).safeDrawingPadding()) {
-                Column(Modifier.align(Alignment.Center).fillMaxHeight().widthIn(max = 760.dp).padding(16.dp),
+                Column(Modifier.align(Alignment.Center).fillMaxHeight()
+                    .then(if (remote) Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp)
+                        else Modifier.widthIn(max = 760.dp).padding(16.dp)),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val item = ready?.item ?: request.item
-                    PlayerIcon(R.drawable.ic_player_back, appStringResource(R.string.setup_previous),
+                    if (!remote) PlayerIcon(R.drawable.ic_player_back, appStringResource(R.string.setup_previous),
                         modifier = Modifier.focusRequester(backFocus)) { closing = true }
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Box(Modifier.fillMaxWidth().height(if (remote) 148.dp else 136.dp)) {
+                        Box(Modifier.fillMaxWidth().height(if (remote) 220.dp else 136.dp)) {
                             TmdbArtwork(item.bannerUrl ?: item.posterUrl.takeIf(String::isNotBlank),
                                 wide = true, catalog = artwork, modifier = Modifier.matchParentSize(), headers = item.headers)
                             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                                 listOf(Color.Transparent, Color.Black.copy(alpha = .88f)),
                             )))
-                            Text(item.title, Modifier.align(Alignment.BottomStart).padding(14.dp),
+                            Text(item.title, Modifier.align(Alignment.BottomStart).padding(if (remote) 20.dp else 14.dp),
                                 color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleLarge)
+                                style = if (remote) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
+                            if (remote) FilledIconButton(onClick = { closing = true },
+                                modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(56.dp)
+                                    .focusRequester(backFocus).tvFocusHighlight(),
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = .72f), contentColor = Color.White)) {
+                                Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_player_back),
+                                    appStringResource(R.string.setup_previous), Modifier.size(30.dp))
+                            }
                         }
                     }
                     val searching = request.scanning || ready == null && !failure
@@ -260,15 +267,15 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                         LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             item {
-                                FilterChip(request.provider == null, onClick = { request.provider = null },
-                                    label = { Text("All providers") }, modifier = Modifier.tvFocusHighlight())
+                                FilterChip(selectedProvider == null, onClick = { request.provider = null },
+                                    label = { Text("All providers") }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                             }
                             items(groups.keys.toList(), key = { it }) { key ->
                                 val first = groups.getValue(key).first()
-                                FilterChip(request.provider == key, onClick = { request.provider = key },
+                                FilterChip(selectedProvider == key, onClick = { request.provider = key },
                                     label = { Text(first.providerName) },
                                     leadingIcon = { ProviderBadge(first.providerName, providerIcon(first), artwork, Modifier.size(21.dp)) },
-                                    modifier = Modifier.tvFocusHighlight())
+                                    modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                             }
                         }
                     }
@@ -277,49 +284,19 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                         Text(appStringResource(R.string.app_text_no_playable_link_found), color = Color.White)
                     }
                     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        visibleGroups.forEach { (origin, sources) ->
-                            item(key = "heading:$origin") {
-                                Text(sources.first().providerName, Modifier.padding(start = 4.dp, top = 4.dp),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            items(sources, key = { "${it.addonOrigin ?: it.providerName}\u0000${it.url}\u0000${it.headers.toSortedMap()}" }) { stream ->
-                                val label = playerSourceLabel(stream)
-                                Surface(
-                                    onClick = {
-                                        if (ready == null || closing || handingOff) return@Surface
-                                        request.openedPlayer = true
-                                        play(ready.copy(stream = stream, candidates = candidates,
-                                            skipFindingScreen = true, selectedSourceOnly = true, refreshSources = null,
-                                            additionalSources = null,
-                                            streamAdditionalSources = if (request.scanning) ({ emit ->
-                                                snapshotFlow { request.candidates to request.scanning }.first { (links, running) ->
-                                                    emit(links)
-                                                    !running
-                                                }
-                                            }) else null,
-                                            autoLoadAdditionalSources = request.scanning))
-                                    },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).tvFocusHighlight(),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)),
-                                ) {
-                                    Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        ProviderBadge(stream.providerName, providerIcon(stream), artwork, Modifier.size(35.dp))
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            if (stream.addonOrigin != null) {
-                                                LinkCardDetails(stream, ready?.item ?: request.item, ready?.initialEpisode, artwork)
-                                            } else {
-                                                Text(label.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                                    style = MaterialTheme.typography.titleSmall)
-                                                StreamFormatBadges(stream, artwork, size = label.size)
-                                            }
-                                        }
+                        rankedLinkCards(visibleSources, item, ready?.initialEpisode, artwork, providerIcon) { stream ->
+                            if (ready == null || closing || handingOff) return@rankedLinkCards
+                            request.openedPlayer = true
+                            play(ready.copy(stream = stream, candidates = recoveryOrder,
+                                skipFindingScreen = true, preferNextSourceOnStartup = true, refreshSources = null,
+                                additionalSources = null,
+                                streamAdditionalSources = if (request.scanning) ({ emit ->
+                                    snapshotFlow { request.candidates to request.scanning }.first { (links, running) ->
+                                        emit(orderLinkPageSources(links, quality, settings.qualityFilter, settings.audioLanguage))
+                                        !running
                                     }
-                                }
-                            }
+                                }) else null,
+                                autoLoadAdditionalSources = request.scanning))
                         }
                     }
                 }
@@ -331,8 +308,8 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
         if (failure) {
             Text(appStringResource(R.string.app_text_no_playable_link_found), color = Color.White)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = close, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_previous), color = Color.White) }
-                Button(onClick = { failure = false; attempt++ }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_retry)) }
+                OutlinedButton(onClick = close, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_previous), color = Color.White) }
+                Button(onClick = { failure = false; attempt++ }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_retry)) }
             }
         } else {
             PlaybackFindingProgress()
@@ -364,7 +341,7 @@ internal fun SkipFindingButton(skip: () -> Unit) {
     val skipFocus = remember { FocusRequester() }
     val remote = usesTelevisionLayout()
     LaunchedEffect(remote) { if (remote) skipFocus.requestFocus() }
-    OutlinedButton(onClick = skip, modifier = Modifier.focusRequester(skipFocus).tvFocusHighlight()) {
+    OutlinedButton(onClick = skip, modifier = Modifier.focusRequester(skipFocus).tvFocusHighlight(verticalInset = 4.dp)) {
         Text(appStringResource(R.string.app_text_skip), color = Color.White)
     }
 }

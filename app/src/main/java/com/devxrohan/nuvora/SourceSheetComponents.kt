@@ -52,8 +52,8 @@ internal fun SourceSheetRow(stream: StreamResult, play: () -> Unit, download: ()
         },
         trailingContent = {
             Row {
-                TextButton(onClick = play, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.ui_home_play)) }
-                if (canDownload) TextButton(onClick = download, enabled = downloadSupported, modifier = Modifier.tvFocusHighlight()) {
+                TextButton(onClick = play, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.ui_home_play)) }
+                if (canDownload) TextButton(onClick = download, enabled = downloadSupported, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                     Text(appStringResource(R.string.setup_download))
                 }
             }

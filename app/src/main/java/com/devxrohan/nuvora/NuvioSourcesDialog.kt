@@ -103,7 +103,7 @@ internal fun NuvioSourcesDialog(
         val requestedEpisode = episode?.number
         scanNuvioSources(plugins, onProgress = { scan = it }) { (repo, scraper) ->
             runtime.sources(store.code(repo, scraper), scraper, resolvedTitle, requestedSeason, requestedEpisode,
-                store.options(repo, scraper), apiKey, interactive = true)
+                store.options(repo, scraper), apiKey)
         }
     }
 
@@ -214,10 +214,17 @@ internal fun NuvioSourcesDialog(
                     url = "${baseWithEpisodes.url}:S${season?.number}E${selected.number}",
                     playbackSeason = season?.number, playbackEpisode = selected.number,
                     playbackParentUrl = baseWithEpisodes.url,
+                    syncData = baseWithEpisodes.syncData + ("nuvoraDiscovery" to "nuvio"),
                 )
                 items(visible, key = { it.url + "\u0000" + it.headers.toSortedMap() }) { stream ->
                     SourceSheetRow(stream, play = {
                         play(PlaybackLaunch(media, stream, ordered, episodeListComplete = false,
+                            streamEpisodeSources = if (selected == null) null else ({ ep, emit ->
+                                scanNuvioSources(plugins, onProgress = { emit(it.streams) }) { (repo, scraper) ->
+                                    runtime.sources(store.code(repo, scraper), scraper, resolvedTitle, ep.season, ep.episode,
+                                        store.options(repo, scraper), apiKey)
+                                }
+                            }),
                             refreshSources = refresh@{ ep, expired ->
                                 val (repo, scraper) = plugins.singleOrNull { (_, entry) -> entry.name == expired.providerName }
                                     ?: return@refresh emptyList()
