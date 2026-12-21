@@ -50,7 +50,8 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
           sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;29.0.14206865' 'cmake;3.22.1'
           bash ./gradlew :app:assembleRelease --build-cache --max-workers=2 --console=plain \
-            -Pandroid.settings.executionProfile=ciOptimized "-PNUVORA_UNIVERSAL_APK=$UNIVERSAL" \
+            -Pandroid.settings.executionProfile=ciOptimized -Pkotlin.compiler.execution.strategy=in-process \
+            "-PNUVORA_UNIVERSAL_APK=$UNIVERSAL" \
             | tee "$RUNNER_TEMP/android-build.log"
           grep -E '^> Task :app:minifyReleaseWithR8( |$)' "$RUNNER_TEMP/android-build.log"
           grep -E '^> Task :app:convertShrunkResourcesToBinaryRelease( |$)' "$RUNNER_TEMP/android-build.log"
@@ -61,7 +62,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends advancecomp
-      - name: Verify, compress, and sign release APKs
+      - name: Verify, losslessly compress, and sign release APKs
         env:
           RELEASE_TAG: ${{ inputs.tag || 'v1.0.3' }}
           UNIVERSAL: ${{ github.event_name == 'push' || inputs.universal }}
@@ -82,7 +83,6 @@ jobs:
           trap 'rm -rf -- "$work"' EXIT
           printf '%s' "$RELEASE_KEYSTORE" | base64 --decode > "$work/release.jks"
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          stripper="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           latest_tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           gh release download "$latest_tag" --repo "$GITHUB_REPOSITORY" \
             --pattern '*-arm64-v8a.apk' --output "$work/latest.apk"
@@ -113,15 +113,14 @@ jobs:
               exit 1
             fi
             rm -f -- "$work/repacked.apk" "$work/aligned.apk"
-            python3 .github/release/repack_apk.py "$source" "$work/repacked.apk" \
-              --strip-tool "$stripper" "${optimizer[@]}"
+            python3 .github/release/repack_apk.py "$source" "$work/repacked.apk" "${optimizer[@]}"
             "$tools/zipalign" -P 16 -f 4 "$work/repacked.apk" "$work/aligned.apk"
             target="dist/Nuvora-${RELEASE_TAG#v}-$abi.apk"
             "$tools/apksigner" sign --ks "$work/release.jks" --ks-key-alias "$RELEASE_KEY_ALIAS" \
               --ks-pass env:RELEASE_STORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
               --v4-signing-enabled false --out "$target" "$work/aligned.apk"
             "$tools/zipalign" -c -P 16 4 "$target"
-            python3 .github/release/verify_apk.py "$target" --dexdump "$tools/dexdump"
+            python3 .github/release/verify_apk.py "$target" --dexdump "$tools/dexdump" --source "$source" --abi "$abi"
             certificate="$(certificate_digest "$target")"
             [[ "$certificate" == "$EXPECTED_CERT" ]]
           done

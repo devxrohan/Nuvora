@@ -1,6 +1,7 @@
 """Check defined DEX entry points used by the launcher, JNI and providers."""
 
 import argparse
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -47,6 +48,65 @@ def defined_members(dexdump, dex_file):
     return classes
 
 
+def packaged_contents(apk_path):
+    with ZipFile(apk_path) as apk:
+        hashes = {}
+        for entry in apk.infolist():
+            if entry.filename in hashes:
+                raise ValueError(f"Duplicate APK entry: {entry.filename}")
+            with apk.open(entry) as contents:
+                hashes[entry.filename] = hashlib.file_digest(contents, "sha256").digest()
+        return hashes
+
+
+def verify_packaged_contents(apk_path, source_path):
+    original = packaged_contents(source_path)
+    signed = packaged_contents(apk_path)
+    if any(signed.get(name) != digest for name, digest in original.items()):
+        raise SystemExit(f"APK content changed or missing in {apk_path.name}")
+    extras = signed.keys() - original.keys()
+    if any(not re.fullmatch(r"META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))", name) for name in extras):
+        raise SystemExit(f"Unexpected APK entries in {apk_path.name}: {sorted(extras)}")
+    print(f"Verified {len(original)} unchanged APK entries in {apk_path.name}")
+
+
+def native_libraries(apk_path):
+    with ZipFile(apk_path) as apk:
+        return {
+            entry.filename: hashlib.sha256(apk.read(entry)).digest()
+            for entry in apk.infolist()
+            if re.fullmatch(r"lib/[^/]+/[^/]+\.so", entry.filename)
+        }
+
+
+def verify_native_libraries(apk_path, source_path, abi):
+    required = {
+        "libvlc.so",
+        "libvlcjni.so",
+        "libvlc_player_geometry.so",
+        "libnuvora_quickjs.so",
+        "libgojni.so",
+        "libc++_shared.so",
+        "libandroidx.graphics.path.so",
+    }
+    expected_abis = {"arm64-v8a", "armeabi-v7a", "x86_64", "x86"} if abi == "universal" else {abi}
+    original = native_libraries(source_path)
+    signed = native_libraries(apk_path)
+    if signed != original:
+        raise SystemExit(f"Native library contents changed in {apk_path.name}")
+    actual_abis = {name.split("/")[1] for name in signed}
+    if actual_abis != expected_abis:
+        raise SystemExit(f"Unexpected native ABIs in {apk_path.name}: {sorted(actual_abis)}")
+    missing = {
+        f"lib/{architecture}/{library}"
+        for architecture in expected_abis
+        for library in required
+    } - signed.keys()
+    if missing:
+        raise SystemExit(f"Required native libraries missing: {sorted(missing)}")
+    print(f"Verified {len(signed)} unchanged native libraries in {apk_path.name}")
+
+
 def verify(apk_path, dexdump):
     found = {}
     with ZipFile(apk_path) as apk, TemporaryDirectory(prefix="nuvora-dex-") as folder:
@@ -67,5 +127,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("apk", type=Path)
     parser.add_argument("--dexdump", type=Path, required=True)
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--abi", choices=["arm64-v8a", "armeabi-v7a", "x86_64", "x86", "universal"])
     args = parser.parse_args()
+    if (args.source is None) != (args.abi is None):
+        parser.error("--source and --abi must be supplied together")
+    if args.source is not None:
+        verify_packaged_contents(args.apk, args.source)
+        verify_native_libraries(args.apk, args.source, args.abi)
     verify(args.apk, args.dexdump)
