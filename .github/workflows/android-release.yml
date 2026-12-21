@@ -43,6 +43,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag || 'v1.0.3' }}
           UNIVERSAL: ${{ github.event_name == 'push' || inputs.universal }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           TMDB_FALLBACK_URL: ${{ secrets.TMDB_FALLBACK_URL }}
         run: |
           set -euo pipefail

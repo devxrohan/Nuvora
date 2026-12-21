@@ -13,6 +13,10 @@ fun buildSetting(name: String) = providers.gradleProperty(name)
     .orElse(providers.environmentVariable(name))
     .orElse(localProperties.map { it.getProperty(name, "") })
 
+val tmdbDefaultKey = buildSetting("TMDB_API_KEY").map { value ->
+    value.trim().takeIf { it.matches(Regex("[0-9a-fA-F]{32}")) }.orEmpty()
+}
+
 val tmdbFallbackUrl = buildSetting("TMDB_FALLBACK_URL").map { value ->
     val address = value.trim().trimEnd('/')
     val uri = runCatching { URI(address) }.getOrNull()
@@ -61,8 +65,8 @@ android {
         applicationId = "com.devxrohan.nuvora"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
         buildConfigField("boolean", "PLAYER_DEBUG_COLORS", debugColors.get().toString())
         buildConfigField("boolean", "UPDATE_PREVIEW", "false")
         buildConfigField("boolean", "UPDATE_INSTALL_ENABLED", "true")
@@ -72,6 +76,7 @@ android {
         publicDefaults.forEach { (name, value) ->
             buildConfigField("String", name, "\"" + value.get() + "\"")
         }
+        buildConfigField("String", "TMDB_API_KEY", "\"${tmdbDefaultKey.get()}\"")
         buildConfigField("String", "TMDB_FALLBACK_URL", "\"${tmdbFallbackUrl.get()}\"")
     }
     splits {
