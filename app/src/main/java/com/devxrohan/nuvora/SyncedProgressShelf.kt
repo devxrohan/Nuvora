@@ -19,7 +19,7 @@ internal fun SyncedProgressShelf(rows: List<SyncProgressItem>, failed: Boolean, 
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(appStringResource(R.string.app_text_continue_from_trakt), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = reload, modifier = Modifier.tvFocusHighlight()) {
+            TextButton(onClick = reload, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                 Text(if (failed) "Retry" else "Refresh")
             }
         }

@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
@@ -175,7 +176,7 @@ internal fun ProviderBrowseScreen(
             return@LaunchedEffect
         }
         val cached = catalog.cachedHome(provider).orEmpty()
-        home = ProviderHomeState.Loading(if (refresh) emptyList() else cached)
+        home = ProviderHomeState.Loading(cached)
         if (activeRevision == null) {
             if (ready) {
                 val error = installed.firstOrNull { it.file == provider.file }?.error ?: "Couldn't load the provider"
@@ -491,7 +492,15 @@ internal fun ProviderBrowseScreen(
                 }
                 if (BuildConfig.CATALOG_PREVIEW == "header" && previewPicker != null) PreviewCatalogButton(previewPicker)
                 homeSearchAction()
-            }, content = content)
+            },
+            refreshing = retry != lastRefresh && loading,
+            refresh = active?.let { provider ->
+                {
+                    if (activeRevision == null) browseScope.launch { store.retryProvider(provider); retry++ }
+                    else retry++
+                }
+            },
+            content = content)
     }
     if (filtersOpen) SearchFilterSheet(selectedFilter, { selectedFilter = it }, close = { filtersOpen = false },
         providers = if (homeSearchOnly) emptyList() else providerOptions,
@@ -600,7 +609,7 @@ private fun ProviderPickerContent(
                 val pinLabel = if (pinned) "Unpin provider" else "Pin provider"
                 Row(Modifier.fillMaxWidth().padding(horizontal = if (remote) 0.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).heightIn(min = 56.dp).tvFocusHighlight(MaterialTheme.shapes.medium)
+                    Row(Modifier.weight(1f).heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium).tvFocusHighlight(MaterialTheme.shapes.medium)
                         .semantics { selected = current }
                         .combinedClickable(role = Role.Button, onClickLabel = if (current) "Refresh provider" else "Select provider",
                             onLongClickLabel = pinLabel, onLongClick = { togglePin(provider.key) }, onClick = { choose(provider) })
@@ -617,7 +626,7 @@ private fun ProviderPickerContent(
                             openSettings(plugin)
                         }
                     }
-                    if (remote) IconButton(onClick = { togglePin(provider.key) }, modifier = Modifier.tvFocusHighlight()) {
+                    if (remote) IconButton(onClick = { togglePin(provider.key) }, modifier = Modifier.tvIconFocus()) {
                         Icon(painterResource(R.drawable.ic_action_pin), pinLabel,
                             tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }

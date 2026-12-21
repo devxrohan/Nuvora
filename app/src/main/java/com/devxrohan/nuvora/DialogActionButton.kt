@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Button
+import androidx.compose.runtime.*
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -20,9 +22,13 @@ internal fun DialogActionButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    TextButton(
+    val remote = usesTelevisionLayout()
+    var focused by remember { mutableStateOf(false) }
+    Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 46.dp).tvFocusHighlight(CircleShape, verticalInset = 4.dp),
+        modifier = modifier.heightIn(min = 46.dp).then(if (remote) Modifier.onFocusChanged { focused = it.isFocused } else Modifier),
+        elevation = null,
+        border = if (remote && focused) BorderStroke(2.dp, colors.onSurface) else null,
         enabled = enabled,
         shape = CircleShape,
         colors = ButtonDefaults.textButtonColors(

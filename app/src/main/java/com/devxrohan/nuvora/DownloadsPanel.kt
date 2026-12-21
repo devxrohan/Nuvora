@@ -253,7 +253,7 @@ private fun DownloadQueueItem(
     val size = if (entry.active) formatDownloadSizePair(entry.bytes, entry.total) else formatFileSize(entry.bytes)
     Surface(
         modifier = Modifier.fillMaxWidth().then(
-            if (downloaded && !selecting) Modifier.clip(MaterialTheme.shapes.large).tvFocusHighlight().clickable(onClick = manage)
+            if (downloaded && !selecting) Modifier.clip(MaterialTheme.shapes.large).tvFocusHighlight(MaterialTheme.shapes.large).clickable(onClick = manage)
             else Modifier,
         ),
         shape = MaterialTheme.shapes.large,
@@ -302,7 +302,7 @@ private fun DownloadQueueItem(
 
 @Composable
 private fun DownloadIcon(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.tvFocusHighlight()) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.tvIconFocus()) {
         Icon(painterResource(icon), label, Modifier.size(21.dp))
     }
 }

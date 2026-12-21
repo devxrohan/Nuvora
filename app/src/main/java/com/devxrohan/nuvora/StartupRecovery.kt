@@ -69,7 +69,7 @@ internal fun StartupRecoveryBanner(job: StartupJob, recovery: StartupRecovery) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(job.issue, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = recovery.retry, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_retry)) }
+            TextButton(onClick = recovery.retry, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_retry)) }
         }
     }
 }
@@ -86,7 +86,7 @@ internal fun StartupErrorView(restart: () -> Unit) {
             ) {
                 Text(appStringResource(R.string.app_text_nuvora_couldnt_start), style = MaterialTheme.typography.headlineSmall)
                 Text(appStringResource(R.string.app_text_try_restarting_the_app))
-                TextButton(onClick = restart, modifier = Modifier.focusRequester(focus).tvFocusHighlight()) {
+                TextButton(onClick = restart, modifier = Modifier.focusRequester(focus).tvFocusHighlight(verticalInset = 4.dp)) {
                     Text(appStringResource(R.string.ui_restart))
                 }
             }

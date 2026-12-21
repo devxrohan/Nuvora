@@ -337,6 +337,35 @@ internal fun ContinueWatchingShelf(
     val clearFocus = remember { FocusRequester() }
     val firstCardFocus = remember { FocusRequester() }
     val rowState = rememberLazyListState()
+    var confirmRemove by remember { mutableStateOf<HistoryItem?>(null) }
+    val cancelRemoveFocus = remember { FocusRequester() }
+    val removalFocus = remember { mutableStateOf<FocusRequester?>(null) }
+    confirmRemove?.let { entry ->
+        fun dismiss() { confirmRemove = null }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = ::dismiss,
+            title = { Text(appStringResource(R.string.app_text_remove_from_continue_watching)) },
+            text = { Text(entry.parentItem().title) },
+            confirmButton = {
+                DialogActionButton(onClick = { dismiss(); remove(entry) }) {
+                    Text(appStringResource(R.string.ui_action_remove))
+                }
+            },
+            dismissButton = {
+                DialogActionButton(onClick = ::dismiss, modifier = Modifier.focusRequester(cancelRemoveFocus)) {
+                    Text(appStringResource(R.string.nuvora_cancel))
+                }
+            },
+        )
+        LaunchedEffect(entry) { withFrameNanos { }; cancelRemoveFocus.requestFocus() }
+    }
+    LaunchedEffect(confirmRemove) {
+        if (confirmRemove == null) {
+            withFrameNanos { }
+            removalFocus.value?.let { runCatching { it.requestFocus() } }
+            removalFocus.value = null
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         var confirmClear by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -357,7 +386,7 @@ internal fun ContinueWatchingShelf(
         LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(history, key = { _, entry -> entry.item.parentPlaybackUrl }, contentType = { _, _ -> "resume" }) { index, entry ->
                 val item = entry.item
-                val actions = actionsFor == item.url
+                val actions = !television && actionsFor == item.url
                 val progress = entry.progress.toFloat().coerceIn(0f, 1f)
                 val shape = RoundedCornerShape(12.dp)
                 val cardFocus = remember { FocusRequester() }
@@ -372,12 +401,18 @@ internal fun ContinueWatchingShelf(
                 }
                 val activeBounds = if (actions) Modifier.onGloballyPositioned { onActionCardBounds(it.boundsInRoot()) }
                     else Modifier
-                Box(Modifier.width(222.dp).aspectRatio(BackdropAspectRatio).then(activeBounds).clip(shape).tvFocusHighlight(shape)) {
+                Box(Modifier.width(222.dp).aspectRatio(BackdropAspectRatio).then(activeBounds).clip(shape)) {
                     Box(Modifier.matchParentSize().focusRequester(cardFocus)
                         .then(if (television && index == rowState.firstVisibleItemIndex) Modifier.focusRequester(firstCardFocus) else Modifier)
-                        .then(if (television) Modifier.focusProperties { up = clearFocus } else Modifier).combinedClickable(
+                        .then(if (television) Modifier.focusProperties { up = clearFocus } else Modifier)
+                        .tvFocusHighlight(shape).combinedClickable(
                         onClick = { if (actions) showActions(null) else resume(entry) },
-                        onLongClick = { showActions(if (actions) null else item.url) },
+                        onLongClick = {
+                            if (television) {
+                                removalFocus.value = cardFocus
+                                confirmRemove = entry
+                            } else showActions(if (actions) null else item.url)
+                        },
                         onLongClickLabel = appStringResource(R.string.app_text_show_playback_actions),
                     )) {
                         val candidates = remember(entry.episodePosterUrl, entry.episodePosterHeaders, item.bannerUrl, item.posterUrl, item.headers) {
@@ -391,7 +426,7 @@ internal fun ContinueWatchingShelf(
                             val seriesTitle = entry.parentItem().title
                             Text(seriesTitle, color = Color.White, style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            entry.episodeTitle?.takeIf { it.isNotBlank() && it != seriesTitle }?.let { episode ->
+                            entry.episodeTitle?.takeIf { entry.item.kind != MediaKind.movie && it.isNotBlank() && it != seriesTitle }?.let { episode ->
                                 Text(episode, color = Color.White.copy(alpha = .83f), style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -401,7 +436,7 @@ internal fun ContinueWatchingShelf(
                                 color = MaterialTheme.colorScheme.primary, trackColor = Color.White.copy(alpha = .35f))
                         }
                     }
-                    if (actions) {
+                    if (actions && !television) {
                         Row(Modifier.align(Alignment.Center).clip(shape).background(Color.Black.copy(alpha = .88f))) {
                             PlayerIcon(R.drawable.ic_action_trash, appStringResource(R.string.app_text_remove_from_continue_watching), Modifier.focusRequester(actionFocus)) {
                                 showActions(null)
@@ -438,7 +473,8 @@ private fun watchClock(ms: Long): String {
 internal fun watchTimeLeftLabel(entry: HistoryItem): String = "${watchClock(entry.duration - entry.position)} left"
 
 internal fun watchPositionLabel(entry: HistoryItem): String {
-    val episode = entry.episode?.let { "S${entry.season ?: 1} E$it · " }.orEmpty()
+    val episode = if (entry.item.kind == MediaKind.movie) ""
+        else episodeDisplayTag(entry.season, entry.episode)?.let { "$it · " }.orEmpty()
     val remaining = if (entry.duration > 0) " · ${watchTimeLeftLabel(entry)}" else ""
     return "$episode${watchClock(entry.position)}$remaining"
 }

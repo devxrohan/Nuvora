@@ -73,7 +73,7 @@ internal fun DetailDownloadButton(
         entry.uri != null -> { { onManage(entry) } }
         else -> { { onProgress(entry) } }
     }
-    if (iconOnly) IconButton(onClick = action, modifier = modifier.tvFocusHighlight(), enabled = !loading) {
+    if (iconOnly) IconButton(onClick = action, modifier = modifier.tvIconFocus(), enabled = !loading) {
         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
             if (entry?.active == true && entry.total > 0) {
                 CircularProgressIndicator(progress = { (entry.bytes.toDouble() / entry.total).toFloat().coerceIn(0f, 1f) },
@@ -224,7 +224,7 @@ internal fun DownloadEntryDialogs(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val offline = manageEntry.offlineStream()
                         FilledTonalButton(
-                            modifier = Modifier.fillMaxWidth().tvFocusHighlight(verticalInset = 4.dp),
+                            modifier = Modifier.fillMaxWidth().tvFocusHighlight(androidx.compose.foundation.shape.RoundedCornerShape(10.dp), verticalInset = 4.dp),
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
                             enabled = offline != null,
                             onClick = {

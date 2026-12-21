@@ -10,6 +10,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +41,7 @@ internal fun ShelfScrollControls(state: LazyListState) {
 
 @Composable
 private fun ShelfStep(glyph: String, label: String, action: () -> Unit) {
-    TextButton(onClick = action, modifier = Modifier.tvFocusHighlight().semantics {
+    TextButton(onClick = action, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp).semantics {
         contentDescription = label
     }) { Text(glyph) }
 }

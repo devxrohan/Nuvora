@@ -137,7 +137,7 @@ private fun MalSignInWebPage(attempt: MalAuthorization, dismiss: () -> Unit, acc
             Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("MyAnimeList", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = dismiss, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.nuvora_cancel)) }
+                    TextButton(onClick = dismiss, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.nuvora_cancel)) }
                 }
                 AndroidView(
                     modifier = Modifier.fillMaxWidth().weight(1f),
