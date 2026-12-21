@@ -1,48 +1,67 @@
 <p align="center">
-  <img src="app/src/main/res/drawable-xxxhdpi/nuvora_brand_mark.png" width="88" alt="Nuvora app icon">
+  <img src="app/src/main/res/drawable-xxxhdpi/nuvora_brand_mark.png" width="96" alt="Nuvora app icon">
 </p>
 
 <h1 align="center">Nuvora</h1>
 
-<p align="center">A native media center for Android and Android TV.</p>
+<p align="center">
+  <strong>A native media center for Android and Android TV.</strong><br>
+  Your catalogs, your extensions, your way to browse.
+</p>
 
 <p align="center">
-  <a href="https://devxrohan.github.io/Nuvora/">Download</a> ·
-  <a href="https://github.com/devxrohan/Nuvora/releases">Releases</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#getting-started">Getting started</a> ·
-  <a href="#build-from-source">Build from source</a> ·
-  <a href="#supported-languages">Languages</a> ·
-  <a href="#contributing">Contributing</a> ·
+  <a href="https://devxrohan.github.io/Nuvora/"><strong>Download Nuvora</strong></a> &nbsp;|&nbsp;
+  <a href="https://github.com/devxrohan/Nuvora/releases">Latest releases</a> &nbsp;|&nbsp;
+  <a href="https://github.com/devxrohan/Nuvora/issues">Feedback</a>
+</p>
+
+<p align="center">
+  Android 8.0+ &nbsp;&nbsp;|&nbsp;&nbsp; Android TV &nbsp;&nbsp;|&nbsp;&nbsp; 43 languages &nbsp;&nbsp;|&nbsp;&nbsp; GPL-3.0
+</p>
+
+---
+
+<p align="center">
+  <a href="#features">Features</a> &middot;
+  <a href="#getting-started">Getting started</a> &middot;
+  <a href="#build-from-source">Build from source</a> &middot;
+  <a href="#supported-languages">Languages</a> &middot;
+  <a href="#contributing">Contributing</a> &middot;
   <a href="#special-thanks">Special thanks</a>
 </p>
 
 ## About
 
-Nuvora brings browsing, extension management, and playback together in one Android app. The mobile layout is designed for touch, and the TV layout puts remote navigation and clear focus states first.
+Nuvora brings catalog browsing, extension management and playback together in a single native Android app. It adapts to touch on phones and tablets and offers dedicated remote-friendly navigation on Android TV.
 
-Catalogs and playback sources come from the integrations you configure.
+Catalogs and playback sources are provided by the integrations you configure.
 
 ## Features
 
-| Area | What you can do |
+| | |
 | --- | --- |
-| **Home and Explore** | Choose a provider for Home, browse catalog rows in Explore, and open a full grid from any supported row. |
-| **Search** | Get title suggestions, revisit recent searches, and narrow results by provider and media type. |
-| **Library** | Save titles to your watchlist, resume from Continue Watching, and see progress on individual episodes. |
-| **Player** | Switch sources, audio tracks, and subtitles. Use touch controls on mobile and remote-friendly controls on TV. |
-| **Downloads** | Queue downloads on Android mobile and play saved files offline. |
-| **Extensions** | Manage CloudStream-compatible extensions, Nuvio plugins, and Stremio add-ons. Check for provider extension updates manually or let Nuvora check at startup. |
+| **Unified Home** | Switch between CloudStream-compatible providers, Nuvio, Stremio, your selected catalog and anime from one source picker. |
+| **Catalogs** | Manage additional catalogs in Settings, choose your preferred Home catalog and browse full collections. |
+| **Search** | Get title suggestions, manage recent searches and filter results by provider and media type. |
+| **Watchlist & Continue Watching** | Save titles, resume playback and track progress for individual episodes. |
+| **Playback** | Select sources, quality, audio and subtitles, with built-in playback and remote-friendly TV controls. |
+| **Downloads** | Queue and manage downloads on Android mobile and play saved files offline. |
+| **Extension management** | Manage compatible repositories, plugins and add-ons from Settings, with manual and startup update checks. |
+| **Android TV** | Navigate catalogs, detail pages, source panels and player controls using a D-pad or remote. |
+| **App updates** | Check for updates and download a compatible signed APK through the built-in updater. |
 
 ## Getting started
 
-The current builds require **Android 8.0 or later (API 26)** on phones, tablets, and compatible TVs. On first launch, choose your language and browse layout. Open **Settings** to manage integrations and playback preferences.
+Nuvora requires **Android 8.0 or later (API 26)** on phones, tablets and compatible TVs.
 
-On Fire TV, check the Fire OS version for your model. Fire OS 6 uses Android 7.1 (API 25), and Fire OS 7 uses Android 9 (API 28). [Amazon Fire OS version guide](https://developer.amazon.com/docs/fire-tv/fire-os-overview)
+1. Download the compatible APK from the [official download page](https://devxrohan.github.io/Nuvora/) or [GitHub Releases](https://github.com/devxrohan/Nuvora/releases).
+2. Choose your language and layout during onboarding.
+3. Open **Settings** to manage integrations, catalogs and playback preferences.
+4. Use the source picker on Home to browse the catalog or provider you select.
 
-Published signed APKs are listed in [GitHub Releases](https://github.com/devxrohan/Nuvora/releases).
+On Fire TV, use a model running Fire OS 7 or later that supports Android APK installation. [Amazon Fire OS version guide](https://developer.amazon.com/docs/fire-tv/fire-os-overview)
 
-Open **Settings → About → Check for updates** to see what's available.
+You can check for updates from **Settings**.
 
 ## Build from source
 
@@ -64,58 +83,60 @@ Gradle writes the architecture-specific debug APKs to `app/build/outputs/apk/deb
 
 ## Supported languages
 
-Nuvora offers **43 interface language options**. The table measures coverage against the **382 translatable English string and plural resources** in this checkout. A resource counts toward a locale when its locale file supplies a nonempty value that differs from English. Shared wording, inherited translations, and text defined directly in code are outside this measure.
+Nuvora offers **43 interface language options**.
 
-<details>
-<summary>View translation coverage by language</summary>
+| Translation coverage | Languages |
+| --- | ---: |
+| Complete (English baseline) | 1 |
+| Localized interfaces | 42 |
+
+Coverage is calculated from the **437 translatable English string and plural resources** in the current source tree. A resource counts when the locale provides nonempty wording that differs from English. Shared wording, inherited translations and text defined in code are outside this measure.
 
 | Language | Locale | Localized resources | Coverage |
-| --- | --- | ---: | ---: |
-| English | en | 382/382 | 100.0% |
-| Arabic | ar | 172/382 | 45.0% |
-| Arabic (Levantine) | ar-apc | 172/382 | 45.0% |
-| Assamese | as | 168/382 | 44.0% |
-| Azerbaijani | az | 150/382 | 39.3% |
-| Belarusian | be | 168/382 | 44.0% |
-| Bengali | bn | 157/382 | 41.1% |
-| Bulgarian | bg | 169/382 | 44.2% |
-| Chinese (Simplified) | zh | 169/382 | 44.2% |
-| Chinese (Traditional) | zh-Hant | 170/382 | 44.5% |
-| Croatian | hr | 163/382 | 42.7% |
-| Czech | cs | 163/382 | 42.7% |
-| Dutch | nl | 144/382 | 37.7% |
-| French | fr | 208/382 | 54.5% |
-| German | de | 156/382 | 40.8% |
-| Greek | el | 163/382 | 42.7% |
-| Gujarati | gu | 140/382 | 36.6% |
-| Hebrew | he | 158/382 | 41.4% |
-| Hindi | hi | 323/382 | 84.6% |
-| Hungarian | hu | 163/382 | 42.7% |
-| Indonesian | id | 157/382 | 41.1% |
-| Italian | it | 156/382 | 40.8% |
-| Japanese | ja | 168/382 | 44.0% |
-| Kannada | kn | 158/382 | 41.4% |
-| Korean | ko | 170/382 | 44.5% |
-| Latvian | lv | 160/382 | 41.9% |
-| Macedonian | mk | 170/382 | 44.5% |
-| Malayalam | ml | 157/382 | 41.1% |
-| Marathi | mr | 139/382 | 36.4% |
-| Polish | pl | 163/382 | 42.7% |
-| Portuguese | pt | 157/382 | 41.1% |
-| Portuguese (Brazil) | pt-BR | 157/382 | 41.1% |
-| Punjabi | pa | 139/382 | 36.4% |
-| Romanian | ro | 156/382 | 40.8% |
-| Russian | ru | 171/382 | 44.8% |
-| Spanish | es | 215/382 | 56.3% |
-| Swedish | sv | 160/382 | 41.9% |
-| Tamil | ta | 169/382 | 44.2% |
-| Telugu | te | 139/382 | 36.4% |
-| Turkish | tr | 167/382 | 43.7% |
-| Ukrainian | uk | 170/382 | 44.5% |
-| Urdu | ur | 165/382 | 43.2% |
-| Vietnamese | vi | 163/382 | 42.7% |
-
-</details>
+| --- | --- | ---: | --- |
+| English | `en` | 437/437 | `██████████` **100.0%** |
+| Arabic | `ar` | 172/437 | `████░░░░░░` **39.4%** |
+| Arabic (Levantine) | `ar-apc` | 172/437 | `████░░░░░░` **39.4%** |
+| Assamese | `as` | 168/437 | `████░░░░░░` **38.4%** |
+| Azerbaijani | `az` | 153/437 | `████░░░░░░` **35.0%** |
+| Belarusian | `be` | 168/437 | `████░░░░░░` **38.4%** |
+| Bengali | `bn` | 158/437 | `████░░░░░░` **36.2%** |
+| Bulgarian | `bg` | 169/437 | `████░░░░░░` **38.7%** |
+| Chinese (Simplified) | `zh` | 169/437 | `████░░░░░░` **38.7%** |
+| Chinese (Traditional) | `zh-Hant` | 170/437 | `████░░░░░░` **38.9%** |
+| Croatian | `hr` | 163/437 | `████░░░░░░` **37.3%** |
+| Czech | `cs` | 163/437 | `████░░░░░░` **37.3%** |
+| Dutch | `nl` | 144/437 | `███░░░░░░░` **33.0%** |
+| French | `fr` | 208/437 | `█████░░░░░` **47.6%** |
+| German | `de` | 156/437 | `████░░░░░░` **35.7%** |
+| Greek | `el` | 163/437 | `████░░░░░░` **37.3%** |
+| Gujarati | `gu` | 141/437 | `███░░░░░░░` **32.3%** |
+| Hebrew | `he` | 158/437 | `████░░░░░░` **36.2%** |
+| Hindi | `hi` | 324/437 | `███████░░░` **74.1%** |
+| Hungarian | `hu` | 163/437 | `████░░░░░░` **37.3%** |
+| Indonesian | `id` | 157/437 | `████░░░░░░` **35.9%** |
+| Italian | `it` | 156/437 | `████░░░░░░` **35.7%** |
+| Japanese | `ja` | 168/437 | `████░░░░░░` **38.4%** |
+| Kannada | `kn` | 159/437 | `████░░░░░░` **36.4%** |
+| Korean | `ko` | 170/437 | `████░░░░░░` **38.9%** |
+| Latvian | `lv` | 160/437 | `████░░░░░░` **36.6%** |
+| Macedonian | `mk` | 170/437 | `████░░░░░░` **38.9%** |
+| Malayalam | `ml` | 158/437 | `████░░░░░░` **36.2%** |
+| Marathi | `mr` | 140/437 | `███░░░░░░░` **32.0%** |
+| Polish | `pl` | 163/437 | `████░░░░░░` **37.3%** |
+| Portuguese | `pt` | 157/437 | `████░░░░░░` **35.9%** |
+| Portuguese (Brazil) | `pt-BR` | 157/437 | `████░░░░░░` **35.9%** |
+| Punjabi | `pa` | 140/437 | `███░░░░░░░` **32.0%** |
+| Romanian | `ro` | 156/437 | `████░░░░░░` **35.7%** |
+| Russian | `ru` | 171/437 | `████░░░░░░` **39.1%** |
+| Spanish | `es` | 215/437 | `█████░░░░░` **49.2%** |
+| Swedish | `sv` | 160/437 | `████░░░░░░` **36.6%** |
+| Tamil | `ta` | 169/437 | `████░░░░░░` **38.7%** |
+| Telugu | `te` | 140/437 | `███░░░░░░░` **32.0%** |
+| Turkish | `tr` | 167/437 | `████░░░░░░` **38.2%** |
+| Ukrainian | `uk` | 170/437 | `████░░░░░░` **38.9%** |
+| Urdu | `ur` | 165/437 | `████░░░░░░` **37.8%** |
+| Vietnamese | `vi` | 163/437 | `████░░░░░░` **37.3%** |
 
 ## Contributing
 
@@ -140,3 +161,6 @@ When reporting a bug, include the Nuvora version, device model, Android version,
 ## License
 
 Nuvora is licensed under the GNU General Public License v3. See [LICENSE](LICENSE).
+
+> [!CAUTION]
+> Nuvora does not host, provide, or distribute media content, extensions, plugins, add-ons, or third-party repositories. These integrations are developed and hosted independently. Users are responsible for the sources they choose to configure and for complying with applicable laws and service terms.
