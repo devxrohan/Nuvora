@@ -10,7 +10,7 @@ internal data class PlaybackLaunch(
     val startPositionMs: Long? = null,
     val startPaused: Boolean = false,
     val skipFindingScreen: Boolean = false,
-    val selectedSourceOnly: Boolean = false,
+    val preferNextSourceOnStartup: Boolean = false,
     val startTorrentFile: Int? = null,
     val startPlaybackSpeed: Float = 1f,
     val startAudioDelayUs: Long = 0L,
@@ -24,6 +24,7 @@ internal data class PlaybackLaunch(
     val hydrateEpisodes: (suspend () -> List<MediaEpisode>)? = null,
     val retrySavedSourceOnFailure: Boolean = false,
     val refreshSources: (suspend (MediaEpisode?, StreamResult) -> List<StreamResult>)? = null,
+    val streamEpisodeSources: (suspend (MediaEpisode, (List<StreamResult>) -> Unit) -> List<StreamResult>)? = null,
     val resolveEpisodeSources: (suspend (MediaEpisode) -> List<StreamResult>)? = null,
 )
 
@@ -111,7 +112,7 @@ internal fun episodeDisplayTag(season: Int?, episode: Int?): String? {
     return if (season != null && season > 0) "S${season} E${episode}" else "E$episode"
 }
 
-private val playerEpisodeSuffix = Regex("""\s+·\s+S(\d+)\s*E(\d+)$""")
+private val playerEpisodeSuffix = Regex("""\s+·\s+(?:S(\d+)\s*)?E(\d+)$""")
 
 internal fun playbackDisplayTitle(item: MediaItem): String = playerEpisodeSuffix.replace(item.title) { match ->
     if (item.kind == MediaKind.movie) ""
@@ -133,8 +134,9 @@ internal fun episodeMediaItem(parent: MediaItem, episode: MediaEpisode): MediaIt
         else -> "$baseUrl:S${episode.season}E${episode.episode}"
     }
     return parent.copy(
-        title = listOfNotNull(baseTitle,
-            if (parent.source == "stremio") episode.name.takeIf { episode.episode > 0 && it.isNotBlank() }
+        title = listOfNotNull(playbackDisplayTitle(parent.copy(title = baseTitle)),
+            if (parent.kind == MediaKind.movie) null
+            else if (parent.source == "stremio") episode.name.takeIf { episode.episode > 0 && it.isNotBlank() }
             else episodeDisplayTag(episode.season, episode.episode)).joinToString(" · "),
         url = epUrl,
         playbackSeason = episode.season,

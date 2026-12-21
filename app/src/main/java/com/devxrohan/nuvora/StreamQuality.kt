@@ -69,10 +69,13 @@ private data class StreamQuality(val tier: QualityTier, val adaptive: Boolean)
 
 private fun quality(stream: StreamResult): StreamQuality {
     val height = stream.quality
+    val declared = stream.linkDetails["quality"]?.let(::detectTier)?.takeUnless { it == QualityTier.Unknown }
     val tier = when {
-        height == 0 -> QualityTier.Unknown
         height != null && height > 0 -> tierForHeight(height)
-        else -> detectTier(stream.source)
+        declared != null -> declared
+        height == 0 -> QualityTier.Unknown
+        else -> sequenceOf(stream.linkDetails["filename"], stream.linkDetails["title"], stream.source)
+            .filterNotNull().map(::detectTier).firstOrNull { it != QualityTier.Unknown } ?: QualityTier.Unknown
     }
     return StreamQuality(tier, tier == QualityTier.Unknown && (height == 0 || stream.url.contains(".m3u8", true)))
 }

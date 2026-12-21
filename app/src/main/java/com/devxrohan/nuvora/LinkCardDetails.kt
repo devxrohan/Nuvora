@@ -1,13 +1,24 @@
 package com.devxrohan.nuvora
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
@@ -16,6 +27,7 @@ import org.json.JSONObject
 private val sourceUrl = Regex("""(?i)https?://[^\s]+""")
 private val audioLabel = Regex("""(?i)\b(?:dual|multi)[ ._-]?audio\b""")
 private val taggedAudio = Regex("""(?im)^(?:audio|languages?)\s*[:=]\s*([^\r\n]{1,120})""")
+private val audioSeparators = Regex("""[,/+|;&]""")
 
 private fun linkText(value: Any?): String? = when (value) {
     is String -> value
@@ -73,9 +85,7 @@ internal fun LinkCardDetails(
         if (season != null && season > 0) "S${season.toString().padStart(2, '0')} E${it.toString().padStart(2, '0')}"
         else "Episode $it"
     }
-    val audio = metadata["audio"] ?: raw.firstNotNullOfOrNull {
-        taggedAudio.find(it)?.groupValues?.getOrNull(1) ?: audioLabel.find(it)?.value
-    }
+    val audio = advertisedLinkAudio(stream)
     val resolution = stream.quality?.takeIf { it > 0 }?.let { "${it}p" }
         ?: metadata["quality"]?.takeUnless { it.equals("Auto", true) } ?: label.quality
     val provider = distinctLinkText(listOf(metadata["addon"], stream.providerName, metadata["source"]))
@@ -102,5 +112,91 @@ internal fun LinkCardDetails(
                 maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
         StreamFormatBadges(stream, artwork)
+    }
+}
+
+@Composable
+internal fun LinkResultCard(
+    stream: StreamResult,
+    item: MediaItem,
+    episode: MediaEpisode?,
+    artwork: TmdbService,
+    icon: String?,
+    showDetails: Boolean = stream.addonOrigin != null,
+    play: () -> Unit,
+) {
+    Surface(
+        onClick = play,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).tvFocusHighlight(MaterialTheme.shapes.medium),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProviderBadge(stream.providerName, icon, artwork, Modifier.size(35.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (showDetails) LinkCardDetails(stream, item, episode, artwork)
+                else {
+                    val label = playerSourceLabel(stream)
+                    Text(label.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall)
+                    StreamFormatBadges(stream, artwork, size = label.size)
+                }
+            }
+        }
+    }
+}
+
+internal fun StreamResult.linkProviderKey(): String = addonOrigin ?: providerName
+
+private fun advertisedLinkAudio(stream: StreamResult): String? =
+    stream.linkDetails["audio"] ?: sequenceOf(
+        stream.linkDetails["title"], stream.linkDetails["description"], stream.linkDetails["filename"],
+        stream.formatHint, stream.source,
+    ).mapNotNull { linkText(it) }.firstNotNullOfOrNull { text ->
+        taggedAudio.find(text)?.groupValues?.get(1) ?: audioLabel.find(text)?.value
+    }
+
+internal fun orderLinkPageSources(
+    streams: List<StreamResult>,
+    quality: QualityPreference,
+    filter: QualityFilterMode,
+    audioLanguage: String,
+): List<StreamResult> {
+    val ranked = orderSources(streams.distinctBy(StreamResult::sourceChoiceKey), quality, filter)
+    val audio = languageCodeOf(audioLanguage) ?: return ranked
+    val preferredQuality = quality.label.substringBefore(" (")
+    return ranked.map { stream ->
+        val declared = advertisedLinkAudio(stream)?.split(audioSeparators).orEmpty().mapNotNull(::languageCodeOfTrack)
+        val audioRank = when {
+            audio in declared -> 0
+            declared.isEmpty() -> 1
+            else -> 2
+        }
+        stream to audioRank
+    }.sortedWith(compareBy<Pair<StreamResult, Int>> {
+        if (quality == QualityPreference.any || qualityBadge(it.first) == preferredQuality) 0 else 1
+    }.thenBy { it.second }).map { it.first }
+}
+
+internal fun LazyListScope.rankedLinkCards(
+    streams: List<StreamResult>,
+    item: MediaItem,
+    episode: MediaEpisode?,
+    artwork: TmdbService,
+    icon: (StreamResult) -> String?,
+    play: (StreamResult) -> Unit,
+) {
+    itemsIndexed(streams, key = { _, stream ->
+        listOf(stream.linkProviderKey(), stream.url, stream.headers.toSortedMap()).joinToString("\u0000")
+    }) { index, stream ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (index == 0 || streams[index - 1].linkProviderKey() != stream.linkProviderKey()) {
+                Text(stream.providerName, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LinkResultCard(stream, item, episode, artwork, icon(stream), showDetails = true) { play(stream) }
+        }
     }
 }
