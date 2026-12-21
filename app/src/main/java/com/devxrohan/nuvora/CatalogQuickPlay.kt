@@ -182,6 +182,10 @@ internal suspend fun resolveNuvioQuickPlay(
             continuous = run
             run?.first() ?: firstPlayableProviderBatch(plugins, finished, workers = NUVIO_SCAN_WORKERS) { resolvePlugin(it, selected) }
         }
+    }?.let { launch ->
+        if (episode == null || downloadOnly) launch else launch.copy(streamEpisodeSources = { target, emit ->
+            scanNuvioSources(plugins, onProgress = { emit(it.streams) }) { resolvePlugin(it, target) }
+        })
     }
     if (playback == null || downloadOnly || finished.size >= plugins.size || playback.stream.appLocalMedia) return playback
     continuous?.let { run ->

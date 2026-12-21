@@ -51,16 +51,26 @@ internal fun AnimeExploreScreen(
     }
 
     ExploreCatalogSearch("Search anime", language, history, artwork,
-        tmdbKey = settings.tmdbKey,
+        tmdbKey = settings.tmdbKey, useTmdbSuggestions = false,
         scopedProvider = SearchProviderOption("anilist", "AniList", null),
         supportedTypes = setOf(CatalogSearchFilter.Anime, CatalogSearchFilter.AnimeMovies, CatalogSearchFilter.Ova), itemKey = TmdbTitle::key, titleOf = { it },
         search = { term, page -> catalog.search(term, page, language) }, open = open) { _, openSearch ->
         val state = rememberLazyListState()
+        var refresh by remember { mutableIntStateOf(0) }
+        var refreshedShelves by remember(language, genre, year, rating) { mutableStateOf<Map<AnimeShelf, Result<ExplorePage<TmdbTitle>>>>(emptyMap()) }
+        var refreshing by remember { mutableStateOf(false) }
         val continueWatching = LocalCatalogContinueWatching.current
-        CatalogBrowseFrame(state, heroAtTop = true, actions = {
+        LaunchedEffect(refresh, language, genre, year, rating) {
+            if (refresh == 0) return@LaunchedEffect
+            refreshing = true
+            try {
+                refreshedShelves = AnimeShelf.entries.associateWith { shelf -> fetchExplorePage { loadShelf(shelf, 1) } }
+            } finally { refreshing = false }
+        }
+        CatalogBrowseFrame(state, heroAtTop = true, refreshing = refreshing, refresh = { refresh++ }, actions = {
             ExploreCatalogSelector(ExploreMode.anime, pickMode) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { CatalogChoiceChip(choice == "Genre", { choice = "Genre" }, label = { Text(genre ?: "Genre") }) }
+                        item { CatalogChoiceChip(choice == "Genre", { choice = "Genre" }, label = { Text(genre ?: "Genre") }, modifier = LocalCatalogFilterEntry.current) }
                         item { CatalogChoiceChip(choice == "Year", { choice = "Year" }, label = { Text(year?.toString() ?: "Year") }) }
                         item { CatalogChoiceChip(choice == "Rating", { choice = "Rating" }, label = { Text(rating?.let { "$it+" } ?: "Rating") }) }
                         item { CatalogChoiceChip(choice == "Title language", { choice = "Title language" }, label = { Text(appStringResource(R.string.app_text_title_language)) }) }
@@ -87,7 +97,7 @@ internal fun AnimeExploreScreen(
                     }
                 }
                 key(filter) {
-                    if (filter == "Year") YearChoices(choices, selected, choose)
+                    if (filter == "Year") YearChoices(choices, selected, choose = choose)
                     else ExploreInlineChoices(choices, selected, choose)
                 }
             }
@@ -97,7 +107,7 @@ internal fun AnimeExploreScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(key = AnimeShelf.Trending.name) {
                     key(language, genre, year, rating) {
-                    AnimeShelfRow(AnimeShelf.Trending, catalog, artwork, loadShelf, open, heroActions) {
+                    AnimeShelfRow(AnimeShelf.Trending, catalog, artwork, loadShelf, open, heroActions, refreshedShelves[AnimeShelf.Trending]) {
                             expanded = AnimeShelf.Trending.name
                         }
                     }
@@ -105,7 +115,7 @@ internal fun AnimeExploreScreen(
                 if (continueWatching != null) item(key = "continue-watching") { continueWatching() }
                 items(AnimeShelf.entries.filter { it != AnimeShelf.Trending }, key = AnimeShelf::name) { shelf ->
                     key(language, genre, year, rating) {
-                    AnimeShelfRow(shelf, catalog, artwork, loadShelf, open, heroActions) { expanded = shelf.name }
+                    AnimeShelfRow(shelf, catalog, artwork, loadShelf, open, heroActions, refreshedShelves[shelf]) { expanded = shelf.name }
                     }
                 }
             }
@@ -122,13 +132,15 @@ private fun AnimeShelfRow(
     load: suspend (AnimeShelf, Int) -> ExplorePage<TmdbTitle>,
     open: (TmdbTitle) -> Unit,
     heroActions: HeroActions<TmdbTitle>,
+    refreshed: Result<ExplorePage<TmdbTitle>>?,
     expand: () -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
-    val page by produceState<Result<ExplorePage<TmdbTitle>>?>(null, shelf, retry) {
+    val loadedPage by produceState<Result<ExplorePage<TmdbTitle>>?>(null, shelf, retry) {
         value = null
         value = fetchExplorePage { load(shelf, 1) }
     }
+    val page = refreshed?.takeIf { it.isSuccess } ?: loadedPage
     val result = page
     val titles = result?.getOrNull()?.titles.orEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

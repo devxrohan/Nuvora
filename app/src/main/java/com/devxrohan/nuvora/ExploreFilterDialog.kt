@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -52,11 +55,17 @@ internal fun ExploreFilterOptions(
         }
     }
 
+    val remote = usesTelevisionLayout()
+    val optionsFocus = remember { FocusRequester() }
+    val activeTabFocus = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterTab.entries.forEach { option ->
                 CatalogChoiceChip(tab == option.name, { tab = option.name }, label = { Text(option.label) },
-                    modifier = Modifier.tvFocusHighlight())
+                    modifier = Modifier
+                        .then(if (option == FilterTab.Language) LocalCatalogFilterEntry.current else Modifier)
+                        .then(if (remote && tab == option.name) Modifier.focusRequester(activeTabFocus) else Modifier)
+                        .then(if (remote) Modifier.focusProperties { down = optionsFocus } else Modifier))
             }
         }
         val option = FilterTab.valueOf(tab)
@@ -88,7 +97,7 @@ internal fun ExploreFilterOptions(
                 }
             }
             if (option == FilterTab.Year) {
-                YearChoices(choices, selected, choose)
+                YearChoices(choices, selected, optionsFocus.takeIf { remote }, activeTabFocus.takeIf { remote }, choose)
             } else {
                 val selectedIndex = choices.indexOfFirst { it.first == selected }.coerceAtLeast(0)
                 val list = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
@@ -98,11 +107,14 @@ internal fun ExploreFilterOptions(
                         if (error != null) TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { genreRetry++ }) { Text("$error Retry") }
                         else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLoadingIndicator() }
                     }
-                    items(choices, key = { it.first }) { (value, label) ->
+                    items(choices.size, key = { choices[it].first }) { index ->
+                        val (value, label) = choices[index]
                         val checked = value == selected
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .tvFocusHighlight()
+                                .then(if (remote && index == list.firstVisibleItemIndex) Modifier.focusRequester(optionsFocus) else Modifier)
+                                .then(if (remote && index == 0) Modifier.focusProperties { up = activeTabFocus } else Modifier)
+                                .tvFocusHighlight(MaterialTheme.shapes.small)
                                 .selectable(checked, role = Role.RadioButton) { choose(value) }
                                 .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -120,7 +132,10 @@ internal fun ExploreFilterOptions(
 }
 
 @Composable
-internal fun YearChoices(choices: List<Pair<String, String>>, selected: String, choose: (String) -> Unit) {
+internal fun YearChoices(
+    choices: List<Pair<String, String>>, selected: String,
+    entry: FocusRequester? = null, up: FocusRequester? = null, choose: (String) -> Unit,
+) {
     val index = choices.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = index)
     LazyVerticalGrid(
@@ -130,11 +145,14 @@ internal fun YearChoices(choices: List<Pair<String, String>>, selected: String, 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(choices, key = { it.first }) { (value, label) ->
+        items(choices.size, key = { choices[it].first }) { position ->
+            val (value, label) = choices[position]
             val checked = value == selected
             val colors = MaterialTheme.colorScheme
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .then(if (entry != null && position == state.firstVisibleItemIndex) Modifier.focusRequester(entry) else Modifier)
+                    .then(if (position == 0 && up != null) Modifier.focusProperties { this.up = up } else Modifier)
                     .background(if (checked) colors.secondaryContainer else colors.surfaceContainerHigh, MaterialTheme.shapes.small)
                     .tvFocusHighlight(MaterialTheme.shapes.small)
                     .selectable(checked, role = Role.RadioButton) { choose(value) }
@@ -154,7 +172,7 @@ internal fun ExploreInlineChoices(choices: List<Pair<String, String>>, selected:
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp).focusGroup(), state = state) {
         items(choices, key = { it.first }) { (value, label) ->
             val checked = value == selected
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).tvFocusHighlight()
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).tvFocusHighlight(MaterialTheme.shapes.small)
                 .selectable(checked, role = Role.RadioButton) { choose(value) }.padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RadioButton(selected = checked, onClick = null)

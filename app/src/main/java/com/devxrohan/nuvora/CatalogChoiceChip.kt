@@ -10,6 +10,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -35,9 +38,11 @@ internal fun CatalogChoiceButton(
     val pressed by interaction.collectIsPressedAsState()
     val colors = MaterialTheme.colorScheme
     val filled = selected || pressed
+    val remote = usesTelevisionLayout()
+    var focused by remember { mutableStateOf(false) }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.tvFocusHighlight(verticalInset = 4.dp),
+        modifier = modifier.then(if (remote) Modifier.onFocusChanged { focused = it.isFocused } else Modifier),
         enabled = enabled,
         interactionSource = interaction,
         contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp),
@@ -45,6 +50,7 @@ internal fun CatalogChoiceButton(
             containerColor = if (filled) colors.primary else colors.surfaceContainer,
             contentColor = if (filled) colors.onPrimary else colors.onSurface,
         ),
-        border = BorderStroke(1.dp, if (filled) colors.primary else colors.outlineVariant),
+        border = if (remote && focused) BorderStroke(2.dp, if (filled) colors.onPrimary else colors.onSurface)
+            else BorderStroke(1.dp, if (filled) colors.primary else colors.outlineVariant),
     ) { content() }
 }

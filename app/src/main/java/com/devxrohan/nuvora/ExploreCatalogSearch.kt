@@ -83,7 +83,8 @@ internal fun <T> ExploreCatalogSearch(
         }
 
         val recents = if (submitted == null) matchingSearchHistory(historyItems, term, 6) else emptyList()
-        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term, submitted == null && useTmdbSuggestions)
+        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term, submitted == null && useTmdbSuggestions,
+            allowFallback = scopedProvider == null)
         CatalogSearchBox(query, label, field, autoFocus = submitted == null, change = {
             query = it
             submitted = null

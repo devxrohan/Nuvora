@@ -46,6 +46,7 @@ internal fun ExploreScreen(
     pickMode: (ExploreMode) -> Unit,
     heroActions: HeroActions<TmdbTitle>,
     mode: ExploreMode = ExploreMode.movies,
+    catalogName: String? = null,
     openTitle: (TmdbTitle) -> Unit,
 ) {
     val continueWatching = LocalCatalogContinueWatching.current
@@ -55,7 +56,7 @@ internal fun ExploreScreen(
                 "" -> appStringResource(R.string.nuvora_explore)
                 "picker" -> null
                 else -> "Home"
-            }, actions = { ExploreCatalogSelector(mode, pickMode) })
+            }, actions = { ExploreCatalogSelector(mode, pickMode, catalogName) })
             continueWatching?.invoke()
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(
@@ -84,6 +85,9 @@ internal fun ExploreScreen(
     val categories = ExploreShelf.entries.filter { it != ExploreShelf.Hero }
     val apiKey = settings.tmdbKey
     var retry by remember { mutableIntStateOf(0) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    var handledRefresh by remember { mutableIntStateOf(0) }
     val rows = remember(apiKey, language, filters, retry) {
         mutableStateMapOf<ExploreShelf, Result<ExplorePage<TmdbTitle>>>().apply {
             if (BuildConfig.CATALOG_PREVIEW == "picker" && retry == 0) {
@@ -114,19 +118,27 @@ internal fun ExploreScreen(
             else SearchProviderOption("tmdb", "TMDB", null),
         supportedTypes = setOf(CatalogSearchFilter.Movies, CatalogSearchFilter.Shows, CatalogSearchFilter.Documentaries),
         search = { term, page -> catalog.search(term, apiKey, page) }, open = openTitle) { _, openSearch ->
-        LaunchedEffect(apiKey, language, categories, filters, retry) {
-            coroutineScope {
-                categories.filter { it !in rows }.forEach { shelf ->
-                    launch {
-                        rows[shelf] = fetchExplorePage { catalog.homePage(shelf, apiKey, language, filters) }
+        LaunchedEffect(apiKey, language, categories, filters, retry, refresh) {
+            val force = refresh != handledRefresh
+            refreshing = force
+            try {
+                coroutineScope {
+                    categories.filter { force || it !in rows }.forEach { shelf ->
+                        launch {
+                            val result = fetchExplorePage { catalog.homePage(shelf, apiKey, language, filters, refresh = force) }
+                            if (result.isSuccess || shelf !in rows) rows[shelf] = result
+                        }
                     }
                 }
+                handledRefresh = refresh
+            } finally {
+                refreshing = false
             }
         }
 
         val state = rememberLazyListState()
-        CatalogBrowseFrame(state, heroAtTop = true, actions = {
-            ExploreCatalogSelector(mode, pickMode) {
+        CatalogBrowseFrame(state, heroAtTop = true, refreshing = refreshing, refresh = { refresh++ }, actions = {
+            ExploreCatalogSelector(mode, pickMode, catalogName) {
                 ExploreFilterOptions(catalog, apiKey, kind, language, filters, setLanguage,
                     change = { next -> genre = next.genreId; year = next.year; rating = next.rating })
             }
@@ -135,7 +147,7 @@ internal fun ExploreScreen(
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(key = "explore-hero") {
-                    TmdbExploreHero(catalog, apiKey, language, filters, heroActions)
+                    TmdbExploreHero(catalog, apiKey, language, filters, heroActions, refresh)
                 }
                 if (continueWatching != null) item(key = "continue-watching") { continueWatching() }
                 items(categories, key = ExploreShelf::name) { shelf ->
@@ -172,17 +184,20 @@ private fun TmdbExploreHero(
     language: String,
     filters: ExploreFilters,
     actions: HeroActions<TmdbTitle>,
+    refresh: Int,
 ) {
     val initialSlides = remember(apiKey, language, filters) {
         catalog.cachedHomePage(ExploreShelf.Hero, apiKey, language, filters)?.titles?.takeIf {
             it.size >= 3 || language == "en-US"
         }?.take(5)?.map { it to it.heroSlide() }
     }
-    val state by produceState<List<Pair<TmdbTitle, CatalogHeroSlide>>?>(initialSlides, apiKey, language, filters) {
-        value = initialSlides
-        if (initialSlides != null) return@produceState
+    val state by produceState<List<Pair<TmdbTitle, CatalogHeroSlide>>?>(initialSlides, apiKey, language, filters, refresh) {
+        if (refresh == 0) {
+            value = initialSlides
+            if (initialSlides != null) return@produceState
+        }
         try {
-            val loaded = catalog.homePage(ExploreShelf.Hero, apiKey, language, filters).titles
+            val loaded = catalog.homePage(ExploreShelf.Hero, apiKey, language, filters, refresh = refresh != 0).titles
             val featured = if (loaded.size < 3 && language != "en-US")
                 catalog.homePage(ExploreShelf.Hero, apiKey, "en-US", ExploreFilters()).titles else loaded
             val titles = featured.take(5)
@@ -210,6 +225,8 @@ private fun TmdbExploreHero(
         }
     }
 }
+
+internal val LocalTvExpandedCollection = compositionLocalOf<((Boolean) -> Unit)?> { null }
 
 @Composable
 internal fun <T> ExploreGrid(
@@ -259,14 +276,22 @@ internal fun <T> ExploreGrid(
     }
 
     val expanded = close != null
+    val expandedState = LocalTvExpandedCollection.current
+    if (remote && expanded && !searchResults && expandedState != null) {
+        DisposableEffect(expandedState) {
+            expandedState(true)
+            onDispose { expandedState(false) }
+        }
+    }
     val pageModifier = if (expanded) Modifier.pageEntrance(label) else Modifier
-    Column(Modifier.fillMaxSize().then(pageModifier).then(if (searchResults) Modifier else Modifier.statusBarsPadding())) {
+    Column(Modifier.fillMaxSize().then(pageModifier)
+        .then(if (searchResults || remote && expanded) Modifier else Modifier.statusBarsPadding())) {
         if (!searchResults) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 16.dp, end = 8.dp)
             .heightIn(min = 50.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (close != null) IconButton(onClick = close, modifier = Modifier.tvFocusHighlight()) {
+            if (close != null) IconButton(onClick = close, modifier = Modifier.tvIconFocus()) {
                 Icon(painterResource(R.drawable.ic_action_chevron), appStringResource(R.string.app_text_close_collection))
             }
         }
@@ -287,7 +312,7 @@ internal fun <T> ExploreGrid(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 when {
-                    failure -> TextButton(onClick = { failure = false }, modifier = Modifier.tvFocusHighlight()) {
+                    failure -> TextButton(onClick = { failure = false }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                         Text(appStringResource(R.string.app_text_couldn_t_load_titles_retry))
                     }
                     loading -> LinearProgressIndicator(Modifier.fillMaxWidth())

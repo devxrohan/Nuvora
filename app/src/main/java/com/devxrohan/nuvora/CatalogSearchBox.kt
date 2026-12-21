@@ -63,7 +63,8 @@ internal fun catalogTitleSuggestions(
     apiKey: String,
     term: String,
     active: Boolean,
-): List<String> = key(artwork, apiKey, term, active) {
+    allowFallback: Boolean = true,
+): List<String> = key(artwork, apiKey, term, active, allowFallback) {
     val suggestions by produceState(emptyList<String>()) {
         if (!active || term.length < 2) return@produceState
         val cached = artwork.cachedTitleSuggestions(term, apiKey)
@@ -72,8 +73,8 @@ internal fun catalogTitleSuggestions(
             return@produceState
         }
         delay(160)
-        value = artwork.titleSuggestions(term, apiKey).ifEmpty {
-            withContext(Dispatchers.Default) { artwork.browsedTitleSuggestions(term) }
+        value = artwork.titleSuggestions(term, apiKey, allowAddonFallback = allowFallback).ifEmpty {
+            if (allowFallback) withContext(Dispatchers.Default) { artwork.browsedTitleSuggestions(term) } else emptyList()
         }
     }
     suggestions
@@ -194,12 +195,12 @@ internal fun CatalogSearchBox(
                         val focus = if (title == entries.first().first)
                             Modifier.focusRequester(suggestionFocus) else Modifier
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { submitTerm(title) }, modifier = Modifier.weight(1f).then(focus).tvFocusHighlight()) {
+                            TextButton(onClick = { submitTerm(title) }, modifier = Modifier.weight(1f).then(focus).tvFocusHighlight(verticalInset = 4.dp)) {
                                 Icon(painterResource(if (recent) R.drawable.ic_action_history else R.drawable.ic_nav_search), null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(12.dp))
                                 Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            if (recent && removeRecent != null) TextButton(onClick = { removeRecent(title) }, modifier = Modifier.tvFocusHighlight()) {
+                            if (recent && removeRecent != null) TextButton(onClick = { removeRecent(title) }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                                 Text(appStringResource(R.string.ui_action_remove))
                             }
                         }
@@ -398,7 +399,11 @@ private class SearchProviderDrag(private val list: LazyListState) {
         val current = layout.firstOrNull { it.key == key } ?: return
         // Wait for the lazy list to place the dragged row at its new index before moving it again.
         if (current.index != from) return
-        val target = layout.firstOrNull { row -> row.key != key && center >= row.offset && center < row.offset + row.size } ?: return
+        val target = layout.lastOrNull { row ->
+            row.index > from && center >= row.offset + row.size / 2f
+        } ?: layout.firstOrNull { row ->
+            row.index < from && center <= row.offset + row.size / 2f
+        } ?: return
         if (target.index in entries.indices) {
             order = entries.toMutableList().apply { add(target.index, removeAt(from)) }
         }
