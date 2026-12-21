@@ -1,5 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="catalog_home_source">Catalog</string>
+    <string name="source_discovery_collapse">Collapse sources</string>
+    <string name="source_discovery_expand">Expand sources</string>
+    <string name="source_discovery_episode">Episode</string>
+    <string name="source_discovery_find_links">Find links</string>
+    <string name="source_discovery_refresh_links">Refresh links</string>
+    <string name="source_discovery_find_providers">Find in providers</string>
+    <string name="source_discovery_finding_providers">Finding providers…</string>
     <string name="app_text_1080p_and_above">"1080p and above"</string>
     <string name="app_text_above_100_vlc_amplifies_the_audio_boost_can_distort_some_recor">"Above 100%, VLC amplifies the audio. Boost can distort some recordings."</string>
     <string name="app_text_accounts_network_downloads">"Accounts, Network &amp; Downloads"</string>
@@ -201,6 +209,7 @@
     <string name="setup_welcome_to_nuvora">Welcome to Nuvora</string>
     <string name="setup_star_github">Give us a star on GitHub</string>
     <string name="setup_allow_notifications">Allow notifications</string>
+    <string name="setup_notifications_enabled">Notifications enabled</string>
     <string name="setup_allow_app_updates">Allow in-app updates</string>
     <string name="setup_could_not_open_link">Couldn’t open this page</string>
 </resources>

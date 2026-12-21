@@ -3,11 +3,10 @@ package com.devxrohan.nuvora
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,6 +46,7 @@ private enum class SetupStep(@StringRes val heading: Int, @StringRes val descrip
 internal fun FirstRunSetup(
     settings: SettingsState,
     repository: SettingsRepository,
+    notificationsEnabled: Boolean,
     requestUpdatePermission: () -> Unit,
 ) {
     var index by rememberSaveable { mutableIntStateOf(0) }
@@ -91,7 +91,7 @@ internal fun FirstRunSetup(
                             if (shownStep.description != 0) Text(appStringResource(shownStep.description),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             when (shownStep) {
-                                SetupStep.Welcome -> SetupWelcome(requestUpdatePermission)
+                                SetupStep.Welcome -> SetupWelcome(notificationsEnabled, requestUpdatePermission)
                                 SetupStep.Language -> appLanguageChoices.chunked(if (remote) 2 else 1).forEach { row ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         row.forEach { (code, label) ->
@@ -135,10 +135,10 @@ internal fun FirstRunSetup(
             }
             Row(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (index > 0) TextButton(onClick = { index-- }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_previous)) }
+                if (index > 0) TextButton(onClick = { index-- }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_previous)) }
                 Spacer(Modifier.weight(1f))
                 if (step != SetupStep.Layout) {
-                    TextButton(onClick = repository::completeSetup, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_skip)) }
+                    TextButton(onClick = repository::completeSetup, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_skip)) }
                 }
                 Button(onClick = { if (step == SetupStep.Layout) repository.completeSetup() else index++ },
                     modifier = Modifier.focusRequester(nextFocus).tvFocusHighlight()) {
@@ -150,7 +150,7 @@ internal fun FirstRunSetup(
 }
 
 @Composable
-private fun SetupWelcome(requestNotifications: () -> Unit) {
+private fun SetupWelcome(notificationsEnabled: Boolean, requestNotifications: () -> Unit) {
     val context = LocalContext.current
     val icon = remember(context) {
         context.packageManager.getApplicationIcon(context.packageName).toBitmap(width = 192, height = 192).asImageBitmap()
@@ -163,7 +163,6 @@ private fun SetupWelcome(requestNotifications: () -> Unit) {
             android.widget.Toast.makeText(context, displayBrowserError, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    val packageUri = Uri.fromParts("package", context.packageName, null)
     val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -173,24 +172,22 @@ private fun SetupWelcome(requestNotifications: () -> Unit) {
         SetupWelcomeAction(R.string.setup_star_github, star = true) {
             open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/devxrohan/Nuvora")))
         }
-        if (Build.VERSION.SDK_INT >= 33) {
-            SetupWelcomeAction(R.string.setup_allow_notifications, onClick = requestNotifications)
-        }
-        if (Build.VERSION.SDK_INT >= 26 && BuildConfig.UPDATE_INSTALL_ENABLED && AppUpdates.repository != null) {
-            OutlinedButton(onClick = { open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri)) },
-                modifier = Modifier.fillMaxWidth().tvFocusHighlight()) {
-                Text(appStringResource(R.string.setup_allow_app_updates))
-            }
-        }
+        SetupWelcomeAction(
+            if (notificationsEnabled) R.string.setup_notifications_enabled else R.string.setup_allow_notifications,
+            confirmed = notificationsEnabled,
+            onClick = { if (!notificationsEnabled) requestNotifications() },
+        )
     }
 }
 
 @Composable
-private fun SetupWelcomeAction(@StringRes label: Int, star: Boolean = false, onClick: () -> Unit) {
+private fun SetupWelcomeAction(@StringRes label: Int, star: Boolean = false, confirmed: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = shape, color = colors.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+    val background by animateColorAsState(if (confirmed) colors.primaryContainer else colors.surfaceContainerHigh, tween(250), label = "Welcome action background")
+    val foreground by animateColorAsState(if (confirmed) colors.onPrimaryContainer else colors.onSurface, tween(250), label = "Welcome action text")
+    Surface(onClick = onClick, shape = shape, color = background, contentColor = foreground,
+        border = BorderStroke(1.dp, if (confirmed) colors.primary else colors.outlineVariant),
         modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 52.dp).tvFocusHighlight(shape)) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center) {
@@ -203,7 +200,14 @@ private fun SetupWelcomeAction(@StringRes label: Int, star: Boolean = false, onC
                 }
                 Spacer(Modifier.width(10.dp))
             }
-            Text(appStringResource(label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            AnimatedContent(label, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(120)) }, label = "Notification confirmation") { displayedLabel ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (displayedLabel == R.string.setup_notifications_enabled) {
+                        Icon(painterResource(R.drawable.ic_action_check), contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    Text(appStringResource(displayedLabel), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }
@@ -216,7 +220,7 @@ private fun SetupChoice(label: String, selected: Boolean, multiple: Boolean = fa
             .selectable(selected, role = if (multiple) Role.Checkbox else Role.RadioButton, onClick = click)
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (multiple) Checkbox(selected, onCheckedChange = null) else RadioButton(selected, onClick = null)
+            Checkbox(selected, onCheckedChange = null)
             Text(label)
         }
     }

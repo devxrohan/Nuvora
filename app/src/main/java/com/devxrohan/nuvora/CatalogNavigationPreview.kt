@@ -9,11 +9,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 
 internal val LocalPreviewCatalogPicker = compositionLocalOf<((ExploreMode) -> Unit)?> { null }
 internal val LocalPreviewProviderHome = compositionLocalOf<(() -> Unit)?> { null }
 internal val LocalHomeSourcePicker = compositionLocalOf<HomeSourcePicker?> { null }
+internal val LocalHomeCatalogName = compositionLocalOf { "TMDB" }
 internal val LocalCatalogContinueWatching = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,20 +27,33 @@ internal class HomeSourcePicker(
     val select: (ExploreMode?) -> Unit,
 )
 
+internal val LocalCatalogFilterEntry = compositionLocalOf<Modifier> { Modifier }
+
 @Composable
-internal fun HomeSourceTabs(selected: ExploreMode?, select: (ExploreMode?) -> Unit) {
+internal fun HomeSourceTabs(
+    selected: ExploreMode?, select: (ExploreMode?) -> Unit,
+    selectedFocus: FocusRequester? = null, filterFocus: FocusRequester? = null,
+) {
     val tabs = listOf(null to "CloudStream", ExploreMode.nuvio to "Nuvio",
-        ExploreMode.stremio to "Stremio", ExploreMode.movies to "TMDB", ExploreMode.anime to "Anime")
-    val focus = remember { FocusRequester() }
+        ExploreMode.stremio to "Stremio", ExploreMode.movies to LocalHomeCatalogName.current, ExploreMode.anime to "Anime")
+    val focus = selectedFocus ?: remember { FocusRequester() }
     val television = usesTelevisionLayout()
-    LaunchedEffect(selected, television) {
-        if (television) focus.requestFocus()
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    var initialized by remember(selected) { mutableStateOf(false) }
+    LaunchedEffect(selected, television, windowFocused) {
+        if (television && windowFocused && !initialized) {
+            withFrameNanos { }
+            initialized = focus.requestFocus()
+        }
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.forEach { (mode, name) ->
-            CatalogChoiceChip(mode == selected, { select(mode) }, label = { Text(name) },
-                modifier = if (mode == selected) Modifier.focusRequester(focus) else Modifier)
+            CatalogChoiceChip(mode == selected, { select(mode) }, label = { Text(name, Modifier.widthIn(max = 112.dp), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                modifier = Modifier
+                    .then(if (mode == selected) Modifier.focusRequester(focus) else Modifier)
+                    .then(if (television && filterFocus != null) Modifier.focusProperties { down = filterFocus } else Modifier))
         }
     }
 }

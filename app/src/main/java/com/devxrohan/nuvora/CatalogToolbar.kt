@@ -7,9 +7,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -24,12 +30,15 @@ import androidx.core.view.WindowCompat
 
 private const val WordmarkAspectRatio = 600f / 180f
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CatalogBrowseFrame(
     listState: LazyListState,
     heroAtTop: Boolean,
     title: String? = if (BuildConfig.CATALOG_PREVIEW == "picker") null else appStringResource(R.string.nuvora_explore),
     actions: @Composable () -> Unit,
+    refreshing: Boolean = false,
+    refresh: (() -> Unit)? = null,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     if (usesTelevisionLayout()) {
@@ -51,9 +60,18 @@ internal fun CatalogBrowseFrame(
             }
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    val refreshState = rememberPullToRefreshState()
+    Box(Modifier.fillMaxSize().then(if (refresh == null) Modifier else
+        Modifier.pullToRefresh(isRefreshing = refreshing, state = refreshState, onRefresh = refresh))) {
         content(if (heroAtTop) 0.dp else inset + 56.dp)
         CatalogToolbar(solid = !heroAtTop, scrollShade = scrollShade, title = title, actions = actions)
+        if (refresh != null) PullToRefreshDefaults.LoadingIndicator(
+            isRefreshing = refreshing,
+            state = refreshState,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = inset),
+        )
     }
 }
 
@@ -121,7 +139,7 @@ internal fun MissingCatalogHero() {
 @Composable
 internal fun CatalogSelector(label: String, open: () -> Unit) {
     Surface(
-        onClick = open, shape = CircleShape, modifier = Modifier.widthIn(max = 152.dp)
+        onClick = open, shape = CircleShape, modifier = Modifier.widthIn(max = 132.dp)
             .heightIn(min = 44.dp).tvFocusHighlight(),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .88f),
         contentColor = LocalContentColor.current,
@@ -134,36 +152,47 @@ internal fun CatalogSelector(label: String, open: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ExploreCatalogSelector(mode: ExploreMode, pick: (ExploreMode) -> Unit, filters: (@Composable () -> Unit)? = null) {
+internal fun ExploreCatalogSelector(
+    mode: ExploreMode, pick: (ExploreMode) -> Unit, catalogName: String? = null, filters: (@Composable () -> Unit)? = null,
+) {
     var choosing by remember { mutableStateOf(false) }
     val sourcePicker = LocalHomeSourcePicker.current
     fun setChoosing(open: Boolean) {
         if (sourcePicker != null) sourcePicker.setOpen(open) else choosing = open
     }
-    val choices = previewCatalogs
+    val homeCatalogName = LocalHomeCatalogName.current
+    val choices = previewCatalogs.map { (option, name) ->
+        option to if (option == ExploreMode.movies) homeCatalogName else name
+    }
     val providers = LocalPreviewProviderHome.current
-    CatalogSelector(choices.first { it.first == mode }.second) { setChoosing(true) }
+    CatalogSelector(catalogName ?: choices.first { it.first == mode }.second) { setChoosing(true) }
     if (!(sourcePicker?.open ?: choosing)) return
+    val remote = usesTelevisionLayout()
+    val sourceFocus = remember { FocusRequester() }
+    val filterFocus = remember { FocusRequester() }
     val content: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sourcePicker != null) HomeSourceTabs(mode, sourcePicker.select)
+            if (sourcePicker != null) HomeSourceTabs(mode, sourcePicker.select, sourceFocus, filterFocus.takeIf { filters != null })
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (providers != null) CatalogChoiceChip(false, { choosing = false; providers() },
                     label = { Text("Providers") })
                 choices.forEach { (option, name) ->
                     CatalogChoiceChip(option == mode, onClick = {
                         if (option != mode) { choosing = false; pick(option) }
-                    }, label = { Text(name) }, modifier = Modifier.tvFocusHighlight())
+                    }, label = { Text(name) })
                 }
             }
             if (filters != null) {
                 HorizontalDivider()
-                filters()
+                val entry = if (remote && sourcePicker != null) {
+                    Modifier.focusRequester(filterFocus).focusProperties { up = sourceFocus }
+                } else Modifier
+                CompositionLocalProvider(LocalCatalogFilterEntry provides entry) { filters() }
             }
         }
     }
     val title = appStringResource(if (sourcePicker != null) R.string.app_text_select_provider else R.string.app_text_explore_catalog)
-    if (usesTelevisionLayout()) AlertDialog(onDismissRequest = { setChoosing(false) }, title = { Text(title) },
+    if (remote) AlertDialog(onDismissRequest = { setChoosing(false) }, title = { Text(title) },
         text = content, confirmButton = { DialogActionButton(onClick = { setChoosing(false) }) { Text(appStringResource(R.string.ui_setup_done)) } })
     else ModalBottomSheet(onDismissRequest = { setChoosing(false) },
         sheetState = sourcePicker?.sheetState ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
