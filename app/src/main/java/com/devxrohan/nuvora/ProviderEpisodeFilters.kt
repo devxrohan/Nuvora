@@ -41,7 +41,7 @@ internal fun ProviderEpisodeFilters(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         var seasonMenu by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { seasonMenu = true }, modifier = Modifier.tvFocusHighlight()) {
+        OutlinedButton(onClick = { seasonMenu = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
             Text(seasonName)
             Spacer(Modifier.width(6.dp))
             Icon(painterResource(R.drawable.ic_action_chevron), null)
@@ -49,9 +49,9 @@ internal fun ProviderEpisodeFilters(
         if (seasonMenu) ChoiceDialog(appStringResource(R.string.ui_season), seasons.map { it.first.toString() to it.second },
             selectedSeason.toString(), close = { seasonMenu = false }) { choice -> choice.toIntOrNull()?.let(chooseSeason) }
         currentRange?.let { label ->
-            OutlinedButton(onClick = chooseRange, modifier = Modifier.tvFocusHighlight()) { Text(label) }
+            OutlinedButton(onClick = chooseRange, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(label) }
         }
-        OutlinedButton(onClick = reverse, modifier = Modifier.tvFocusHighlight()) {
+        OutlinedButton(onClick = reverse, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
             Text(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
         }
         if (dub != null) {

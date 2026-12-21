@@ -1,6 +1,8 @@
 package com.devxrohan.nuvora
 
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -47,12 +50,22 @@ internal fun DetailPlaybackChoices() {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val audio = audioOptions.firstOrNull { it.first == settings.audioLanguage }?.second ?: "Auto"
         val qualityLabel = quality?.label?.substringBefore(" (") ?: "Per network"
+        val qualityBadge = when (quality) {
+            QualityPreference.q360 -> "360"
+            QualityPreference.q480 -> "SD"
+            QualityPreference.q720 -> "HD"
+            QualityPreference.q1080 -> "FHD"
+            QualityPreference.q4k -> null
+            else -> "Auto"
+        }
         if (usesTelevisionLayout()) {
-            DetailChoiceButton(R.drawable.ic_video_quality, "Quality", qualityLabel) { choice = "Quality" }
+            DetailChoiceButton(R.drawable.ic_video_quality.takeIf { quality == QualityPreference.q4k },
+                "Quality", qualityLabel, badge = qualityBadge) { choice = "Quality" }
             DetailChoiceButton(R.drawable.ic_player_audio, "Audio", audio) { choice = "Audio" }
         } else {
             DetailChoiceButton(R.drawable.ic_player_audio, "Audio", audio) { choice = "Audio" }
-            DetailChoiceButton(R.drawable.ic_video_quality, "Quality", qualityLabel) { choice = "Quality" }
+            DetailChoiceButton(R.drawable.ic_video_quality.takeIf { quality == QualityPreference.q4k },
+                "Quality", qualityLabel, badge = qualityBadge) { choice = "Quality" }
         }
     }
     when (choice) {
@@ -65,10 +78,18 @@ internal fun DetailPlaybackChoices() {
 }
 
 @Composable
-private fun DetailChoiceButton(icon: Int, title: String?, label: String, selected: Boolean = false, open: () -> Unit) {
+private fun DetailChoiceButton(icon: Int?, title: String?, label: String, selected: Boolean = false,
+    badge: String? = null, open: () -> Unit,
+) {
     CatalogChoiceButton(open, Modifier.widthIn(max = 142.dp), selected = selected) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), title, Modifier.size(16.dp))
+            if (icon != null) Icon(painterResource(icon), title, Modifier.size(16.dp))
+            if (badge != null) Surface(shape = MaterialTheme.shapes.extraSmall,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                Text(badge, Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -78,30 +99,35 @@ private fun DetailChoiceButton(icon: Int, title: String?, label: String, selecte
 internal fun TelevisionDetailActions(
     saved: Boolean, toggleSaved: () -> Unit, play: (() -> Unit)? = null, resume: HistoryItem? = null,
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-        itemVerticalAlignment = Alignment.CenterVertically) {
+    val navigation = LocalTelevisionDetailFocus.current
+    FlowRow(
+        modifier = Modifier.onFocusChanged { navigation?.actionsFocused = it.hasFocus }.focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         if (play != null) {
             val focus = remember { FocusRequester() }
-            val navigation = LocalTelevisionDetailFocus.current
             DisposableEffect(navigation, focus) {
                 navigation?.play = focus
                 onDispose {
                     navigation?.let {
                         if (it.play === focus) {
                             it.play = null
-                            it.playFocused = false
                         }
                     }
                 }
             }
-            LaunchedEffect(focus) {
-                if (navigation?.restoreEpisode != null) return@LaunchedEffect
+            val windowFocused = LocalWindowInfo.current.isWindowFocused
+            var initialFocusApplied by remember { mutableStateOf(false) }
+            LaunchedEffect(focus, windowFocused) {
+                if (!windowFocused || initialFocusApplied || navigation?.playEntryApplied == true ||
+                    navigation?.restoreEpisode != null) return@LaunchedEffect
                 withFrameNanos { }
-                focus.requestFocus()
+                initialFocusApplied = focus.requestFocus()
+                if (initialFocusApplied) navigation?.playEntryApplied = true
             }
             DetailPlayButton(resume, Modifier.focusRequester(focus)
-                .focusProperties { navigation?.let { up = it.back } }
-                .onFocusChanged { navigation?.playFocused = it.isFocused }, play)
+                .focusProperties { navigation?.let { up = it.back } }, play)
         }
         DetailPlaybackChoices()
         DetailChoiceButton(if (saved) R.drawable.ic_action_check else R.drawable.ic_action_watchlist,

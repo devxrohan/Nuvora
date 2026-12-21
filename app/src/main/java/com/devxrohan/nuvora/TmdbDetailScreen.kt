@@ -6,8 +6,8 @@ import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
@@ -43,12 +43,13 @@ internal fun TmdbDetailDialog(
     requestDownload: (TmdbTitle, TmdbEpisodeSelection?) -> Unit,
     providers: List<ProviderRef>,
     providerCatalog: ProviderCatalog,
-    nuvioOnly: Boolean,
     openProvider: (ProviderTitle) -> Unit,
     foreground: Boolean = true,
     openRecommendation: (TmdbTitle) -> Unit,
     play: (MediaItem, StreamResult) -> Unit,
     close: () -> Unit,
+    discovery: DetailDiscovery? = null,
+    showSourceDiscovery: Boolean = true,
 ) {
     val language = settings.exploreLanguage
     val downloadEntries = rememberDownloadEntries(downloads)
@@ -132,6 +133,7 @@ internal fun TmdbDetailDialog(
         ?: if (ascending) 0 else (rangeCount - 1).coerceAtLeast(0)
     val rangeStart = rangeIndex * TmdbEpisodeRangeSize
     val range = activeEpisodes?.let { it.subList(rangeStart, minOf(rangeStart + TmdbEpisodeRangeSize, it.size)) }
+    var selectedEpisodeNumber by rememberSaveable(current.key, seasonNumber) { mutableStateOf<Int?>(null) }
     var pickingSeason by remember(current.key) { mutableStateOf(false) }
     var pickingRange by remember(current.key, seasonNumber) { mutableStateOf(false) }
     DetailsScreenDialog(close) {
@@ -192,8 +194,21 @@ internal fun TmdbDetailDialog(
                     }
                 }
             }
-            if (!nuvioOnly && providers.isNotEmpty()) item(key = "provider-matches") {
-                Box(Modifier.padding(horizontal = inset)) { TmdbProviderMatches(providerMatches, catalog, providerCatalog, openProvider) }
+            if (showSourceDiscovery) item(key = "provider-matches") {
+                Box(Modifier.padding(horizontal = inset)) { TmdbProviderMatches(providerMatches, catalog, providerCatalog, providers.isNotEmpty(), openProvider) }
+            }
+            if (showSourceDiscovery && discovery != null) item(key = "cross-catalog-sources") {
+                val sourceItem = current.toMediaItem().copy(kind = if (series) MediaKind.series else MediaKind.movie, episodes = if (series && activeSeason != null) {
+                    activeEpisodes.orEmpty().map { catalogSourceEpisode(activeSeason, it) }
+                } else emptyList())
+                Box(Modifier.padding(horizontal = inset)) {
+                    TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber, initialEpisode = selectedEpisodeNumber,
+                        seasons = seasons.map(TmdbSeason::number), foreground = foreground, catalogEpisodes = { number ->
+                            val target = seasons.firstOrNull { it.number == number }
+                            if (current.anilist || target == null) emptyList()
+                            else catalog.episodes(current, number, settings.tmdbKey, language).map { catalogSourceEpisode(target, it) }
+                        })
+                }
             }
             if (!television && showActions) item(key = "primary-actions", contentType = "actions") { primaryActions() }
         }, episodes = {
@@ -201,11 +216,11 @@ internal fun TmdbDetailDialog(
                 item(key = "season-episodes", contentType = "episode-filters") {
                     FlowRow(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { pickingSeason = true }, modifier = Modifier.tvFocusHighlight()) {
+                        OutlinedButton(onClick = { pickingSeason = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                             Text(activeSeason.name)
                         }
                         if (rangeCount > 1 && range != null) {
-                            OutlinedButton(onClick = { pickingRange = true }, modifier = Modifier.tvFocusHighlight()) {
+                            OutlinedButton(onClick = { pickingRange = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                                 Text(tmdbEpisodeRangeLabel(range.first().number, range.last().number))
                             }
                         }
@@ -219,7 +234,7 @@ internal fun TmdbDetailDialog(
                 }
                 when {
                     episodeLoadFailed -> item {
-                        TextButton(onClick = { episodeRetry++ }, modifier = Modifier.padding(horizontal = inset).tvFocusHighlight()) {
+                        TextButton(onClick = { episodeRetry++ }, modifier = Modifier.padding(horizontal = inset).tvFocusHighlight(verticalInset = 4.dp)) {
                             Text(appStringResource(R.string.app_text_couldn_t_load_episodes_retry))
                         }
                     }
@@ -233,6 +248,7 @@ internal fun TmdbDetailDialog(
                         play = {
                             selectSeason(activeSeason.number)
                             chooseRange(rangeIndex)
+                            selectedEpisodeNumber = it.episode.number
                             saveEpisodeScroll()
                             requestPlayback(current, it, details?.logo)
                         },
@@ -340,12 +356,12 @@ private fun LazyListScope.tmdbEpisodeRows(
     }
 }
 
-private data class TmdbMatches(
+internal data class TmdbMatches(
     val loading: Boolean, val titles: List<ProviderTitle>, val searched: Boolean, val find: () -> Unit,
 )
 
 @Composable
-private fun rememberTmdbProviderMatches(
+internal fun rememberTmdbProviderMatches(
     title: TmdbTitle,
     providers: List<ProviderRef>,
     providerCatalog: ProviderCatalog,
@@ -387,12 +403,15 @@ private fun rememberTmdbProviderMatches(
 }
 
 @Composable
-private fun TmdbProviderMatches(
-    matches: TmdbMatches, artwork: TmdbService, catalog: ProviderCatalog, openProvider: (ProviderTitle) -> Unit,
+internal fun TmdbProviderMatches(
+    matches: TmdbMatches, artwork: TmdbService, catalog: ProviderCatalog, available: Boolean,
+    openProvider: (ProviderTitle) -> Unit,
 ) {
     val results = matches.titles
-    SourceSectionCard("Find in providers", results.size.takeIf { it > 0 }?.toString()) {
-        if (results.isNotEmpty()) {
+    SourceSectionCard(appStringResource(R.string.source_discovery_find_providers), results.size.takeIf { it > 0 }?.toString(), collapsible = true) {
+        if (!available) {
+            Text(appStringResource(R.string.catalog_no_cloudstream_providers), style = MaterialTheme.typography.bodyMedium)
+        } else if (results.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(results, key = ProviderTitle::key) { result ->
                     Box {
@@ -412,12 +431,18 @@ private fun TmdbProviderMatches(
                     }
                 }
             }
-        } else if (!matches.loading) {
-            if (matches.searched) Text("No results found")
-            OutlinedButton(onClick = matches.find, modifier = Modifier.tvFocusHighlight()) {
-                Text(if (matches.searched) appStringResource(R.string.setup_retry) else "Find in providers")
-            }
+        } else {
+            if (matches.searched && !matches.loading) Text(appStringResource(R.string.app_text_no_results))
+            DiscoveryActionButton(
+                label = appStringResource(when {
+                    matches.loading -> R.string.source_discovery_finding_providers
+                    matches.searched -> R.string.setup_retry
+                    else -> R.string.source_discovery_find_providers
+                }),
+                refresh = matches.searched,
+                loading = matches.loading,
+                onClick = matches.find,
+            )
         }
-        if (matches.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }

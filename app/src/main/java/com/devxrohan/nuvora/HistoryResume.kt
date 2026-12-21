@@ -37,7 +37,7 @@ internal fun HistoryItem.parentItem(): MediaItem {
         suffix != null && media.title.endsWith(suffix) -> media.title.removeSuffix(suffix)
         else -> media.title.substringBeforeLast(" · ")
     }
-    return media.copy(url = media.parentPlaybackUrl, title = display,
+    return media.copy(url = media.parentPlaybackUrl, title = playbackDisplayTitle(media.copy(title = display)),
         playbackEpisode = null, playbackSeason = null, playbackParentUrl = null)
 }
 

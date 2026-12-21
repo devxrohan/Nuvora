@@ -104,7 +104,7 @@ internal fun DetailPlayButton(resume: HistoryItem? = null, modifier: Modifier = 
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(appStringResource(if (resume != null) R.string.ui_action_resume else R.string.ui_home_play))
-            if (resume?.episode != null) {
+            if (resume?.episode != null && resume.item.kind != MediaKind.movie) {
                 val episode = episodeDisplayTag(resume.season, resume.episode)
                 Text(listOfNotNull(episode, resume.episodeTitle?.takeIf(String::isNotBlank)).joinToString(" · "),
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)

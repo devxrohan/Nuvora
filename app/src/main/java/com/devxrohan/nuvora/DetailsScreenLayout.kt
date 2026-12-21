@@ -2,6 +2,9 @@ package com.devxrohan.nuvora
 
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +44,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -50,13 +55,16 @@ internal val LocalTvOverscan = compositionLocalOf { 0.dp }
 
 internal class TelevisionDetailFocus {
     val back = FocusRequester()
+    var playEntryApplied = false
+    var fallbackEntryApplied = false
     var play by mutableStateOf<FocusRequester?>(null)
-    var playFocused by mutableStateOf(false)
+    var actionsFocused by mutableStateOf(false)
     var restoreEpisode by mutableStateOf<String?>(null)
     var rememberEpisode: (String) -> Unit = {}
 }
 
 internal val LocalTelevisionDetailFocus = compositionLocalOf<TelevisionDetailFocus?> { null }
+private val LocalDetailClose = compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 internal fun rememberTelevisionDetailFocus(television: Boolean): TelevisionDetailFocus? {
@@ -75,6 +83,13 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
     val focus = rememberTelevisionDetailFocus(television)
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(focus, windowFocused) {
+            if (focus == null || !windowFocused || focus.fallbackEntryApplied || focus.restoreEpisode != null) return@LaunchedEffect
+            withFrameNanos { }
+            focus.fallbackEntryApplied = true
+            if (focus.play == null) runCatching { focus.back.requestFocus() }
+        }
         val useDarkIcons = MaterialTheme.colorScheme.background != Color.Black
         SideEffect {
             (view.parent as? DialogWindowProvider)?.window?.let {
@@ -88,19 +103,11 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
             true
         }, color = MaterialTheme.colorScheme.background) {
             Box(Modifier.pageEntrance(Unit)) {
-                CompositionLocalProvider(LocalTelevisionDetailFocus provides focus) {
+                CompositionLocalProvider(LocalTelevisionDetailFocus provides focus, LocalDetailClose provides close) {
                     BoxWithConstraints(Modifier.fillMaxSize().then(if (television) Modifier else Modifier.safeDrawingPadding()),
                         content = content)
                 }
-                if (focus != null) {
-                    IconButton(onClick = close, modifier = Modifier.align(Alignment.TopStart)
-                        .padding(LocalTvOverscan.current).padding(start = 24.dp, top = 10.dp)
-                        .focusRequester(focus.back).focusProperties { focus.play?.let { down = it } }.tvIconFocus(),
-                        colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = .45f),
-                            contentColor = Color.White)) {
-                        Icon(painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous))
-                    }
-                } else Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                if (!television) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
                     .background(MaterialTheme.colorScheme.surfaceContainer))
             }
         }
@@ -215,6 +222,17 @@ private fun TelevisionDetailHero(
             verticalArrangement = Arrangement.Bottom) {
             heading()
         }
+        val navigation = LocalTelevisionDetailFocus.current
+        val close = LocalDetailClose.current
+        if (navigation != null && close != null) {
+            IconButton(onClick = close, modifier = Modifier.align(Alignment.TopStart)
+                .padding(LocalTvOverscan.current).padding(start = 24.dp, top = 10.dp)
+                .focusRequester(navigation.back).focusProperties { navigation.play?.let { down = it } }.tvIconFocus(),
+                colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = .45f),
+                    contentColor = Color.White)) {
+                Icon(painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous))
+            }
+        }
     }
 }
 
@@ -234,6 +252,7 @@ internal fun rememberEpisodeScrollRestore(state: LazyListState, ready: Boolean):
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DetailContentLayout(
     state: LazyListState = rememberLazyListState(),
@@ -242,16 +261,33 @@ internal fun DetailContentLayout(
     episodes: LazyListScope.() -> Unit = {},
     related: LazyListScope.() -> Unit = {},
 ) {
-    val playFocused = LocalTelevisionDetailFocus.current?.playFocused == true
-    LaunchedEffect(state, playFocused) {
-        if (playFocused && (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0)) {
+    val actionsFocused = LocalTelevisionDetailFocus.current?.actionsFocused == true
+    LaunchedEffect(state, actionsFocused) {
+        if (actionsFocused && (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0)) {
             state.requestScrollToItem(0)
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing)) {
-        overview()
-        episodes()
-        related()
+    val defaultSpec = LocalBringIntoViewSpec.current
+    val television = usesTelevisionLayout()
+    val detailSpec = remember {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val end = offset + size
+                return when {
+                    offset >= 0f && end <= containerSize -> 0f
+                    offset <= 0f && end >= containerSize -> 0f
+                    kotlin.math.abs(offset) < kotlin.math.abs(end - containerSize) -> offset
+                    else -> end - containerSize
+                }
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides if (television) detailSpec else defaultSpec) {
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing)) {
+            overview()
+            episodes()
+            related()
+        }
     }
 }
