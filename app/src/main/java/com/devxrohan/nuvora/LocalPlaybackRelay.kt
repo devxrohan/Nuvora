@@ -54,7 +54,7 @@ internal class LocalPlaybackRelay(context: android.content.Context, stream: Stre
 
         private fun cachedClient(context: android.content.Context): okhttp3.OkHttpClient =
             sharedSegmentClient ?: synchronized(this) {
-                sharedSegmentClient ?: mediaSegmentClient(java.io.File(context.cacheDir, "playback-segments"))
+                sharedSegmentClient ?: mediaSegmentClient(java.io.File(context.cacheDir, "playback-segments"), cacheBytes = AppCacheLimits.inUse(context).relayBytes)
                     .also { sharedSegmentClient = it }
             }
     }

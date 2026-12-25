@@ -17,7 +17,7 @@ internal fun ExpandableText(text: String, modifier: Modifier = Modifier, collaps
         Text(text, maxLines = if (expanded) Int.MAX_VALUE else collapsedLines, overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow })
         if (truncated || expanded) TextButton(onClick = { expanded = !expanded }) {
-            Text(if (expanded) "Show less" else "Show more")
+            ActionLabel(if (expanded) appTranslatedText("Show less") else appTranslatedText("Show more"))
         }
     }
 }

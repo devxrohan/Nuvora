@@ -12,7 +12,7 @@ internal data class SubtitleCue(
 )
 
 internal class SubtitleTimeline(cues: List<SubtitleCue>) {
-    private val ordered = cues.sortedBy(SubtitleCue::startMs)
+    internal val ordered = cues.sortedBy(SubtitleCue::startMs)
     private val reach = LongArray(ordered.size)
     init {
         var end = 0L

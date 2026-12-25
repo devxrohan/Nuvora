@@ -18,7 +18,10 @@ internal fun wantsImmersiveMode(playerOpen: Boolean, television: Boolean, fullSc
 internal fun ActivityImmersiveMode(enabled: Boolean) {
     if (!enabled) return
     val view = LocalView.current
-    val window = view.context.findActivity()?.window ?: return
+    val activity = view.context.findActivity() ?: return
+    LocalConfiguration.current
+    if (activity.isInMultiWindowMode) return
+    val window = activity.window
     DisposableEffect(window, view) {
         val controller = WindowCompat.getInsetsController(window, view)
         val behavior = controller.systemBarsBehavior
@@ -41,7 +44,9 @@ internal fun ActivityImmersiveMode(enabled: Boolean) {
 internal fun PlaybackLandscapeReady(active: Boolean, television: Boolean): Boolean {
     if (!active || television) return true
     val activity = LocalView.current.context.findActivity() ?: return true
-    val orientation = LocalConfiguration.current.orientation
+    val configuration = LocalConfiguration.current
+    if (activity.isInMultiWindowMode) return true
+    val orientation = configuration.orientation
     DisposableEffect(activity) {
         val previous = activity.requestedOrientation
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

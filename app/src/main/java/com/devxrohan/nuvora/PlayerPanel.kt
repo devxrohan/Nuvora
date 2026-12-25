@@ -78,17 +78,14 @@ internal fun PlayerSidePanel(
     onApplySubtitleUri: (Uri) -> Unit,
     onStepAudioDelay: (Long?) -> Unit,
     onStepSubtitleDelay: (Long?) -> Unit,
-    onPickEpisode: (MediaEpisode) -> Unit,
+    onPickEpisode: (MediaEpisode, List<MediaEpisode>) -> Unit,
     torrentInfo: TorrentPlaybackInfo?,
     torrentStatus: TorrentStatus?,
     onPickTorrentFile: (TorrentMediaFile) -> Unit,
     onClose: () -> Unit,
 ) {
     val currentEpisode = data.currentEpisode
-    val season = currentEpisode?.season ?: item.playbackSeason
-    val episodes = remember(data.episodes, season) {
-        data.episodes.filter { season == null || it.season == season }
-    }
+    val episodes = data.episodes
     val qualityLadder = data.qualityLadder
     val qualityPick = data.qualityPick
     var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
@@ -177,8 +174,7 @@ internal fun PlayerSidePanel(
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .46f)))
         }
         val side = remote || episodePanel
-        val panelWidth = if (remote) maxOf(maxWidth * .62f, 380.dp).coerceAtMost(maxWidth)
-            else (maxWidth * .45f).coerceIn(minOf(240.dp, maxWidth), minOf(360.dp, maxWidth))
+        val panelWidth = playerDrawerWidth(maxWidth, remote)
         if (side) {
             Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(maxWidth - panelWidth)
                 .focusProperties { canFocus = false }.clickable(onClickLabel = appStringResource(R.string.app_text_close_options), onClick = onClose))
@@ -313,7 +309,7 @@ internal fun PlayerSidePanel(
                                 )
                                 ListItem(
                                     headlineContent = { Text(appStringResource(R.string.app_text_subtitle_style), color = Color.White) },
-                                    supportingContent = { Text("Size ${settings.subtitleSize} · Raise ${(settings.subtitleRaise * 100).toInt()}%", color = Color.White.copy(alpha = 0.7f)) },
+                                    supportingContent = { Text(appTranslatedFormat("Size %1\$s · Raise %2\$s%%", settings.subtitleSize, (settings.subtitleRaise * 100).toInt()), color = Color.White.copy(alpha = 0.7f)) },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     modifier = Modifier.focusRequester(styleFocus).tvFocusHighlight(panelRowShape).clickable { subPage = SubtitleSubPage.Style },
                                 )
@@ -330,6 +326,8 @@ internal fun PlayerSidePanel(
                         PlayerPanelTab.Episodes -> PlayerEpisodesTab(
                             episodes, currentEpisode, item, artwork, episodeProgress,
                             focusCurrent = initialTab == PlayerPanelTab.Episodes,
+                            catalogSettings = settings,
+                            currentDurationMs = playbackState.duration,
                             onPick = onPickEpisode,
                         )
                     }
@@ -404,7 +402,7 @@ private fun SubtitleOnlineSearchView(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { runSearch() }),
             trailingIcon = {
-                TextButton(onClick = ::runSearch, enabled = !loading) { Text(appStringResource(R.string.nuvora_search)) }
+                TextButton(onClick = ::runSearch, enabled = !loading) { ActionLabel(appStringResource(R.string.nuvora_search)) }
             },
             modifier = Modifier.fillMaxWidth().remoteTextField(),
         )
@@ -413,12 +411,12 @@ private fun SubtitleOnlineSearchView(
                 CatalogChoiceChip(
                     selected = settings.subtitleLanguage == code,
                     onClick = { settingsRepository.setSubtitleLanguage(code) },
-                    label = { Text(name) },
+                    label = { ActionLabel(name) },
                 )
             }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = Color(0xFFEF9A9A)) }
+        error?.let { Text(appTranslatedText(it), color = Color(0xFFEF9A9A)) }
         val list = results
         if (list != null && list.isEmpty() && !loading) {
             Text(appStringResource(R.string.app_text_no_subtitles_found), color = Color.White.copy(alpha = 0.7f))
@@ -471,3 +469,8 @@ private fun QualityRow(label: String, selected: Boolean, open: () -> Unit) {
         modifier = Modifier.tvFocusHighlight(MaterialTheme.shapes.small).clickable(onClick = open),
     )
 }
+
+internal fun playerDrawerWidth(width: androidx.compose.ui.unit.Dp, television: Boolean): androidx.compose.ui.unit.Dp =
+    if (width < 480.dp) width
+    else if (television) maxOf(width * .62f, 380.dp).coerceAtMost(width)
+    else (width * .45f).coerceIn(minOf(240.dp, width), minOf(360.dp, width))

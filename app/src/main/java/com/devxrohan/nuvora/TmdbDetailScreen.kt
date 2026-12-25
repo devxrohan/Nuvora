@@ -41,6 +41,7 @@ internal fun TmdbDetailDialog(
     requestPlayback: (TmdbTitle, TmdbEpisodeSelection?, String?) -> Unit,
     requestResume: (TmdbTitle, HistoryItem) -> Unit,
     requestDownload: (TmdbTitle, TmdbEpisodeSelection?) -> Unit,
+    requestSeasonDownload: ((TmdbTitle, List<TmdbEpisodeSelection>) -> Unit)? = null,
     providers: List<ProviderRef>,
     providerCatalog: ProviderCatalog,
     openProvider: (ProviderTitle) -> Unit,
@@ -49,10 +50,12 @@ internal fun TmdbDetailDialog(
     play: (MediaItem, StreamResult) -> Unit,
     close: () -> Unit,
     discovery: DetailDiscovery? = null,
+    discoveryResume: HistoryItem? = null,
     showSourceDiscovery: Boolean = true,
 ) {
     val language = settings.exploreLanguage
     val downloadEntries = rememberDownloadEntries(downloads)
+    var seasonDownloadConfirm by remember { mutableStateOf(false) }
     var progressId by remember(title.key) { mutableStateOf<Long?>(null) }
     var manageId by remember(title.key) { mutableStateOf<Long?>(null) }
     var retry by remember(title.key) { mutableIntStateOf(0) }
@@ -119,6 +122,15 @@ internal fun TmdbDetailDialog(
         }
     }
     val activeEpisodes = inlineEpisodes ?: loadedEpisodes
+    val episodeRatings by produceState<Map<Int, Double>>(emptyMap(), current.key, seasonNumber, settings.tmdbKey, foreground) {
+        value = emptyMap()
+        if (!foreground || seasonNumber == null || current.anilist || !hasTmdbCatalog(settings.tmdbKey)) return@produceState
+        try {
+            value = catalog.episodeImdbRatings(current, seasonNumber, settings.tmdbKey, language)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) { }
+    }
     val saveEpisodeScroll = rememberEpisodeScrollRestore(detailList, !activeEpisodes.isNullOrEmpty())
     val series = current.kind == "tv" && !current.searchContentType.equals("animemovie", ignoreCase = true)
     val (ascending, reverseOrder) = rememberEpisodeOrder()
@@ -140,7 +152,7 @@ internal fun TmdbDetailDialog(
         val wide = television || maxWidth >= tabletLayoutWidth
         val inset = if (wide) 32.dp else 16.dp
         Column(Modifier.fillMaxSize()) {
-        DetailNavigationBar(close, bookmarked) { bookmark(current, !bookmarked) }
+        DetailNavigationBar(close, bookmarked, current.toMediaItem()) { bookmark(current, !bookmarked) }
         val showActions = resumePlayback != null || !series || !current.anilist
         val primaryActions: @Composable () -> Unit = {
             Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,7 +163,7 @@ internal fun TmdbDetailDialog(
                     } else requestPlayback(current, null, details?.logo)
                 }
                 if (television) TelevisionDetailActions(bookmarked, { bookmark(current, !bookmarked) },
-                    play = playAction, resume = resumePlayback)
+                    play = playAction, resume = resumePlayback, releaseItem = current.toMediaItem())
                 else DetailPlayButton(resumePlayback, play = playAction)
                 if (!series) {
                     DetailWatchProgress(resumePlayback)
@@ -178,7 +190,7 @@ internal fun TmdbDetailDialog(
             }
             if (failure != null) item {
                 TextButton(onClick = { retry++ }) {
-                    Text(if (details == null) "$failure Retry" else "Some details are unavailable. Retry")
+                    ActionLabel(if (details == null) appStringResource(R.string.ui_label_500096828bcf, failure.orEmpty()) else appStringResource(R.string.app_text_couldn_t_load_titles_retry))
                 }
             }
             if (current.overview.isNotBlank()) item {
@@ -202,7 +214,7 @@ internal fun TmdbDetailDialog(
                     activeEpisodes.orEmpty().map { catalogSourceEpisode(activeSeason, it) }
                 } else emptyList())
                 Box(Modifier.padding(horizontal = inset)) {
-                    TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber, initialEpisode = selectedEpisodeNumber,
+                    TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber, initialEpisode = selectedEpisodeNumber, resume = discoveryResume,
                         seasons = seasons.map(TmdbSeason::number), foreground = foreground, catalogEpisodes = { number ->
                             val target = seasons.firstOrNull { it.number == number }
                             if (current.anilist || target == null) emptyList()
@@ -217,32 +229,37 @@ internal fun TmdbDetailDialog(
                     FlowRow(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { pickingSeason = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                            Text(activeSeason.name)
+                            ActionLabel(activeSeason.name)
                         }
                         if (rangeCount > 1 && range != null) {
                             OutlinedButton(onClick = { pickingRange = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                                Text(tmdbEpisodeRangeLabel(range.first().number, range.last().number))
+                                ActionLabel(tmdbEpisodeRangeLabel(range.first().number, range.last().number))
                             }
                         }
                         OutlinedButton(onClick = {
                             if (!range.isNullOrEmpty()) chooseRange(rangeIndex)
                             reverseOrder()
                         }, modifier = Modifier.tvFocusHighlight()) {
-                            Text(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
+                            ActionLabel(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
                         }
+                    }
+                }
+                if (requestSeasonDownload != null && !activeEpisodes.isNullOrEmpty()) item(key = "season-download") {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = inset), contentAlignment = Alignment.CenterEnd) {
+                        SeasonDownloadButton { seasonDownloadConfirm = true }
                     }
                 }
                 when {
                     episodeLoadFailed -> item {
                         TextButton(onClick = { episodeRetry++ }, modifier = Modifier.padding(horizontal = inset).tvFocusHighlight(verticalInset = 4.dp)) {
-                            Text(appStringResource(R.string.app_text_couldn_t_load_episodes_retry))
+                            ActionLabel(appStringResource(R.string.app_text_couldn_t_load_episodes_retry))
                         }
                     }
                     range == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = inset)) }
                     range.isEmpty() -> item {
                         Text(appStringResource(R.string.app_text_no_episodes_available_for_this_season), Modifier.padding(horizontal = inset))
                     }
-                    else -> tmdbEpisodeRows(current, activeSeason, if (ascending) range else range.asReversed(), catalog,
+                    else -> tmdbEpisodeRows(current, activeSeason, if (ascending) range else range.asReversed(), episodeRatings, catalog,
                         inset, downloadEntries, onProgress = { progressId = it.id }, onManage = { manageId = it.id },
                         watchHistory = { episode -> history.detailEpisodeHistory(savedProgressParents, activeSeason.number, episode) },
                         play = {
@@ -264,7 +281,7 @@ internal fun TmdbDetailDialog(
                     onClick = { relatedFailed = false; relatedRequested = true },
                     enabled = !relatedRequested,
                     modifier = Modifier.padding(horizontal = inset).tvFocusHighlight(),
-                ) { Text(appStringResource(when {
+                ) { ActionLabel(appStringResource(when {
                     relatedRequested -> R.string.ui_loading
                     relatedFailed -> R.string.setup_retry
                     else -> R.string.ui_load_related_titles
@@ -273,6 +290,16 @@ internal fun TmdbDetailDialog(
         })
         }
     }
+    if (seasonDownloadConfirm && requestSeasonDownload != null && activeSeason != null) AlertDialog(
+        onDismissRequest = { seasonDownloadConfirm = false },
+        title = { Text(appTranslatedFormat("Download %1\$s", activeSeason.name)) },
+        text = { Text(appTranslatedFormat("Find downloadable sources and queue up to %1\$s episodes.", minOf(activeEpisodes.orEmpty().size, 50))) },
+        confirmButton = { DialogActionButton(onClick = {
+            seasonDownloadConfirm = false
+            requestSeasonDownload(current, activeEpisodes.orEmpty().take(50).map { TmdbEpisodeSelection(activeSeason, it) })
+        }) { ActionLabel(appTranslatedText("Find and queue")) } },
+        dismissButton = { DialogActionButton(onClick = { seasonDownloadConfirm = false }) { ActionLabel(appTranslatedText("Cancel")) } },
+    )
     if (pickingSeason && activeSeason != null) {
         SeasonPicker(seasons, activeSeason.number, close = { pickingSeason = false }) { selectSeason(it.number) }
     }
@@ -322,7 +349,7 @@ private fun TmdbDetailHeading(title: TmdbTitle, details: TmdbDetails?, catalog: 
         }
         val metadata = mediaPresentationLabels(item, imdb, tags = 0) + listOfNotNull(details?.certification)
         Text(metadata.joinToString("  ·  "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        details?.director?.let { Text(if (title.kind == "movie") "Director · $it" else "Creator · $it") }
+        details?.director?.let { Text(if (title.kind == "movie") (appStringResource(R.string.ui_extra_director) + " · $it") else (appStringResource(R.string.ui_extra_creator) + " · $it")) }
     }
 }
 
@@ -333,6 +360,7 @@ private fun LazyListScope.tmdbEpisodeRows(
     title: TmdbTitle,
     season: TmdbSeason,
     episodes: List<TmdbEpisode>,
+    ratings: Map<Int, Double>,
     catalog: TmdbService,
     inset: androidx.compose.ui.unit.Dp,
     downloadEntries: List<DownloadEntry>,
@@ -346,7 +374,7 @@ private fun LazyListScope.tmdbEpisodeRows(
         val selection = TmdbEpisodeSelection(season, episode)
         val entry = downloadEntries.findForItem("${title.key}:S${season.number}E${episode.number}")
         Box(Modifier.padding(horizontal = inset)) {
-            DetailEpisodeRow("${episode.number}. ${episode.name}", episode.still, episode.runtime, catalog,
+            DetailEpisodeRow("${episode.number}. ${episode.name}" + (ratings[episode.number]?.let { " · IMDb $it" } ?: ""), episode.still, episode.runtime, catalog,
                 play = { play(selection) }, watchHistory = watchHistory(episode.number),
                 focusKey = "${season.number}:${episode.number}") {
                 DetailDownloadButton(entry, onStart = { download(selection) }, onManage = onManage,

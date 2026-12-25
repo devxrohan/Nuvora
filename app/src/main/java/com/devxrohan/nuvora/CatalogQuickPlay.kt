@@ -31,7 +31,8 @@ internal suspend fun resolveDirectPlayback(
         val available = getSources(playbackToken, episode)
             .filter { if (downloadOnly) it.isDownloadCandidate() else it.canPlayInApp() }
         val ranked = orderSources(available, preference, filter)
-        if (chooseSource) (ranked + available).distinctBy(StreamResult::sourceChoiceKey) else ranked
+        if (downloadOnly) orderDownloadSources(available, preference, filter)
+        else if (chooseSource) (ranked + available).distinctBy(StreamResult::sourceChoiceKey) else ranked
     }
     val source = saved ?: candidates.firstOrNull()?.takeIf { downloadOnly || chooseSource || it.hasDeclaredPlayableFormat() || it.playbackLicense() != null }
         ?: firstPlayableLink(candidates) ?: return null
@@ -126,6 +127,7 @@ internal suspend fun resolveNuvioQuickPlay(
     selectedEpisode: TmdbEpisodeSelection? = null,
     downloadOnly: Boolean = false,
     allowOffline: Boolean = true,
+    onDownloadSources: ((MediaItem, List<StreamResult>) -> Unit)? = null,
 ): PlaybackLaunch? {
     val apiKey = settings.nuvioTmdbKey
     val plugins = store.repositories.value.sourceScrapers(title.kind).sortedByDescending { store.sourceUsage(it.second.id) }
@@ -133,12 +135,15 @@ internal suspend fun resolveNuvioQuickPlay(
     val mapped = catalog.resolveNuvioTitle(title, apiKey) ?: return null
     val season = selectedEpisode?.season ?: if (mapped.kind == "tv") catalog.seasons(mapped, apiKey, settings.exploreLanguage)
         .let { it.firstOrNull { season -> season.number > 0 } ?: it.firstOrNull() ?: return null } else null
-    val episodes = season?.let { selected ->
-        catalog.episodes(mapped, selected.number, apiKey, settings.exploreLanguage).map { ep ->
-            MediaEpisode(ep.name, "${selected.number}:${ep.number}", selected.number, ep.number, ep.overview, ep.still,
-                emptyMap(), null, ep.runtime, ep.airDate, null, DubStatus.none, null, emptyList())
-        }
-    }.orEmpty()
+    suspend fun loadSeason(season: TmdbSeason): List<MediaEpisode> =
+        catalog.episodes(mapped, season.number, apiKey, settings.exploreLanguage).map { catalogSourceEpisode(season, it) }
+    val requested = selectedEpisode?.let { catalogSourceEpisode(it.season, it.episode) }
+    val episodes = when {
+        season == null -> emptyList()
+        requested == null -> loadSeason(season)
+        else -> catalog.cachedEpisodes(mapped, season.number, apiKey, settings.exploreLanguage)
+            ?.map { catalogSourceEpisode(season, it) }.orEmpty().ifEmpty { listOf(requested) }
+    }
     val details = catalog.cachedDetails(mapped, apiKey, settings.exploreLanguage)
         ?: catalog.cachedDetails(mapped, settings.tmdbKey, settings.exploreLanguage)
     val media = mapped.toMediaItem()
@@ -148,9 +153,8 @@ internal suspend fun resolveNuvioQuickPlay(
         imdbId = details?.title?.imdbId ?: media.imdbId,
         syncData = media.syncData + ("nuvoraDiscovery" to "nuvio"),
     )
-    val episode = if (selectedEpisode != null)
-        item.episodes.firstOrNull { it.episode == selectedEpisode.episode.number } ?: return null
-    else if (season != null) item.firstPlayableEpisode() ?: return null else null
+    val episode = requested?.let { exact -> episodes.firstOrNull { it.episode == exact.episode } ?: exact }
+        ?: if (season != null) item.firstPlayableEpisode() ?: return null else null
     suspend fun resolvePlugin(plugin: Pair<NuvioManifest, NuvioScraper>, selected: MediaEpisode?): List<StreamResult> {
         val (repo, scraper) = plugin
         try {
@@ -173,7 +177,12 @@ internal suspend fun resolveNuvioQuickPlay(
                 store.options(repo, scraper), apiKey, refresh = true)
         },
     ) { _, selected ->
-        if (downloadOnly || selected?.url != episode?.url) {
+        if (downloadOnly) {
+            val target = selected?.let { episodeMediaItem(item, it) } ?: item
+            scanNuvioSources(plugins, onProgress = { progress ->
+                onDownloadSources?.invoke(target, orderDownloadSources(progress.streams, preference, settings.qualityFilter))
+            }) { resolvePlugin(it, selected) }
+        } else if (selected?.url != episode?.url) {
             scanNuvioSources(plugins) { resolvePlugin(it, selected) }
         } else {
             val run = startProviderScan { emit ->
@@ -183,9 +192,13 @@ internal suspend fun resolveNuvioQuickPlay(
             run?.first() ?: firstPlayableProviderBatch(plugins, finished, workers = NUVIO_SCAN_WORKERS) { resolvePlugin(it, selected) }
         }
     }?.let { launch ->
-        if (episode == null || downloadOnly) launch else launch.copy(streamEpisodeSources = { target, emit ->
-            scanNuvioSources(plugins, onProgress = { emit(it.streams) }) { resolvePlugin(it, target) }
-        })
+        if (episode == null || downloadOnly) launch else launch.copy(
+            episodeListComplete = requested == null,
+            hydrateEpisodes = season?.takeIf { requested != null }?.let { selected -> { loadSeason(selected) } },
+            streamEpisodeSources = { target, emit ->
+                scanNuvioSources(plugins, onProgress = { emit(it.streams) }) { resolvePlugin(it, target) }
+            },
+        )
     }
     if (playback == null || downloadOnly || finished.size >= plugins.size || playback.stream.appLocalMedia) return playback
     continuous?.let { run ->

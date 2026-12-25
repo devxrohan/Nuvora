@@ -1,6 +1,8 @@
 package com.devxrohan.nuvora
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.selection.SelectionContainer
 import android.os.SystemClock
@@ -36,15 +38,15 @@ internal fun PlaybackVerificationDialog(notice: VerificationNotice, close: () ->
         onDismissRequest = close,
         title = { Text(appStringResource(R.string.app_text_provider_verification)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SelectionContainer { Text(notice.site) }
                 Text(when (notice.result) {
-                    VerificationResult.AwaitingUser -> "Complete verification with the provider, then check this source again."
-                    VerificationResult.Checking -> "Checking the selected source…"
-                    VerificationResult.StillRequired -> "The provider is still asking for verification."
-                    VerificationResult.Blocked -> "The provider denied access. Choose another source."
-                    VerificationResult.Unreachable -> "The source did not return playable media."
-                    VerificationResult.Ready -> "The source responded. Retrying playback…"
+                    VerificationResult.AwaitingUser -> appStringResource(R.string.ui_extra_verify_complete_check)
+                    VerificationResult.Checking -> appStringResource(R.string.app_text_checking_the_source)
+                    VerificationResult.StillRequired -> appStringResource(R.string.ui_extra_verify_still_required)
+                    VerificationResult.Blocked -> appStringResource(R.string.ui_extra_verify_access_denied)
+                    VerificationResult.Unreachable -> appStringResource(R.string.ui_extra_verify_no_media)
+                    VerificationResult.Ready -> appStringResource(R.string.ui_extra_verify_retry_playback)
                 })
                 if (checking) LinearProgressIndicator()
             }
@@ -52,7 +54,7 @@ internal fun PlaybackVerificationDialog(notice: VerificationNotice, close: () ->
         confirmButton = {
             val enabled = canCheck && !checking && notice.result !in setOf(VerificationResult.Blocked, VerificationResult.Ready)
             DialogActionButton(onClick = retry, enabled = enabled, modifier = Modifier.focusRequester(focus)) {
-                Text(appStringResource(R.string.app_text_check_source))
+                ActionLabel(appStringResource(R.string.app_text_check_source))
             }
             LaunchedEffect(tv, enabled) {
                 if (tv && enabled) {
@@ -61,6 +63,6 @@ internal fun PlaybackVerificationDialog(notice: VerificationNotice, close: () ->
                 }
             }
         },
-        dismissButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_close)) } },
+        dismissButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
     )
 }

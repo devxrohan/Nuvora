@@ -76,12 +76,21 @@ internal class AdaptivePlaybackEngine(
 ) {
     private val snapshot = MutableStateFlow(NativePlaybackState())
     val state = snapshot.asStateFlow()
+    private val detectedFrameRate = MutableStateFlow(0f)
+    val frameRate = detectedFrameRate.asStateFlow()
     private val container = FrameLayout(context)
     private var nativeSync: Job? = null
     private val nativeDelegate = lazy {
         NativeVlcPlayer(context, options, fit).also { player ->
             container.addView(player.view, 0, ViewGroup.LayoutParams(-1, -1))
-            nativeSync = scope.launch { player.state.collect { if (exo == null) snapshot.value = it } }
+            nativeSync = scope.launch {
+                player.state.collect { nativeState ->
+                    if (exo == null) {
+                        snapshot.value = nativeState
+                        detectedFrameRate.value = nativeState.frameRate
+                    }
+                }
+            }
         }
     }
     private val native by nativeDelegate
@@ -173,6 +182,8 @@ internal class AdaptivePlaybackEngine(
             releaseAdaptive()
             diagnostics?.engine(media3 = false)
             native.view.visibility = View.VISIBLE
+            native.setFit(baseVideoFit(fit))
+            applyForcedZoom(native.view)
             snapshot.value = NativePlaybackState(state = "opening")
             native.open(uri, headers, options, start, keepPicture, live, autoPlay)
             return
@@ -280,6 +291,7 @@ internal class AdaptivePlaybackEngine(
                     logDecoder()
                 }
                 override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                    detectedFrameRate.value = format.frameRate.takeIf { it.isFinite() && it > 0f } ?: 0f
                     log.format(format.width, format.height, format.frameRate, format.bitrate)
                     logDecoder()
                 }
@@ -305,12 +317,13 @@ internal class AdaptivePlaybackEngine(
         }
         val surface = PlayerView(context).apply {
             useController = false
-            resizeMode = fitMode(fit)
+            resizeMode = fitMode(baseVideoFit(fit))
             subtitleView?.applyCaptionStyle()
             player = engine
         }
         exoView = surface
         container.addView(surface, ViewGroup.LayoutParams(-1, -1))
+        applyForcedZoom(surface)
         // Keep PlayerView's cue listener, but lay captions out against the player viewport.
         surface.subtitleView?.let { subtitles ->
             (subtitles.parent as? ViewGroup)?.removeView(subtitles)
@@ -470,8 +483,15 @@ internal class AdaptivePlaybackEngine(
 
     suspend fun setFit(value: String) {
         fit = value
-        if (nativeDelegate.isInitialized()) native.setFit(value)
-        exoView?.resizeMode = fitMode(value)
+        val geometry = baseVideoFit(value)
+        if (nativeDelegate.isInitialized()) {
+            native.setFit(geometry)
+            applyForcedZoom(native.view)
+        }
+        exoView?.let { view ->
+            view.resizeMode = fitMode(geometry)
+            applyForcedZoom(view)
+        }
     }
 
     suspend fun setSpeed(value: Float) = exo?.setPlaybackSpeed(value) ?: native.setSpeed(value)
@@ -600,6 +620,7 @@ internal class AdaptivePlaybackEngine(
     }
 
     private fun releaseAdaptive() {
+        detectedFrameRate.value = 0f
         reportAdaptive?.invoke()
         reportAdaptive = null
         adaptiveHttpBytes = null
@@ -642,9 +663,17 @@ internal class AdaptivePlaybackEngine(
 
         @Synchronized
         private fun getCache(context: Context): SimpleCache? = sharedCache ?: runCatching {
-            SimpleCache(java.io.File(context.cacheDir, "adaptive-video"), LeastRecentlyUsedCacheEvictor(160L * 1024 * 1024),
+            SimpleCache(java.io.File(context.cacheDir, "adaptive-video"), LeastRecentlyUsedCacheEvictor(AppCacheLimits.inUse(context).media3Bytes),
                 StandaloneDatabaseProvider(context))
         }.getOrNull()?.also { sharedCache = it }
+    }
+
+    private fun baseVideoFit(value: String) = if (value == "force_zoom") "contain" else value
+
+    private fun applyForcedZoom(video: View) {
+        val scale = if (fit == "force_zoom") 1.34f else 1f
+        video.scaleX = scale
+        video.scaleY = scale
     }
 
     private fun fitMode(fit: String) = when (fit) {

@@ -47,6 +47,7 @@ internal class PendingPlayback(
     val resolve: suspend () -> PlaybackLaunch?,
     val returnToDetail: ((PlaybackLaunch) -> Unit)?,
     val chooseSource: Boolean = false,
+    val onCloseLinks: (() -> Unit)? = null,
 ) {
     var openedPlayer by mutableStateOf(false)
     var prepared by mutableStateOf<PlaybackLaunch?>(null)
@@ -107,6 +108,10 @@ internal class LinkPageSession {
         request.loadedAt = page.loadedAt
         request.resumeScan = page.partial
     }
+
+    fun cachedSources(key: LinkPageKey): PlaybackLaunch? = pages.get(key)?.takeIf {
+        android.os.SystemClock.elapsedRealtime() - it.loadedAt < 180_000L
+    }?.launch
 
     fun save(key: LinkPageKey, request: PendingPlayback) {
         val prepared = request.prepared ?: return
@@ -268,12 +273,12 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                             verticalAlignment = Alignment.CenterVertically) {
                             item {
                                 FilterChip(selectedProvider == null, onClick = { request.provider = null },
-                                    label = { Text("All providers") }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
+                                    label = { ActionLabel(appTranslatedText("All providers")) }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                             }
                             items(groups.keys.toList(), key = { it }) { key ->
                                 val first = groups.getValue(key).first()
                                 FilterChip(selectedProvider == key, onClick = { request.provider = key },
-                                    label = { Text(first.providerName) },
+                                    label = { ActionLabel(first.providerName) },
                                     leadingIcon = { ProviderBadge(first.providerName, providerIcon(first), artwork, Modifier.size(21.dp)) },
                                     modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                             }
@@ -308,8 +313,8 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
         if (failure) {
             Text(appStringResource(R.string.app_text_no_playable_link_found), color = Color.White)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = close, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_previous), color = Color.White) }
-                Button(onClick = { failure = false; attempt++ }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_retry)) }
+                OutlinedButton(onClick = close, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.setup_previous), color = Color.White) }
+                Button(onClick = { failure = false; attempt++ }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.setup_retry)) }
             }
         } else {
             PlaybackFindingProgress()
@@ -342,7 +347,7 @@ internal fun SkipFindingButton(skip: () -> Unit) {
     val remote = usesTelevisionLayout()
     LaunchedEffect(remote) { if (remote) skipFocus.requestFocus() }
     OutlinedButton(onClick = skip, modifier = Modifier.focusRequester(skipFocus).tvFocusHighlight(verticalInset = 4.dp)) {
-        Text(appStringResource(R.string.app_text_skip), color = Color.White)
+        ActionLabel(appStringResource(R.string.app_text_skip), color = Color.White)
     }
 }
 

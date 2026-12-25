@@ -91,11 +91,11 @@ internal fun PlayerSelectionDialog(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 item {
                                     FilterChip(providerFilter == null, onClick = { providerFilter = null },
-                                        label = { Text("All providers") }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
+                                        label = { ActionLabel(appTranslatedText("All providers")) }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                                 items(sourceGroups.keys.toList(), key = { it }) { provider ->
                                     FilterChip(providerFilter == provider, onClick = { providerFilter = provider },
-                                        label = { Text(sourceGroups.getValue(provider).first().providerName) },
+                                        label = { ActionLabel(sourceGroups.getValue(provider).first().providerName) },
                                         modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                             }
@@ -119,7 +119,7 @@ internal fun PlayerSelectionDialog(
                                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
                                 }
                                 if (onFindMoreSources != null) item {
-                                    DialogActionButton(onClick = onFindMoreSources) { Text(appStringResource(R.string.ui_nuvora_find_more_sources)) }
+                                    DialogActionButton(onClick = onFindMoreSources) { ActionLabel(appStringResource(R.string.ui_nuvora_find_more_sources)) }
                                 }
                             } else {
                                 item {
@@ -161,13 +161,13 @@ internal fun PlayerSelectionDialog(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         DialogActionButton(onClick = onOpenLocalSubtitle, modifier = Modifier.weight(1f),
                                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-                                            Text(appStringResource(R.string.app_text_load_subtitle_file),
+                                            ActionLabel(appStringResource(R.string.app_text_load_subtitle_file),
                                                 style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                         DialogActionButton(onClick = { showSubtitleSettings = true },
                                             modifier = Modifier.weight(1f).focusRequester(settingsButtonFocus),
                                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-                                            Text(appStringResource(R.string.app_text_subtitle_settings),
+                                            ActionLabel(appStringResource(R.string.app_text_subtitle_settings),
                                                 style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
@@ -175,7 +175,7 @@ internal fun PlayerSelectionDialog(
                                 item {
                                     DialogActionButton(onClick = onSearchSubtitles, modifier = Modifier.fillMaxWidth(),
                                         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-                                        Text(appStringResource(R.string.app_text_search_subtitles_online),
+                                        ActionLabel(appStringResource(R.string.app_text_search_subtitles_online),
                                             style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
@@ -189,8 +189,8 @@ internal fun PlayerSelectionDialog(
                     }
                 }
                 HorizontalDivider()
-                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DialogActionButton(onClick = onClose) { Text(appStringResource(R.string.nuvora_cancel)) }
+                ActionFlow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogActionButton(onClick = onClose) { ActionLabel(appStringResource(R.string.nuvora_cancel)) }
                     DialogActionButton(onClick = {
                         if (sourcesMode) {
                             val picked = sidecar
@@ -202,7 +202,7 @@ internal fun PlayerSelectionDialog(
                             if (audio >= 0 && audio != playbackState.audioTrack) onPickAudio(audio)
                             if (quality != data.qualityPick) onPickQuality(quality) else onClose()
                         }
-                    }, modifier = Modifier.focusRequester(initialFocus)) { Text(appStringResource(R.string.ui_sort_apply)) }
+                    }, modifier = Modifier.focusRequester(initialFocus)) { ActionLabel(appStringResource(R.string.ui_sort_apply)) }
                 }
             }
         }

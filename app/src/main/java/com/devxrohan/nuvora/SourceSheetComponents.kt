@@ -33,7 +33,7 @@ internal fun SourceSheetFilters(query: String, onQueryChange: (String) -> Unit, 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(query, onQueryChange, Modifier.fillMaxWidth().remoteTextField(),
             label = { Text(appStringResource(R.string.app_text_filter_sources)) }, singleLine = true)
-        CatalogChoiceChip(hdOnly, toggleHd, label = { Text(appStringResource(R.string.app_text_1080p_and_above)) })
+        CatalogChoiceChip(hdOnly, toggleHd, label = { ActionLabel(appStringResource(R.string.app_text_1080p_and_above)) })
     }
 }
 
@@ -52,9 +52,9 @@ internal fun SourceSheetRow(stream: StreamResult, play: () -> Unit, download: ()
         },
         trailingContent = {
             Row {
-                TextButton(onClick = play, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.ui_home_play)) }
+                TextButton(onClick = play, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.ui_home_play)) }
                 if (canDownload) TextButton(onClick = download, enabled = downloadSupported, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                    Text(appStringResource(R.string.setup_download))
+                    ActionLabel(appStringResource(R.string.setup_download))
                 }
             }
         },

@@ -115,7 +115,7 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
 }
 
 @Composable
-internal fun DetailNavigationBar(close: () -> Unit, saved: Boolean, toggleSaved: () -> Unit) {
+internal fun DetailNavigationBar(close: () -> Unit, saved: Boolean, releaseItem: MediaItem? = null, toggleSaved: () -> Unit) {
     val television = usesTelevisionLayout()
     if (television) return
     val background = MaterialTheme.colorScheme.surfaceContainer
@@ -125,9 +125,12 @@ internal fun DetailNavigationBar(close: () -> Unit, saved: Boolean, toggleSaved:
             IconButton(onClick = close, modifier = Modifier.tvIconFocus()) {
                 Icon(painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous))
             }
-            IconButton(onClick = toggleSaved, modifier = Modifier.tvIconFocus()) {
-                Icon(painterResource(if (saved) R.drawable.ic_action_check else R.drawable.ic_action_watchlist),
-                    if (saved) "Remove from watchlist" else "Add to watchlist")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = toggleSaved, modifier = Modifier.tvIconFocus()) {
+                    Icon(painterResource(if (saved) R.drawable.ic_action_watchlist_filled else R.drawable.ic_action_watchlist),
+                        if (saved) "Remove from watchlist" else "Add to watchlist", tint = Color.White)
+                }
+                releaseItem?.let { ReleaseAlertButton(it) }
             }
         }
     }

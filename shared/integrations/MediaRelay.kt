@@ -221,8 +221,9 @@ internal class MediaRelay(
     }
 }
 
-internal fun mediaSegmentClient(cacheDirectory: java.io.File, unsignedOnly: Boolean = false): OkHttpClient = MediaRelay.networkClient.newBuilder()
-    .cache(okhttp3.Cache(cacheDirectory, 128L * 1024 * 1024))
+internal fun mediaSegmentClient(cacheDirectory: java.io.File, unsignedOnly: Boolean = false,
+                                cacheBytes: Long = 128L * 1024 * 1024): OkHttpClient = MediaRelay.networkClient.newBuilder()
+    .cache(okhttp3.Cache(cacheDirectory, cacheBytes))
     .addNetworkInterceptor { chain ->
         val response = chain.proceed(chain.request())
         val contentType = response.header("Content-Type").orEmpty().substringBefore(';').lowercase()

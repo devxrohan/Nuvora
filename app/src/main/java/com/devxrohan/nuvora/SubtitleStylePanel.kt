@@ -92,7 +92,7 @@ internal fun SubtitleStylePanel(
                 reset = { repository.setSubtitleEncoding(defaults.subtitleEncoding) })
         }
         item("reset") {
-            TextButton(onClick = repository::resetSubtitleAppearance) { Text(appStringResource(R.string.app_text_reset_subtitle_style)) }
+            TextButton(onClick = repository::resetSubtitleAppearance) { ActionLabel(appStringResource(R.string.app_text_reset_subtitle_style)) }
         }
     }
 }
@@ -164,4 +164,3 @@ private fun <T> SubtitleChoice(
     }
     PlayerStepperRow(title, label(current), step(-1), step(1), reset)
 }
-

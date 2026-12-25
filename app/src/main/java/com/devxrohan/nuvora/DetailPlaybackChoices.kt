@@ -83,14 +83,15 @@ private fun DetailChoiceButton(icon: Int?, title: String?, label: String, select
 ) {
     CatalogChoiceButton(open, Modifier.widthIn(max = 142.dp), selected = selected) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(painterResource(icon), title, Modifier.size(16.dp))
+            if (icon != null) Icon(painterResource(icon), title, Modifier.size(16.dp),
+                tint = if (icon == R.drawable.ic_action_watchlist_filled) androidx.compose.ui.graphics.Color.White else LocalContentColor.current)
             if (badge != null) Surface(shape = MaterialTheme.shapes.extraSmall,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Text(badge, Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ActionLabel(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -98,6 +99,7 @@ private fun DetailChoiceButton(icon: Int?, title: String?, label: String, select
 @Composable
 internal fun TelevisionDetailActions(
     saved: Boolean, toggleSaved: () -> Unit, play: (() -> Unit)? = null, resume: HistoryItem? = null,
+    releaseItem: MediaItem? = null,
 ) {
     val navigation = LocalTelevisionDetailFocus.current
     FlowRow(
@@ -130,7 +132,8 @@ internal fun TelevisionDetailActions(
                 .focusProperties { navigation?.let { up = it.back } }, play)
         }
         DetailPlaybackChoices()
-        DetailChoiceButton(if (saved) R.drawable.ic_action_check else R.drawable.ic_action_watchlist,
+        DetailChoiceButton(if (saved) R.drawable.ic_action_watchlist_filled else R.drawable.ic_action_watchlist,
             null, appStringResource(R.string.nuvora_watchlist), selected = saved, open = toggleSaved)
+        releaseItem?.let { ReleaseAlertButton(it) }
     }
 }
