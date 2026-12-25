@@ -30,7 +30,7 @@ fun diagnosticFlag(name: String) = providers.gradleProperty(name)
     .map { it.trim().lowercase() in setOf("1", "true", "yes", "on") }
     .orElse(false)
 
-val catalogPreview = providers.gradleProperty("NUVORA_CATALOG_PREVIEW").orElse("")
+val catalogPreview = providers.gradleProperty("NUVORA_CATALOG_PREVIEW").orElse("picker")
     .get().also { require(it in setOf("", "picker", "header", "shelf", "tabs", "search")) }
 val debugColors = diagnosticFlag("NUVORA_PLAYER_DEBUG_COLORS")
 val debugUpdateVersion = providers.gradleProperty("NUVORA_DEBUG_UPDATE_VERSION")
@@ -65,8 +65,8 @@ android {
         applicationId = "com.devxrohan.nuvora"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
         buildConfigField("boolean", "PLAYER_DEBUG_COLORS", debugColors.get().toString())
         buildConfigField("boolean", "UPDATE_PREVIEW", "false")
         buildConfigField("boolean", "UPDATE_INSTALL_ENABLED", "true")
@@ -93,7 +93,7 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "CATALOG_PREVIEW", "\"$catalogPreview\"")
-            if (catalogPreview.isNotEmpty()) versionNameSuffix = "-$catalogPreview"
+            if (!signedUpdateTest && catalogPreview !in setOf("", "picker")) versionNameSuffix = "-$catalogPreview"
             if (!signedUpdateTest) applicationIdSuffix = if (diagnosticFlag("NUVORA_FEATURES_SANDBOX").get()) ".features" else ".kotlin"
             buildConfigField("boolean", "UPDATE_PREVIEW", debugUpdateVersion.isPresent.toString())
             buildConfigField("boolean", "UPDATE_INSTALL_ENABLED", signedUpdateTest.toString())
