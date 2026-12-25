@@ -1,0 +1,346 @@
+[
+  {
+    "language": "en",
+    "localized": 679,
+    "total": 679,
+    "coverage": 100.0,
+    "english_fallback": 0,
+    "language_name": "English"
+  },
+  {
+    "language": "ar",
+    "localized": 175,
+    "total": 679,
+    "coverage": 25.77,
+    "english_fallback": 504,
+    "language_name": "Arabic"
+  },
+  {
+    "language": "ar-apc",
+    "localized": 175,
+    "total": 679,
+    "coverage": 25.77,
+    "english_fallback": 504,
+    "language_name": "Levantine Arabic"
+  },
+  {
+    "language": "as",
+    "localized": 171,
+    "total": 679,
+    "coverage": 25.18,
+    "english_fallback": 508,
+    "language_name": "Assamese"
+  },
+  {
+    "language": "az",
+    "localized": 157,
+    "total": 679,
+    "coverage": 23.12,
+    "english_fallback": 522,
+    "language_name": "Azerbaijani"
+  },
+  {
+    "language": "be",
+    "localized": 171,
+    "total": 679,
+    "coverage": 25.18,
+    "english_fallback": 508,
+    "language_name": "Belarusian"
+  },
+  {
+    "language": "bg",
+    "localized": 172,
+    "total": 679,
+    "coverage": 25.33,
+    "english_fallback": 507,
+    "language_name": "Bulgarian"
+  },
+  {
+    "language": "bn",
+    "localized": 161,
+    "total": 679,
+    "coverage": 23.71,
+    "english_fallback": 518,
+    "language_name": "Bengali"
+  },
+  {
+    "language": "cs",
+    "localized": 166,
+    "total": 679,
+    "coverage": 24.45,
+    "english_fallback": 513,
+    "language_name": "Czech"
+  },
+  {
+    "language": "de",
+    "localized": 164,
+    "total": 679,
+    "coverage": 24.15,
+    "english_fallback": 515,
+    "language_name": "German"
+  },
+  {
+    "language": "el",
+    "localized": 166,
+    "total": 679,
+    "coverage": 24.45,
+    "english_fallback": 513,
+    "language_name": "Greek"
+  },
+  {
+    "language": "es",
+    "localized": 221,
+    "total": 679,
+    "coverage": 32.55,
+    "english_fallback": 458,
+    "language_name": "Spanish"
+  },
+  {
+    "language": "fr",
+    "localized": 216,
+    "total": 679,
+    "coverage": 31.81,
+    "english_fallback": 463,
+    "language_name": "French"
+  },
+  {
+    "language": "gu",
+    "localized": 144,
+    "total": 679,
+    "coverage": 21.21,
+    "english_fallback": 535,
+    "language_name": "Gujarati"
+  },
+  {
+    "language": "he",
+    "localized": 161,
+    "total": 679,
+    "coverage": 23.71,
+    "english_fallback": 518,
+    "language_name": "Hebrew"
+  },
+  {
+    "language": "hi",
+    "localized": 328,
+    "total": 679,
+    "coverage": 48.31,
+    "english_fallback": 351,
+    "language_name": "Hindi"
+  },
+  {
+    "language": "hr",
+    "localized": 166,
+    "total": 679,
+    "coverage": 24.45,
+    "english_fallback": 513,
+    "language_name": "Croatian"
+  },
+  {
+    "language": "hu",
+    "localized": 166,
+    "total": 679,
+    "coverage": 24.45,
+    "english_fallback": 513,
+    "language_name": "Hungarian"
+  },
+  {
+    "language": "id",
+    "localized": 161,
+    "total": 679,
+    "coverage": 23.71,
+    "english_fallback": 518,
+    "language_name": "Indonesian"
+  },
+  {
+    "language": "it",
+    "localized": 162,
+    "total": 679,
+    "coverage": 23.86,
+    "english_fallback": 517,
+    "language_name": "Italian"
+  },
+  {
+    "language": "ja",
+    "localized": 171,
+    "total": 679,
+    "coverage": 25.18,
+    "english_fallback": 508,
+    "language_name": "Japanese"
+  },
+  {
+    "language": "kn",
+    "localized": 163,
+    "total": 679,
+    "coverage": 24.01,
+    "english_fallback": 516,
+    "language_name": "Kannada"
+  },
+  {
+    "language": "ko",
+    "localized": 173,
+    "total": 679,
+    "coverage": 25.48,
+    "english_fallback": 506,
+    "language_name": "Korean"
+  },
+  {
+    "language": "lv",
+    "localized": 163,
+    "total": 679,
+    "coverage": 24.01,
+    "english_fallback": 516,
+    "language_name": "Latvian"
+  },
+  {
+    "language": "mk",
+    "localized": 173,
+    "total": 679,
+    "coverage": 25.48,
+    "english_fallback": 506,
+    "language_name": "Macedonian"
+  },
+  {
+    "language": "ml",
+    "localized": 161,
+    "total": 679,
+    "coverage": 23.71,
+    "english_fallback": 518,
+    "language_name": "Malayalam"
+  },
+  {
+    "language": "mr",
+    "localized": 143,
+    "total": 679,
+    "coverage": 21.06,
+    "english_fallback": 536,
+    "language_name": "Marathi"
+  },
+  {
+    "language": "nl",
+    "localized": 150,
+    "total": 679,
+    "coverage": 22.09,
+    "english_fallback": 529,
+    "language_name": "Dutch"
+  },
+  {
+    "language": "pa",
+    "localized": 143,
+    "total": 679,
+    "coverage": 21.06,
+    "english_fallback": 536,
+    "language_name": "Punjabi"
+  },
+  {
+    "language": "pl",
+    "localized": 166,
+    "total": 679,
+    "coverage": 24.45,
+    "english_fallback": 513,
+    "language_name": "Polish"
+  },
+  {
+    "language": "pt",
+    "localized": 162,
+    "total": 679,
+    "coverage": 23.86,
+    "english_fallback": 517,
+    "language_name": "Portuguese"
+  },
+  {
+    "language": "pt-BR",
+    "localized": 163,
+    "total": 679,
+    "coverage": 24.01,
+    "english_fallback": 516,
+    "language_name": "Brazilian Portuguese"
+  },
+  {
+    "language": "ro",
+    "localized": 162,
+    "total": 679,
+    "coverage": 23.86,
+    "english_fallback": 517,
+    "language_name": "Romanian"
+  },
+  {
+    "language": "ru",
+    "localized": 174,
+    "total": 679,
+    "coverage": 25.63,
+    "english_fallback": 505,
+    "language_name": "Russian"
+  },
+  {
+    "language": "sv",
+    "localized": 164,
+    "total": 679,
+    "coverage": 24.15,
+    "english_fallback": 515,
+    "language_name": "Swedish"
+  },
+  {
+    "language": "ta",
+    "localized": 172,
+    "total": 679,
+    "coverage": 25.33,
+    "english_fallback": 507,
+    "language_name": "Tamil"
+  },
+  {
+    "language": "te",
+    "localized": 143,
+    "total": 679,
+    "coverage": 21.06,
+    "english_fallback": 536,
+    "language_name": "Telugu"
+  },
+  {
+    "language": "tr",
+    "localized": 170,
+    "total": 679,
+    "coverage": 25.04,
+    "english_fallback": 509,
+    "language_name": "Turkish"
+  },
+  {
+    "language": "uk",
+    "localized": 173,
+    "total": 679,
+    "coverage": 25.48,
+    "english_fallback": 506,
+    "language_name": "Ukrainian"
+  },
+  {
+    "language": "ur",
+    "localized": 168,
+    "total": 679,
+    "coverage": 24.74,
+    "english_fallback": 511,
+    "language_name": "Urdu"
+  },
+  {
+    "language": "vi",
+    "localized": 166,
+    "total": 679,
+    "coverage": 24.45,
+    "english_fallback": 513,
+    "language_name": "Vietnamese"
+  },
+  {
+    "language": "zh",
+    "localized": 172,
+    "total": 679,
+    "coverage": 25.33,
+    "english_fallback": 507,
+    "language_name": "Simplified Chinese"
+  },
+  {
+    "language": "zh-Hant",
+    "localized": 173,
+    "total": 679,
+    "coverage": 25.48,
+    "english_fallback": 506,
+    "language_name": "Traditional Chinese"
+  }
+]

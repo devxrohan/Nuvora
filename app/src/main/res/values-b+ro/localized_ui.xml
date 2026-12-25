@@ -14,7 +14,7 @@
     <string name="setup_all">Tot</string>
     <string name="setup_app_language">Limba aplicației</string>
     <string name="setup_back">Înapoi</string>
-    <string name="setup_done">Terminat</string>
+    <string name="setup_done">Gata</string>
     <string name="setup_download">Descărcare</string>
     <string name="setup_download_failed">Descărcare eșuată</string>
     <string name="setup_downloaded">Descărcare finalizată</string>
@@ -28,10 +28,10 @@
     <string name="setup_media_hint">Ce vrei să vezi</string>
     <string name="setup_mobile">Dispunere telefonică</string>
     <string name="setup_next">Următorul</string>
-    <string name="setup_previous">Anterior</string>
+    <string name="setup_previous">Înapoi</string>
     <string name="setup_provider_languages">Limbi ale extensiei</string>
     <string name="setup_provider_languages_hint">Urmăriți videoclipuri în aceste limbi</string>
-    <string name="setup_skip">Treci peste partea de configurare</string>
+    <string name="setup_skip">Omite</string>
     <string name="setup_system_default">Implicit</string>
     <string name="setup_tv">Dispunere TV</string>
     <string name="nuvora_download_destination">Descărcări</string>

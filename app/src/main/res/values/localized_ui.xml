@@ -41,7 +41,7 @@
     <string name="setup_previous">"Back"</string>
     <string name="setup_provider_languages">"Provider languages"</string>
     <string name="setup_provider_languages_hint">"Choose which languages to prefer when opening Home without a selected provider."</string>
-    <string name="setup_skip">"Skip setup"</string>
+    <string name="setup_skip">Skip</string>
     <string name="setup_system_default">"System default"</string>
     <string name="setup_tv">"TV"</string>
     <string name="ui_action_remove_from_bookmarks">"Remove"</string>

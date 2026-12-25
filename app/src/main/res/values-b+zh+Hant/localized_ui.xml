@@ -35,11 +35,11 @@
     <string name="setup_media">偏好類型</string>
     <string name="setup_media_hint">你想要看什麼</string>
     <string name="setup_mobile">手機版面配置</string>
-    <string name="setup_next">下一個</string>
-    <string name="setup_previous">上一個</string>
+    <string name="setup_next">繼續</string>
+    <string name="setup_previous">返回</string>
     <string name="setup_provider_languages">擴充功能語言</string>
     <string name="setup_provider_languages_hint">觀看這些語言的影片</string>
-    <string name="setup_skip">跳過設定</string>
+    <string name="setup_skip">跳過</string>
     <string name="setup_system_default">預設</string>
     <string name="setup_tv">電視版面配置</string>
     <string name="nuvora_download_destination">下載</string>

@@ -35,7 +35,7 @@
     <string name="setup_previous">Előző</string>
     <string name="setup_provider_languages">Kiegészítők nyelvei</string>
     <string name="setup_provider_languages_hint">Videók megtekintése ezeken a nyelveken</string>
-    <string name="setup_skip">Beállítás kihagyása</string>
+    <string name="setup_skip">Kihagyás</string>
     <string name="setup_system_default">Alapértelmezett</string>
     <string name="setup_tv">TV elrendezés</string>
     <string name="nuvora_download_destination">Letöltések</string>

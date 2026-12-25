@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">ルーム</string>
+    <string name="party_tab_chat">チャット</string>
+    <string name="party_copy_room_code">ルームコードをコピー</string>
+    <string name="party_empty_chat">まだメッセージはありません</string>
+    <string name="home_card_size_label">カードのサイズ · %1$s%%</string>
+</resources>
