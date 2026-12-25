@@ -1208,84 +1208,92 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         return
     }
     if (!started && !inPip && playerOpening) return
-    checkingResume?.takeUnless { rotating }?.let { entry ->
-        BackHandler { checkingResume = null }
-        Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp))
-            TextButton(onClick = { checkingResume = null },
-                modifier = Modifier.align(Alignment.TopStart).tvFocusHighlight()) {
-                ActionLabel(appStringResource(R.string.setup_previous))
+    val keepTvDetailBehindPlayer = television && !inPip && !rotating && playerOpening &&
+        (selected != null || providerTitle != null || addonTitle != null || nuvioTitle != null)
+    val playbackContent: @Composable () -> Unit = playbackContent@{
+        checkingResume?.takeUnless { rotating }?.let { entry ->
+            BackHandler { checkingResume = null }
+            Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp))
+                TextButton(onClick = { checkingResume = null },
+                    modifier = Modifier.align(Alignment.TopStart).tvFocusHighlight()) {
+                    ActionLabel(appStringResource(R.string.setup_previous))
+                }
+                Text(playbackDisplayTitle(entry.item), Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
+                    color = Color.White, maxLines = 1)
             }
-            Text(playbackDisplayTitle(entry.item), Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
-                color = Color.White, maxLines = 1)
+            return@playbackContent
         }
-        return
-    }
-    pendingPlayback?.takeUnless(PendingPlayback::chooseSource)?.takeIf { currentVideo == null && !rotating }?.let {
-        sourcePage(it)
-        return
-    }
-    if (currentVideo != null && !rotating) {
-        key(playbackInstance) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                PlaybackScreen(currentVideo, history, catalog, settings, repository, subtitleSearch, pip, tracking.debrid,
-                    smartDownloadRepository = downloads,
-                    smartDownloadNext = ::smartDownloadNext,
-                    partyRoom = partyRoom,
-                    onSourcePlayed = { source ->
-                        source.addonOrigin?.let { origin ->
-                            if (origin.startsWith("nuvio:")) nuvio.recordSourceUse(origin.removePrefix("nuvio:"))
-                            else addons.recordSourceUse(origin)
-                        }
-                    },
-                    retain = { next ->
-                        if (playing === currentVideo) {
-                            playing = next
-                            playbackInstance++
-                        }
-                    },
-                    sync = { item, action, progress, session ->
-                        if (action == "watched") scope.launch { tracking.anime.markWatched(item) }
-                        scope.launch {
-                            try {
-                                tracking.trackPlayback(item, action, progress, session)
+        pendingPlayback?.takeUnless(PendingPlayback::chooseSource)?.takeIf { currentVideo == null && !rotating }?.let {
+            sourcePage(it)
+            return@playbackContent
+        }
+        if (currentVideo != null && !rotating) {
+            key(playbackInstance) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    PlaybackScreen(currentVideo, history, catalog, settings, repository, subtitleSearch, pip, tracking.debrid,
+                        smartDownloadRepository = downloads,
+                        smartDownloadNext = ::smartDownloadNext,
+                        partyRoom = partyRoom,
+                        onSourcePlayed = { source ->
+                            source.addonOrigin?.let { origin ->
+                                if (origin.startsWith("nuvio:")) nuvio.recordSourceUse(origin.removePrefix("nuvio:"))
+                                else addons.recordSourceUse(origin)
                             }
-                            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                            catch (_: Exception) { }
-                        }
-                    }) { lastItem, lastEpisode ->
-                    val finished = currentVideo.copy(item = lastItem, initialEpisode = lastEpisode)
-                    val returnToDetail = playbackReturnToDetail
-                    if (returnToDetail != null) returnToDetail(finished)
-                    else playbackReturnItem?.let { item ->
-                        when (item.source) {
-                            "cloudstream" -> {
-                                val registered = providers.registeredProviders(includeStartupCache = true)
-                                val provider = registered.firstOrNull { it.key == item.syncData["providerKey"] }
-                                    ?: registered.firstOrNull { it.name == item.provider }
-                                if (provider != null) {
-                                    providerTitle = ProviderTitle(provider, item.title, item.url,
-                                        item.posterUrl.takeIf(String::isNotBlank), item.kind, item.year).also { restored ->
-                                            (lastEpisode?.season ?: lastItem.playbackSeason)?.let {
-                                                detailSeasons[restored.key] = it
-                                            }
-                                        }
-                                } else openCatalogDetails(item.toTmdbTitle())
+                        },
+                        retain = { next ->
+                            if (playing === currentVideo) {
+                                playing = next
+                                playbackInstance++
                             }
-                            "stremio" -> addonTitle = addons.bookmarkedMedia(item)?.also { restored ->
-                                (lastEpisode?.season ?: lastItem.playbackSeason)?.let {
-                                    detailSeasons[restored.key] = it
+                        },
+                        sync = { item, action, progress, session ->
+                            if (action == "watched") scope.launch { tracking.anime.markWatched(item) }
+                            scope.launch {
+                                try {
+                                    tracking.trackPlayback(item, action, progress, session)
                                 }
+                                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                                catch (_: Exception) { }
                             }
-                            else -> openCatalogDetails(item.toTmdbTitle())
+                        }) { lastItem, lastEpisode ->
+                        val finished = currentVideo.copy(item = lastItem, initialEpisode = lastEpisode)
+                        val returnToDetail = playbackReturnToDetail
+                        if (returnToDetail != null) returnToDetail(finished)
+                        else playbackReturnItem?.let { item ->
+                            when (item.source) {
+                                "cloudstream" -> {
+                                    val registered = providers.registeredProviders(includeStartupCache = true)
+                                    val provider = registered.firstOrNull { it.key == item.syncData["providerKey"] }
+                                        ?: registered.firstOrNull { it.name == item.provider }
+                                    if (provider != null) {
+                                        providerTitle = ProviderTitle(provider, item.title, item.url,
+                                            item.posterUrl.takeIf(String::isNotBlank), item.kind, item.year).also { restored ->
+                                                (lastEpisode?.season ?: lastItem.playbackSeason)?.let {
+                                                    detailSeasons[restored.key] = it
+                                                }
+                                            }
+                                    } else openCatalogDetails(item.toTmdbTitle())
+                                }
+                                "stremio" -> addonTitle = addons.bookmarkedMedia(item)?.also { restored ->
+                                    (lastEpisode?.season ?: lastItem.playbackSeason)?.let {
+                                        detailSeasons[restored.key] = it
+                                    }
+                                }
+                                else -> openCatalogDetails(item.toTmdbTitle())
+                            }
                         }
+                        playbackReturnItem = null
+                        playbackReturnToDetail = null
+                        playing = null
                     }
-                    playbackReturnItem = null
-                    playbackReturnToDetail = null
-                    playing = null
                 }
             }
+            return@playbackContent
         }
+    }
+    if (playerOpening && !rotating && !keepTvDetailBehindPlayer) {
+        playbackContent()
         links?.let { linksOverlay(it) }
         return
     }
@@ -1869,6 +1877,22 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
 
     links?.let { linksOverlay(it) }
+    if (keepTvDetailBehindPlayer) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            val view = androidx.compose.ui.platform.LocalView.current
+            SideEffect {
+                val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                window?.setWindowAnimations(0)
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black)) { playbackContent() }
+        }
+    }
 }
 
 internal val LocalFloatingNavEndSpace = compositionLocalOf { 0.dp }
