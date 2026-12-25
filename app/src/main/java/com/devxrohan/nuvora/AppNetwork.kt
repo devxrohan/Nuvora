@@ -12,7 +12,7 @@ internal object AppNetwork : okhttp3.Dns by NetworkResolver {
     @Synchronized
     fun repositoryClient(context: android.content.Context, timeout: Long): OkHttpClient {
         val cache = repositoryCache ?: okhttp3.Cache(java.io.File(context.cacheDir, "repository-metadata"),
-            16L * 1024 * 1024).also { repositoryCache = it }
+            AppCacheLimits.inUse(context).repositoryBytes).also { repositoryCache = it }
         return builder().cache(cache).callTimeout(timeout, TimeUnit.SECONDS).build()
     }
 }

@@ -50,6 +50,7 @@ internal fun PlayerStepperRow(
             }
             true
         }.focusable() else Modifier
+    val resetDescription = appStringResource(R.string.ui_reset_btn) + " · " + title
     Row(
         Modifier.fillMaxWidth().then(input).heightIn(min = 48.dp)
             .background(if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent, shape)
@@ -66,9 +67,9 @@ internal fun PlayerStepperRow(
             onClick = reset,
             modifier = Modifier.widthIn(max = 48.dp)
                 .focusProperties { canFocus = !remote }
-                .semantics { contentDescription = "Reset $title" },
+                .semantics { contentDescription = resetDescription },
             contentPadding = PaddingValues(2.dp),
-        ) { Text("↺") }
+        ) { ActionLabel("↺") }
     }
 }
 
@@ -108,5 +109,5 @@ private fun PlayerStepButton(
             .focusProperties { canFocus = !remote }
             .semantics { contentDescription = label },
         contentPadding = PaddingValues(2.dp),
-    ) { Text(glyph) }
+    ) { ActionLabel(glyph) }
 }

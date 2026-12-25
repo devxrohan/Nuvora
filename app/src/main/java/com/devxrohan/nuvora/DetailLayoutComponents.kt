@@ -103,7 +103,7 @@ internal fun DetailPlayButton(resume: HistoryItem? = null, modifier: Modifier = 
         Icon(painterResource(R.drawable.ic_action_play), null, Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f, fill = false)) {
-            Text(appStringResource(if (resume != null) R.string.ui_action_resume else R.string.ui_home_play))
+            ActionLabel(appStringResource(if (resume != null) R.string.ui_action_resume else R.string.ui_home_play), maxLines = 1)
             if (resume?.episode != null && resume.item.kind != MediaKind.movie) {
                 val episode = episodeDisplayTag(resume.season, resume.episode)
                 Text(listOfNotNull(episode, resume.episodeTitle?.takeIf(String::isNotBlank)).joinToString(" · "),

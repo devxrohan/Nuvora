@@ -90,7 +90,7 @@ internal fun DetailDownloadButton(
             Icon(painterResource(R.drawable.ic_action_download), null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label)
+        ActionLabel(label)
     }
 }
 
@@ -153,7 +153,7 @@ internal fun DownloadEntryDialogs(
                                 busy = false
                             }
                         }
-                    }) { Text(appStringResource(if (failed) R.string.ui_delete else R.string.app_text_cancel_download)) }
+                    }) { ActionLabel(appStringResource(if (failed) R.string.ui_delete else R.string.app_text_cancel_download)) }
                     if (if (failed) progressEntry.canRetry else progressEntry.managed) {
                         DialogActionButton(enabled = !busy, onClick = {
                             busy = true
@@ -171,7 +171,7 @@ internal fun DownloadEntryDialogs(
                                 }
                             }
                         }) {
-                            Text(appStringResource(when {
+                            ActionLabel(appStringResource(when {
                                 failed -> R.string.setup_retry
                                 progressEntry.manuallyPaused -> R.string.ui_action_resume
                                 else -> R.string.ui_action_pause
@@ -188,7 +188,7 @@ internal fun DownloadEntryDialogs(
             AlertDialog(
                 onDismissRequest = { if (!busy) confirmDelete = false },
                 title = { Text(appStringResource(R.string.app_text_delete_download)) },
-                text = { Text("Remove the downloaded file for ${manageEntry.item.title}?") },
+                text = { Text(appTranslatedFormat("Remove the downloaded file for %1\$s?", manageEntry.item.title)) },
                 confirmButton = {
                     DialogActionButton(enabled = !busy, onClick = {
                         busy = true
@@ -206,11 +206,11 @@ internal fun DownloadEntryDialogs(
                                 busy = false
                             }
                         }
-                    }) { Text(appStringResource(R.string.ui_delete)) }
+                    }) { ActionLabel(appStringResource(R.string.ui_delete)) }
                 },
                 dismissButton = {
                     DialogActionButton(enabled = !busy, onClick = { confirmDelete = false }) {
-                        Text(appStringResource(R.string.app_text_keep))
+                        ActionLabel(appStringResource(R.string.app_text_keep))
                     }
                 },
             )
@@ -239,12 +239,12 @@ internal fun DownloadEntryDialogs(
                 },
                 dismissButton = {
                     DialogActionButton(onClick = { confirmDelete = true }) {
-                        Text(appStringResource(R.string.ui_delete))
+                        ActionLabel(appStringResource(R.string.ui_delete))
                     }
                 },
                 confirmButton = {
                     DialogActionButton(onClick = closeManage) {
-                        Text(appStringResource(R.string.nuvora_close))
+                        ActionLabel(appStringResource(R.string.nuvora_close))
                     }
                 },
             )
@@ -264,6 +264,9 @@ internal class DownloadSourceRequest(
     val resolve: suspend (publish: (MediaItem, List<StreamResult>) -> Unit) -> Unit,
 )
 
+internal fun orderDownloadSources(sources: List<StreamResult>, quality: QualityPreference, filter: QualityFilterMode) =
+    (orderSources(sources, quality, filter) + sources).distinctBy(StreamResult::sourceChoiceKey)
+
 internal fun StreamResult.isDownloadCandidate(): Boolean = runCatching { downloadAddress(this) }.isSuccess
 
 @Composable
@@ -275,12 +278,14 @@ internal fun DownloadSourcePickerDialog(
     var retry by remember(request) { mutableIntStateOf(0) }
     var result by remember(request, retry) { mutableStateOf<Pair<MediaItem, List<StreamResult>>?>(null) }
     var loading by remember(request, retry) { mutableStateOf(true) }
+    var sawSources by remember(request, retry) { mutableStateOf(false) }
     var error by remember(request, retry) { mutableStateOf(false) }
     val remote = usesTelevisionLayout()
     val firstSource = remember { FocusRequester() }
     LaunchedEffect(request, retry) {
         try {
             request.resolve { item, sources ->
+                if (sources.isNotEmpty()) sawSources = true
                 val downloadable = sources.filter(StreamResult::isDownloadCandidate)
                 if (downloadable.isNotEmpty()) {
                     result = item to (result?.second.orEmpty() + downloadable).distinctBy { it.url to it.headers }
@@ -307,9 +312,10 @@ internal fun DownloadSourcePickerDialog(
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     selected == null || selected.second.isEmpty() -> {
-                        Text(appStringResource(if (error) R.string.download_source_lookup_failed else R.string.app_text_no_downloadable_sources_available))
+                        Text(if (sawSources) appStringResource(R.string.app_text_no_downloadable_sources_available)
+                        else appStringResource(if (error) R.string.download_source_lookup_failed else R.string.app_text_no_downloadable_sources_available))
                         DialogActionButton(onClick = { retry++ }) {
-                            Text(appStringResource(R.string.setup_retry))
+                            ActionLabel(appStringResource(R.string.setup_retry))
                         }
                     }
                     else -> LazyColumn(
@@ -346,7 +352,7 @@ internal fun DownloadSourcePickerDialog(
                 if (loading && selected != null) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_cancel)) } },
+        confirmButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
     )
 }
 
@@ -403,7 +409,7 @@ internal fun DownloadConfirmation(
                 when {
                     message != null -> {
                         Text(message, color = MaterialTheme.colorScheme.error)
-                        if (verified == null) DialogActionButton(onClick = { retry++ }) { Text(appStringResource(R.string.setup_retry)) }
+                        if (verified == null) DialogActionButton(onClick = { retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
                     }
                     verified == null -> {
                         Text(appStringResource(R.string.app_text_checking_the_source))
@@ -417,14 +423,14 @@ internal fun DownloadConfirmation(
                 if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
-        dismissButton = { DialogActionButton(onClick = close, enabled = !saving) { Text(appStringResource(R.string.nuvora_cancel)) } },
+        dismissButton = { DialogActionButton(onClick = close, enabled = !saving) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
         confirmButton = {
             DialogActionButton(enabled = file != null && !saving, onClick = {
                 saving = true
                 failure = null
                 if (repository.shouldRequestNotifications()) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else save()
-            }) { Text(appStringResource(R.string.setup_download)) }
+            }) { ActionLabel(appStringResource(R.string.setup_download)) }
         },
     )
 }

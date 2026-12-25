@@ -95,6 +95,20 @@ internal class DownloadRepository(context: Context) {
         return DownloadFile(suffix, range?.size ?: head?.size, range?.validator)
     }
 
+    suspend fun enqueueBest(item: MediaItem, candidates: List<StreamResult>, maxCandidates: Int = 3): Boolean {
+        if (entries().any { it.item.url == item.url && (it.active || it.uri != null) }) return true
+        for (source in candidates.filter(StreamResult::isDownloadCandidate).take(maxCandidates)) {
+            try {
+                val file = inspect(source)
+                enqueue(item, source, file)
+                return true
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { }
+        }
+        return false
+    }
+
     suspend fun enqueue(item: MediaItem, stream: StreamResult, file: DownloadFile): Long = withContext(Dispatchers.IO) {
         downloadAddress(stream)
         mutations.withLock {
@@ -241,7 +255,12 @@ internal class DownloadRepository(context: Context) {
                 val prefix = if (request.method == "HEAD") MediaPrefix.Unknown else response.body.source().inspectMediaPrefix()
                 require(!prefix.blocksDirectDownload()) { "The source is a playlist or web page" }
                 val extension = type?.let(mediaTypes::get) ?: extension(named) ?:
-                    extension(response.request.url.pathSegments.lastOrNull()) ?: "mp4".takeIf { prefix == MediaPrefix.IsoMedia }
+                    extension(response.request.url.pathSegments.lastOrNull()) ?: when (prefix) {
+                        MediaPrefix.IsoMedia -> "mp4"
+                        MediaPrefix.Matroska -> "mkv"
+                        MediaPrefix.WebM -> "webm"
+                        else -> null
+                    }
                 val length = if (response.code == 206) response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                     else response.header("Content-Length")?.toLongOrNull()
                 val supportsRanges = response.code == 206 || (request.method == "HEAD" &&

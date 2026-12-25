@@ -35,6 +35,8 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +84,9 @@ internal fun PlaybackScreen(
     onSourcePlayed: (StreamResult) -> Unit,
     retain: (PlaybackLaunch) -> Unit,
     sync: (MediaItem, String, Double, String) -> Unit,
+    smartDownloadRepository: DownloadRepository? = null,
+    smartDownloadNext: (suspend (MediaItem, MediaEpisode?) -> Boolean)? = null,
+    partyRoom: WatchPartyRoom? = null,
     onClose: (MediaItem, MediaEpisode?) -> Unit,
 ) {
     val view = LocalView.current
@@ -111,6 +116,8 @@ internal fun PlaybackScreen(
             fit = settings.resizeMode.vlcFit,
         )
     }
+    val frameRate by player.frameRate.collectAsState()
+    PlaybackRefreshRate(settings.matchFrameRate, frameRate)
     val device = remember(player, remote) { com.lingjhf.vlc_player.NativePlayerDevice(context, useMediaVolumeKeys = !remote) }
     val volume = remember(player, device, remote) { PlaybackVolume(player, device, television = remote) }
     val volumeRequests = remember(volume) { Channel<Int>(Channel.CONFLATED) }
@@ -228,6 +235,8 @@ internal fun PlaybackScreen(
     var speedDialog by remember { mutableStateOf(false) }
     var volumeDialogLevel by remember { mutableStateOf<Int?>(null) }
     var audioTracks by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
+    var rewindSubtitleId by remember { mutableStateOf<Int?>(null) }
+    var rewindSubtitleJob by remember { mutableStateOf<Job?>(null) }
     var subtitleTracks by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
     var scrub by remember { mutableStateOf<Float?>(null) }
 
@@ -287,6 +296,11 @@ internal fun PlaybackScreen(
     var trackingCompleted by remember(launch) { mutableStateOf(false) }
 
     var currentEpisode by remember(launch) { mutableStateOf(launch.initialEpisode ?: currentEpisodeOf(launch.item)) }
+    var partyDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(openGeneration) {
+        rewindSubtitleJob?.cancel()
+        rewindSubtitleId = null
+    }
     val watchRevision by history.episodeWatchUpdates.collectAsState()
     val completion = remember(currentItem.url, currentEpisode, openGeneration) { EpisodeCompletionCheck() }
     val endProgress = remember(player) { PlaybackEndProgress() }
@@ -295,7 +309,7 @@ internal fun PlaybackScreen(
         { episode -> history.episodeWatchState(episodeMediaItem(currentItem, episode), episode) }
     }
     val episodes = remember(currentItem, currentEpisode) { effectiveEpisodes(currentItem, currentEpisode) }
-    val hasEpisodePanel = episodes.size > 1 && launch.resolveEpisodeSources != null
+    val hasEpisodePanel = (episodes.size > 1 || currentItem.syncData["nuvoraDiscovery"] == "nuvio") && launch.resolveEpisodeSources != null
     val nextEpisode = remember(currentItem, currentEpisode) { nextEpisodeFor(currentItem, currentEpisode) }
     val episodeRequests = remember(launch) { RequestCoalescer<MediaEpisode, List<StreamResult>>() }
     var episodeScanJob by remember(launch) { mutableStateOf<Job?>(null) }
@@ -323,6 +337,25 @@ internal fun PlaybackScreen(
             throw cancelled
         } catch (_: Exception) {
             nextPrefetch = next to emptyList()
+        }
+    }
+
+    var smartDownloaded by remember(currentItem.url) { mutableStateOf(false) }
+    LaunchedEffect(currentItem.url, nextEpisode, nearPrefetchPoint, settings.smartDownloads, prefetchAllowed) {
+        val repository = smartDownloadRepository ?: return@LaunchedEffect
+        if (!settings.smartDownloads || !nearPrefetchPoint || !prefetchAllowed || smartDownloaded ||
+            currentItem.kind !in setOf(MediaKind.series, MediaKind.anime) ||
+            context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false) return@LaunchedEffect
+        kotlinx.coroutines.withTimeoutOrNull(40_000L) {
+            tmdbLookup {
+                val queued = nextEpisode?.let { next ->
+                    val target = episodeMediaItem(currentItem, next)
+                    val saved = repository.entries().findForItem(target.url)
+                    saved?.let { it.active || it.uri != null } == true || repository.enqueueBest(target, episodeSources(next))
+                } ?: false
+                if (!queued) smartDownloadNext?.invoke(currentItem, currentEpisode)
+                smartDownloaded = true
+            }
         }
     }
 
@@ -1173,7 +1206,7 @@ internal fun PlaybackScreen(
         }
     }
 
-    LaunchedEffect(selectedSidecar, settings.subtitleEncoding) {
+    LaunchedEffect(selectedSidecar, settings.subtitleEncoding, settings.autoSubtitleSync, activeStream.url) {
         val track = selectedSidecar ?: return@LaunchedEffect
         sidecarLoading = true
         sidecarFallback = false
@@ -1186,7 +1219,9 @@ internal fun PlaybackScreen(
                 withContext(Dispatchers.Main.immediate) { if (selectedSidecar == track) sidecarTimeline = partial }
             }
             if (selectedSidecar == track) {
-                sidecarTimeline = timeline
+                sidecarTimeline = if (timeline != null && settings.autoSubtitleSync && activeStream.appLocalMedia) {
+                    alignLocalSubtitle(context, activeStream.url, timeline) ?: timeline
+                } else timeline
                 sidecarFallback = timeline == null
             }
         } finally {
@@ -1248,6 +1283,7 @@ internal fun PlaybackScreen(
             if (generation != openGeneration) return@LaunchedEffect
 
             val activeSubtitle = player.state.value.subtitleTrack
+            if (rewindSubtitleId != null) return@LaunchedEffect
             if (sidecarTimeline != null || subtitleExplicitOff ||
                 (!subtitlePicked && selectedSidecar == null && settings.subtitlesOff)
             ) {
@@ -1541,7 +1577,7 @@ internal fun PlaybackScreen(
             resumeHintDismissed = true
         }
     }
-    val chromeHeld = panelTab != null || speedDialog || volumeDialogLevel != null || failure != null ||
+    val chromeHeld = partyDialog || panelTab != null || speedDialog || volumeDialogLevel != null || failure != null ||
         switchingEpisode || endedCardVisible || scrub != null || showResumeHint || accessibleNavigation
     LaunchedEffect(controlsVisible, state.state, chromeHeld, controlsLocked, chromeInteraction) {
         if (!controlsVisible || state.state != "playing" || chromeHeld) return@LaunchedEffect
@@ -1585,7 +1621,8 @@ internal fun PlaybackScreen(
     }
 
     fun showPanel(tab: PlayerPanelTab) {
-        if (panelTab == null) pauseForOptions()
+        if (panelTab == null && tab != PlayerPanelTab.Episodes) pauseForOptions()
+        if (tab == PlayerPanelTab.Episodes) controlsVisible = false
         panelTab = tab
     }
 
@@ -1662,6 +1699,23 @@ internal fun PlaybackScreen(
             return
         }
         val clamped = if (latest.duration > 0) targetMs.coerceIn(0L, latest.duration) else targetMs.coerceAtLeast(0L)
+        if (settings.rewindSubtitles && clamped < latest.position - 1_000L &&
+            latest.subtitleTrack < 0 && selectedSidecar == null) {
+            val track = preferredSubtitleTrack(subtitleTracks, settings.subtitleLanguage, -1)
+                ?: subtitleTracks.firstOrNull { it.first >= 0 }?.first
+            if (track != null && track >= 0) {
+                rewindSubtitleJob?.cancel()
+                val generation = openGeneration
+                rewindSubtitleId = track
+                rewindSubtitleJob = scope.launch {
+                    player.setSubtitleTrack(track)
+                    delay(12_000L)
+                    if (generation == openGeneration && rewindSubtitleId == track &&
+                        player.state.value.subtitleTrack == track) player.setSubtitleTrack(-1)
+                    rewindSubtitleId = null
+                }
+            }
+        }
         endProgress.reset()
         lastSeekAtMs = SystemClock.elapsedRealtime()
         seekDisplayMs = clamped
@@ -1682,7 +1736,10 @@ internal fun PlaybackScreen(
             if (generation != openGeneration || switchingEpisode || !player.state.value.isSeekable ||
                 sourceChecks[activeSourceIndex] == SourceReachability.NoRanges) continue
             try {
-                player.seekTo(position)
+                val room = partyRoom
+                val sharedSeek = room != null && room.id != null && !room.isHost && room.canControl &&
+                    tmdbLookup { room.updateTransport(player, currentItem, currentEpisode, seekMs = position) } == true
+                if (!sharedSeek) player.seekTo(position)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -1794,9 +1851,13 @@ internal fun PlaybackScreen(
     }
     fun togglePlayback() = command {
         if (switchingEpisode) return@command
+        val room = partyRoom
+        val paused = player.state.value.state == "playing"
         when {
             awaitingResumePlay -> openCurrentStream(resumeTargetMs, keepPicture = false)
-            state.state == "playing" -> player.pause()
+            room != null && room.id != null && !room.isHost && room.canControl &&
+                tmdbLookup { room.updateTransport(player, currentItem, currentEpisode, paused = paused) } == true -> Unit
+            paused -> player.pause()
             else -> player.play()
         }
     }
@@ -1812,15 +1873,15 @@ internal fun PlaybackScreen(
             value = true
         }
     }
-    val showPauseDetails = pauseDetailsReady && state.state == "paused" && !pauseDetailsDismissed && !switchingEpisode
-    LaunchedEffect(remote, timedAction, panelTab, controlsLocked, endedCardVisible, inPip, showPauseDetails) {
-        if (remote && timedAction != null && panelTab == null && !controlsLocked && !endedCardVisible && !inPip && !showPauseDetails) {
+    val showPauseDetails = !partyDialog && pauseDetailsReady && state.state == "paused" && !pauseDetailsDismissed && !switchingEpisode
+    LaunchedEffect(remote, timedAction, partyDialog, panelTab, controlsLocked, endedCardVisible, inPip, showPauseDetails) {
+        if (remote && !partyDialog && timedAction != null && panelTab == null && !controlsLocked && !endedCardVisible && !inPip && !showPauseDetails) {
             withFrameNanos { }
             tvNextFocus.requestFocus()
         }
     }
-    LaunchedEffect(remote, controlsVisible, panelTab, endedCardVisible, inPip, failure, finding, showResumeHint, showPauseDetails) {
-        if (!remote || showResumeHint) return@LaunchedEffect
+    LaunchedEffect(remote, controlsVisible, partyDialog, panelTab, endedCardVisible, inPip, failure, finding, showResumeHint, showPauseDetails) {
+        if (!remote || showResumeHint || partyDialog) return@LaunchedEffect
         if (panelTab == null && !inPip) {
             if (showPauseDetails) {
                 playerFocus.requestFocus()
@@ -1836,9 +1897,13 @@ internal fun PlaybackScreen(
             } else if (!finding) playerFocus.requestFocus()
         }
     }
+    if (partyRoom != null && (foreground || inPip)) SyncWatchParty(partyRoom, player, currentItem, currentEpisode) { next ->
+        if (!switchingEpisode) switchEpisode(next)
+    }
     BackHandler(enabled = !inPip) {
         val now = SystemClock.elapsedRealtime()
         when {
+            partyDialog -> partyDialog = false
             panelTab != null -> closePanel()
             finding -> close()
             volumeDialogLevel != null -> closeVolume()
@@ -1858,8 +1923,18 @@ internal fun PlaybackScreen(
         }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(PlayerDebugFlags.screenBackdrop)
+    BoxWithConstraints(Modifier.fillMaxSize().background(PlayerDebugFlags.screenBackdrop)) {
+        val drawerOpen = partyDialog || panelTab == PlayerPanelTab.Episodes
+        val sideBySide = maxWidth >= 560.dp && !inPip
+        val drawerSpace by androidx.compose.animation.core.animateDpAsState(
+            if (drawerOpen && sideBySide) playerDrawerWidth(maxWidth, remote) else 0.dp,
+            androidx.compose.animation.core.tween(230, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            label = "Player drawer space",
+        )
+        val viewportWidth = maxWidth
+        val drawerOnRight = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+        Box(
+        Modifier.fillMaxSize()
             .then(if (foreground && !inPip && (torrentOpening || keepsScreenOnForPlayback(state.state))) Modifier.keepScreenOn() else Modifier)
             .focusRequester(playerFocus)
             .pointerInput(Unit) {
@@ -1869,6 +1944,7 @@ internal fun PlaybackScreen(
                 }
             }
             .onPreviewKeyEvent { event ->
+                if (partyDialog) return@onPreviewKeyEvent false
                 if (showPauseDetails) {
                     if (event.key.activatesPlayerControl()) {
                         if (event.type == KeyEventType.KeyUp) togglePlayback()
@@ -1946,16 +2022,23 @@ internal fun PlaybackScreen(
             }
             .focusable(remote && panelTab == null),
     ) {
-        AndroidView(factory = { player.view }, modifier = Modifier.fillMaxSize().background(PlayerDebugFlags.rendererBackdrop))
-        heldSwitchFrame?.let { frame ->
-            Image(frame.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds)
-        }
-        sidecarTimeline?.let { timeline ->
-            val controlInset = if (controlsVisible && !controlsLocked && !endedCardVisible && !inPip) {
-                with(density) { bottomControlsHeight.toDp() }
-            } else 0.dp
-            SidecarSubtitleView(timeline, player, openGeneration, lastSeekAtMs, settings, controlInset)
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val progress = if (viewportWidth > 0.dp) (drawerSpace / viewportWidth).coerceIn(0f, .9f) else 0f
+            transformOrigin = TransformOrigin(if (drawerOnRight) 0f else 1f, .5f)
+            scaleX = 1f - progress
+            scaleY = 1f - progress
+        }) {
+            AndroidView(factory = { player.view }, modifier = Modifier.fillMaxSize().background(PlayerDebugFlags.rendererBackdrop))
+            heldSwitchFrame?.let { frame ->
+                Image(frame.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds)
+            }
+            sidecarTimeline?.let { timeline ->
+                val controlInset = if (controlsVisible && !controlsLocked && !endedCardVisible && !inPip) {
+                    with(density) { bottomControlsHeight.toDp() }
+                } else 0.dp
+                SidecarSubtitleView(timeline, player, openGeneration, lastSeekAtMs, settings, controlInset)
+            }
         }
         if (inPip) return@Box
         if (finding) {
@@ -1975,7 +2058,7 @@ internal fun PlaybackScreen(
             TelevisionPauseDetails(currentItem, artwork)
         }
 
-        if (!remote && !controlsLocked && panelTab == null) {
+        if (!remote && !partyDialog && !controlsLocked && panelTab == null) {
             PlaybackGestures(
                 settings = settings,
                 snapshot = { player.state.value.copy(isSeekable = canSeek && !isLive) },
@@ -1986,7 +2069,7 @@ internal fun PlaybackScreen(
                 message = gestureStatus,
                 seek = ::seekTo,
             )
-        } else if (!remote && controlsLocked && panelTab == null) {
+        } else if (!remote && !partyDialog && controlsLocked && panelTab == null) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
                 detectTapGestures(onTap = { controlsVisible = !controlsVisible })
             })
@@ -2002,7 +2085,8 @@ internal fun PlaybackScreen(
             !awaitingResumePlay && !endedCardVisible && recoveryLabel == null && !torrentOpening &&
                 (state.state == "opening" || state.state == "buffering" ||
                     skippedFinding && !hadFrames && state.state !in setOf("paused", "ended")))
-        val transportVisible = controlsVisible && !showPauseDetails && !controlsLocked && !endedCardVisible && panelTab == null &&
+        val transportVisible = controlsVisible && !showPauseDetails && !controlsLocked && !endedCardVisible &&
+            panelTab == null && !partyDialog &&
             failure == null && !showResumeHint
         if (loadingPlayback && !transportVisible) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp), color = Color.White, strokeWidth = 3.dp)
@@ -2017,7 +2101,7 @@ internal fun PlaybackScreen(
             }
         }
 
-        val advisoryInHeader = showAdvisory && panelTab == null && failure == null &&
+        val advisoryInHeader = !partyDialog && showAdvisory && panelTab == null && failure == null &&
             !showPauseDetails && !showResumeHint && !controlsLocked
         androidx.compose.animation.AnimatedVisibility(
             visible = advisoryInHeader,
@@ -2042,7 +2126,8 @@ internal fun PlaybackScreen(
         }
         // Top Bar
         androidx.compose.animation.AnimatedVisibility(
-            visible = !advisoryInHeader && (controlsVisible || endedCardVisible || failure != null) && !showPauseDetails && !controlsLocked && panelTab == null,
+            visible = !advisoryInHeader && (controlsVisible || endedCardVisible || failure != null) && !showPauseDetails && !controlsLocked &&
+                panelTab == null && !partyDialog,
             modifier = Modifier.align(Alignment.TopCenter),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
@@ -2094,7 +2179,7 @@ internal fun PlaybackScreen(
         val timedActionInset = if (controlsVisible && bottomControlsHeight > 0)
             with(density) { bottomControlsHeight.toDp() } + 6.dp else navigationInset + 24.dp
         androidx.compose.animation.AnimatedVisibility(
-            visible = hasTimedAction && !showPauseDetails && !controlsLocked && !endedCardVisible && panelTab == null,
+            visible = !partyDialog && hasTimedAction && !showPauseDetails && !controlsLocked && !endedCardVisible && panelTab == null,
             modifier = Modifier.align(Alignment.BottomEnd).padding(
                 end = if (remote) PlayerChromeStyle.TvEdge else PlayerChromeStyle.Edge,
                 bottom = timedActionInset,
@@ -2116,7 +2201,7 @@ internal fun PlaybackScreen(
                 enabled = hasTimedAction,
                 modifier = focus,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-            ) { Text(label) }
+            ) { ActionLabel(label) }
         }
 
         if (endedCardVisible && panelTab == null && !inPip) {
@@ -2209,7 +2294,8 @@ internal fun PlaybackScreen(
 
         // Bottom Controls
         androidx.compose.animation.AnimatedVisibility(
-            visible = panelTab == null && controlsVisible && !showPauseDetails && !controlsLocked && !endedCardVisible && failure == null,
+            visible = panelTab == null && !partyDialog && controlsVisible && !showPauseDetails &&
+                !controlsLocked && !endedCardVisible && failure == null,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
@@ -2224,8 +2310,12 @@ internal fun PlaybackScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (hadFrames && !isLive && !canSeek) {
-                    Text("Seeking isn't available on this source.", color = Color.White.copy(alpha = .8f),
+                    Text(appTranslatedText("Seeking isn't available on this source."), color = Color.White.copy(alpha = .8f),
                         style = MaterialTheme.typography.labelMedium)
+                }
+                if (activeStream.appLocalMedia && scrub != null && state.duration > 0) {
+                    LocalSeekPreview(activeStream.url, (scrub!! * state.duration).toLong(),
+                        Modifier.align(Alignment.CenterHorizontally))
                 }
                 PlayerSeekControls(
                     snapshot = nativeSnapshot,
@@ -2270,7 +2360,7 @@ internal fun PlaybackScreen(
                         else TextButton(onClick = run) {
                             Icon(painterResource(icon), null, Modifier.size(21.dp), tint = Color.White)
                             Spacer(Modifier.width(5.dp))
-                            Text(label, color = Color.White, maxLines = 1)
+                            ActionLabel(label, color = Color.White, maxLines = 1)
                         }
                     }
                     if (!remote) action(R.drawable.ic_player_lock, "Lock") { controlsLocked = true }
@@ -2282,12 +2372,16 @@ internal fun PlaybackScreen(
                     }
                     action(R.drawable.ic_player_sources, "Source") { showPanel(PlayerPanelTab.Sources) }
                     action(R.drawable.ic_player_tracks, "Tracks") { showPanel(PlayerPanelTab.Tracks) }
+                    if (partyRoom != null) action(R.drawable.ic_watch_party, "Party") {
+                        controlsVisible = false
+                        partyDialog = true
+                    }
                 }
             }
         }
 
         if (!remote && controlsVisible && !controlsLocked && !finding && panelTab == null &&
-            !endedCardVisible && failure == null && episodes.size > 1 && launch.resolveEpisodeSources != null) {
+            !endedCardVisible && failure == null && hasEpisodePanel) {
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) {
                 PlayerIcon(R.drawable.ic_player_panel, appStringResource(R.string.ui_episodes)) { showPanel(PlayerPanelTab.Episodes) }
             }
@@ -2309,6 +2403,9 @@ internal fun PlaybackScreen(
                 seekTo(0)
             })
         }
+
+        }
+        if (inPip || finding) return@BoxWithConstraints
 
         val renderPanel: @Composable (PlayerPanelTab, androidx.compose.animation.AnimatedVisibilityScope?) -> Unit = { tab, motion ->
             PlayerSidePanel(
@@ -2359,6 +2456,8 @@ internal fun PlaybackScreen(
                     settingsRepository.setSubtitlesOff(id < 0)
                     subtitlePicked = true
                     subtitleExplicitOff = id < 0
+                    rewindSubtitleJob?.cancel()
+                    rewindSubtitleId = null
                     rememberedSubtitle = subtitleTracks.firstOrNull { it.first == id && id >= 0 }
                         ?.let { RememberedTrack(it.first, it.second) }
                     selectedSidecar = null
@@ -2368,11 +2467,14 @@ internal fun PlaybackScreen(
                 onApplySubtitleUri = { uri -> addSidecar(uri, "Online subtitle") },
                 onStepAudioDelay = { delta -> adjustTrackDelay(delta, audio = true) },
                 onStepSubtitleDelay = { delta -> adjustTrackDelay(delta, audio = false) },
-                onPickEpisode = { episode ->
+                onPickEpisode = { episode, seasonEpisodes ->
                     if (panelTab == PlayerPanelTab.Episodes) {
                         if (episode == currentEpisode) closePanel()
                         else {
                             closePanel(resumePlayback = false)
+                            if (episode !in currentItem.episodes) {
+                                currentItem = currentItem.copy(episodes = (currentItem.episodes + seasonEpisodes).distinctBy { it.url })
+                            }
                             switchEpisode(episode)
                         }
                     }
@@ -2391,6 +2493,15 @@ internal fun PlaybackScreen(
                 onClose = { if (panelTab != null) closePanel() },
             )
         }
+        if (partyRoom != null) WatchPartyPanel(partyRoom, artwork, currentItem, currentEpisode, partyDialog, player, sideBySide, identify = { item ->
+            if (item.imdbId != null || item.tmdbId != null) item else {
+                val parent = item.copy(title = item.title.substringBeforeLast(" · ").takeIf { item.playbackParentUrl != null } ?: item.title)
+                val identified = tmdbLookup { artwork.resolveProviderIdentity(parent, settings.tmdbKey, settings.exploreLanguage) }
+                item.copy(imdbId = identified?.imdbId, tmdbId = identified?.tmdbId).also {
+                    if (currentItem == item) currentItem = it
+                }
+            }
+        }) { partyDialog = false }
         panelTab?.takeUnless { it == PlayerPanelTab.Episodes }?.let { renderPanel(it, null) }
         androidx.compose.animation.AnimatedVisibility(
             visible = panelTab == PlayerPanelTab.Episodes,
@@ -2449,14 +2560,14 @@ internal fun PlaybackScreen(
                                 val point = volumeMinimum + (maximum - volumeMinimum) * index / 4.0
                                 val preset = ((point / 5).roundToInt() * 5).coerceIn(volumeMinimum, maximum)
                                 DialogActionButton(onClick = { changeVolume(preset) }, contentPadding = PaddingValues(4.dp)) {
-                                    Text("$preset%")
+                                    ActionLabel("$preset%")
                                 }
                             }
                         }
                     }
                 }
             },
-            confirmButton = { DialogActionButton(onClick = ::closeVolume) { Text(appStringResource(R.string.nuvora_close)) } },
+            confirmButton = { DialogActionButton(onClick = ::closeVolume) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
         )
     }
 
@@ -2502,7 +2613,7 @@ private fun PlayerSeekControls(
         if (liveWindow != null) {
             val behind = liveWindow.behind(scrub ?: liveWindow.fraction)
             TextButton(onClick = { seekLive(liveWindow.endFraction, true) }) {
-                Text(if (scrub == null && liveWindow.atLive) "LIVE" else "−${formatClock(behind)}")
+                ActionLabel(if (scrub == null && liveWindow.atLive) appStringResource(R.string.ui_player_is_live) else "−${formatClock(behind)}")
             }
         } else if (isLive) {
             Text(appStringResource(R.string.ui_player_is_live), color = Color.White, style = MaterialTheme.typography.bodySmall)
@@ -2585,7 +2696,7 @@ private fun PlayerSeekControls(
             TextButton(onClick = toggleRemaining,
                 modifier = Modifier.width(if (state.duration >= 3_600_000L) 92.dp else 72.dp)
                     .focusProperties { canFocus = !remote }) {
-                Text(endTime, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                ActionLabel(endTime, color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -2629,10 +2740,10 @@ private fun PlayerResumeHint(positionMs: Long, remote: Boolean, resume: () -> Un
         Text(appStringResource(R.string.ui_resume_from_position, formatClock(positionMs)), style = MaterialTheme.typography.titleLarge, color = Color.White)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TextButton(onClick = restart, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                Text(appStringResource(R.string.app_text_start_over), color = Color.White)
+                ActionLabel(appStringResource(R.string.app_text_start_over), color = Color.White)
             }
             LightPlaybackButton(onClick = resume, modifier = Modifier.focusRequester(resumeFocus)) {
-                Text(appStringResource(R.string.ui_resume))
+                ActionLabel(appStringResource(R.string.ui_resume))
             }
         }
     }

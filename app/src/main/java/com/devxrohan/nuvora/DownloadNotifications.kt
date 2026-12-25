@@ -20,9 +20,9 @@ internal class DownloadNotifications(context: Context) {
 
     fun queuedNotification(task: DownloadQueue.Task): Notification = notification(task)
         .setSmallIcon(android.R.drawable.stat_sys_download)
-        .setContentText("Waiting to download")
+        .setContentText(app.localizedAppResources().getString(R.string.ui_extra_waiting_download))
         .setOngoing(true)
-        .addAction(Notification.Action.Builder(null, "Pause", pauseAction(task)).build())
+        .addAction(Notification.Action.Builder(null, app.localizedAppResources().getString(R.string.ui_download_notification_paused_action), pauseAction(task)).build())
         .build()
 
     fun progress(task: DownloadQueue.Task, bytes: Long, size: Long) {
@@ -30,10 +30,10 @@ internal class DownloadNotifications(context: Context) {
         val percent = if (size > 0) (bytes.toDouble() / size * 100).toInt().coerceIn(0, 100) else 0
         send(task.job, notification(task)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentText("Downloading")
+            .setContentText(app.localizedAppResources().getString(R.string.ui_download_notification_running))
             .setProgress(100, percent, size <= 0)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Pause", pauseAction(task)).build())
+            .addAction(Notification.Action.Builder(null, app.localizedAppResources().getString(R.string.ui_download_notification_paused_action), pauseAction(task)).build())
             .build())
     }
 
@@ -41,7 +41,7 @@ internal class DownloadNotifications(context: Context) {
         if (!allowed()) return
         send(task.job, notification(task)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentText("Download complete")
+            .setContentText(app.localizedAppResources().getString(R.string.ui_download_notification_completed))
             .setAutoCancel(true)
             .build())
     }
@@ -53,7 +53,7 @@ internal class DownloadNotifications(context: Context) {
 
     private fun notification(task: DownloadQueue.Task): Notification.Builder {
         if (manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, app.localizedAppResources().getString(R.string.nuvora_download_destination), NotificationManager.IMPORTANCE_LOW))
         }
         val intent = Intent(app, MainActivity::class.java).setAction(OPEN_DOWNLOADS)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

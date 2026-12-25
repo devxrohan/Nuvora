@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,21 +41,21 @@ internal fun ProviderEpisodeFilters(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         var seasonMenu by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { seasonMenu = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-            Text(seasonName)
+            ActionLabel(seasonName)
             Spacer(Modifier.width(6.dp))
             Icon(painterResource(R.drawable.ic_action_chevron), null)
         }
         if (seasonMenu) ChoiceDialog(appStringResource(R.string.ui_season), seasons.map { it.first.toString() to it.second },
             selectedSeason.toString(), close = { seasonMenu = false }) { choice -> choice.toIntOrNull()?.let(chooseSeason) }
         currentRange?.let { label ->
-            OutlinedButton(onClick = chooseRange, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(label) }
+            OutlinedButton(onClick = chooseRange, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(label) }
         }
         OutlinedButton(onClick = reverse, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-            Text(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
+            ActionLabel(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
         }
         if (dub != null) {
             listOf(DubStatus.none to "All", DubStatus.subbed to "Subbed", DubStatus.dubbed to "Dubbed").forEach { (value, label) ->
-                CatalogChoiceChip(dub == value, { changeDub(value) }, label = { Text(label) })
+                CatalogChoiceChip(dub == value, { changeDub(value) }, label = { ActionLabel(label) })
             }
         }
     }

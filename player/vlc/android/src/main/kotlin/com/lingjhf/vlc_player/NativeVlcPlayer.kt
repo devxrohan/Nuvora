@@ -29,6 +29,7 @@ data class NativePlaybackState(
     val error: String? = null,
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
+    val frameRate: Float = 0f,
 )
 
 data class NativeMediaStats(
@@ -86,6 +87,7 @@ class NativeVlcPlayer(context: Context, options: List<String> = emptyList(), fit
                 error = event["errorDescription"] as? String,
                 videoWidth = (size?.get("width") as? Number)?.toInt() ?: 0,
                 videoHeight = (size?.get("height") as? Number)?.toInt() ?: 0,
+                frameRate = (event["frameRate"] as? Number)?.toFloat() ?: 0f,
             )
         }
     }

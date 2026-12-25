@@ -14,6 +14,7 @@ internal fun ResizeMode.displayLabel(): String = appStringResource(when (this) {
     ResizeMode.Fit -> R.string.ui_resize_fit
     ResizeMode.Zoom -> R.string.ui_resize_zoom
     ResizeMode.Stretch -> R.string.ui_resize_stretch
+    ResizeMode.ForceZoom -> R.string.resize_force_zoom
 })
 
 @Composable

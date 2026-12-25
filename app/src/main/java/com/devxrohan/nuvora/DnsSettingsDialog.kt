@@ -35,9 +35,9 @@ internal fun DnsSettingsDialog(initial: AppDnsSettings, close: () -> Unit, save:
             }
         },
         confirmButton = {
-            DialogActionButton(enabled = !invalid, onClick = { save(AppDnsSettings(enabled, provider, custom)); close() }) { Text(appStringResource(R.string.nuvora_save)) }
+            DialogActionButton(enabled = !invalid, onClick = { save(AppDnsSettings(enabled, provider, custom)); close() }) { ActionLabel(appStringResource(R.string.nuvora_save)) }
         },
-        dismissButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_cancel)) } },
+        dismissButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
     )
     if (picking) ChoiceDialog(appStringResource(R.string.app_text_dns_resolver), DnsEndpoint.entries.map { it.name to it.label }, provider.name,
         close = { picking = false }) { provider = DnsEndpoint.valueOf(it) }

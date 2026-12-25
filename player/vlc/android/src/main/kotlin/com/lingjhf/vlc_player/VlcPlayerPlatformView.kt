@@ -1520,6 +1520,7 @@ internal class VlcPlayerPlatformView(
         val track = sizedVideoTrack() ?: return
         event["videoSize"] = mapOf("width" to track.width, "height" to track.height)
         event["videoOrientation"] = track.orientation
+        if (track.frameRateDen > 0) event["frameRate"] = track.frameRateNum.toFloat() / track.frameRateDen
     }
 
     /**

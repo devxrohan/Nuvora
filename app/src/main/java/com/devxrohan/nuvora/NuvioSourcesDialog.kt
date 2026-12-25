@@ -149,7 +149,7 @@ internal fun NuvioSourcesDialog(
             (mappingError ?: error)?.let { message ->
                 item {
                     Text(message, color = MaterialTheme.colorScheme.error)
-                    DialogActionButton(onClick = { error = null; retry++ }) { Text(appStringResource(R.string.setup_retry)) }
+                    DialogActionButton(onClick = { error = null; retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
                 }
             }
             val resolvedTitle = mappedTitle
@@ -162,10 +162,10 @@ internal fun NuvioSourcesDialog(
                 if (seasons?.isEmpty() == true) item { Text(appStringResource(R.string.app_text_no_seasons_available)) }
                 season?.let { current ->
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            DialogActionButton(onClick = { pickSeason = true }) { Text(current.name) }
+                        ActionFlow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DialogActionButton(onClick = { pickSeason = true }) { ActionLabel(current.name) }
                             DialogActionButton(onClick = reverseOrder) {
-                                Text(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
+                                ActionLabel(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first))
                             }
                         }
                     }
@@ -193,14 +193,14 @@ internal fun NuvioSourcesDialog(
                 val currentScan = scan
                 if (currentScan == null || currentScan.running) item(key = "scan-progress") {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(if (currentScan == null) "Finding sources…" else
-                        "Checked ${currentScan.finished} of ${currentScan.total} scrapers",
+                    Text(if (currentScan == null) appStringResource(R.string.app_text_looking_for_sources) else
+                        appStringResource(R.string.ui_label_6f0da174009f, currentScan.finished.toString(), currentScan.total.toString()),
                         style = MaterialTheme.typography.bodySmall)
                 }
                 currentScan?.emptyMessage()?.let { message ->
                     item(key = "scan-empty") {
-                        Text(message)
-                        if (currentScan.total > 0) DialogActionButton(onClick = { retry++ }) { Text(appStringResource(R.string.setup_retry)) }
+                        Text(localizedDiscoveryMessage(message))
+                        if (currentScan.total > 0) DialogActionButton(onClick = { retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
                     }
                 }
                 if (ordered.isNotEmpty()) item(key = "source-filters") {
@@ -240,11 +240,11 @@ internal fun NuvioSourcesDialog(
                         })
                     }, download = { download(media, stream) })
                 }
-                if (tv) item { DialogActionButton(onClick = { episode = null; error = null }) { Text(appStringResource(R.string.ui_episodes)) } }
+                if (tv) item { DialogActionButton(onClick = { episode = null; error = null }) { ActionLabel(appStringResource(R.string.ui_episodes)) } }
             }
         }
         }
-    }, confirmButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_close)) } })
+    }, confirmButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_close)) } })
     if (pickSeason) SeasonPicker(seasons.orEmpty(), season?.number, close = { pickSeason = false }) { season = it }
 
 }

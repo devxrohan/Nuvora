@@ -129,7 +129,7 @@ internal fun PlayerMattePill(
         }
         if (loading) CircularProgressIndicator(Modifier.size(36.dp), color = color, strokeWidth = 3.dp)
         else if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (primary) 36.dp else 29.dp), tint = color)
-        else Text(text, color = color, style = MaterialTheme.typography.labelLarge)
+        else ActionLabel(text, color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
  
@@ -149,9 +149,9 @@ internal fun PlayerFailureMessage(
         Text(message, color = Color.White.copy(alpha = .75f), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onAction, modifier = actionFocus.tvFocusHighlight(verticalInset = 4.dp)) { Text(actionLabel, color = Color.White) }
+            TextButton(onClick = onAction, modifier = actionFocus.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(actionLabel, color = Color.White) }
             if (openSources != null) TextButton(onClick = openSources, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                Text(appStringResource(R.string.app_text_sources), color = Color.White)
+                ActionLabel(appStringResource(R.string.app_text_sources), color = Color.White)
             }
         }
     }
@@ -231,7 +231,7 @@ internal fun TvPlayerAction(
         modifier = modifier.onFocusChanged { focused = it.isFocused }.graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
-        }.heightIn(min = 46.dp),
+        }.widthIn(max = 176.dp).heightIn(min = 46.dp, max = 54.dp),
         shape = shape,
         border = if (focused) BorderStroke(2.dp, TvLightControlFocus) else null,
         colors = ButtonDefaults.buttonColors(
@@ -242,6 +242,6 @@ internal fun TvPlayerAction(
     ) {
         Icon(painterResource(icon), null, Modifier.size(20.dp))
         Spacer(Modifier.width(7.dp))
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ActionLabel(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
