@@ -35,11 +35,11 @@ internal fun AppSidebar(destinations: List<Destination>, selected: Destination, 
     val active = if (selected in destinations) selected else destinations.first()
     val railWidth = televisionBrowseMetrics().railWidth
 
-    val background = if (floating) Modifier else Modifier.background(colors.surfaceContainer)
+    val background = if (floating) Modifier else Modifier.background(Color(0xFF171717))
     Box(Modifier.width(railWidth).fillMaxHeight().then(background)) {
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth()
-                .then(if (floating) Modifier.padding(horizontal = 5.dp).background(colors.surfaceContainer, RoundedCornerShape(28.dp)) else Modifier)
+                .then(if (floating) Modifier.padding(horizontal = 5.dp).background(Color(0xDD1C1C1C), RoundedCornerShape(24.dp)) else Modifier)
                 .padding(horizontal = if (floating) 2.dp else 7.dp, vertical = 10.dp)
                 .verticalScroll(rememberScrollState()).selectableGroup().focusRestorer().focusGroup(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -54,11 +54,21 @@ internal fun AppSidebar(destinations: List<Destination>, selected: Destination, 
                         .onPreviewKeyEvent { event ->
                             event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && enterContent()
                         }
-                        .background(if (current) colors.surfaceContainerHighest else Color.Transparent)
-                        .tvFocusHighlight(shape)
-                        .selectable(selected = current, role = Role.Tab) { open(destination) },
+                        .tvFocusHighlight(shape, horizontalInset = if (floating) 5.dp else 0.dp,
+                            verticalInset = if (floating) 5.dp else 0.dp)
+                        .then(
+                            if (floating) Modifier.selectable(
+                                selected = current,
+                                interactionSource = null,
+                                indication = null,
+                                role = Role.Tab,
+                            ) { open(destination) }
+                            else Modifier.selectable(selected = current, role = Role.Tab) { open(destination) },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
+                    if (current) Box(Modifier.size(if (floating) 36.dp else 46.dp)
+                        .background(colors.surfaceContainerHighest, shape))
                     DestinationIcon(destination, description = appStringResource(destination.label), tint = color)
                 }
             }

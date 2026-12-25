@@ -184,10 +184,11 @@ internal fun TmdbDetailDialog(
                     TmdbDetailHeading(current, details, catalog, Modifier.padding(horizontal = inset), showLogo = false)
                 }
             }
-            if (television) item(key = "primary-actions", contentType = "actions") { primaryActions() }
-            if (title.kind == "tv" && details == null && failure == null && (title.anilist || hasTmdbCatalog(settings.tmdbKey))) item {
+            if ((title.kind == "tv" || television) && details == null && failure == null &&
+                (title.anilist || hasTmdbCatalog(settings.tmdbKey))) item(key = "loading-details") {
                 DetailMetadataPlaceholder()
             }
+            if (television) item(key = "primary-actions", contentType = "actions") { primaryActions() }
             if (failure != null) item {
                 TextButton(onClick = { retry++ }) {
                     ActionLabel(if (details == null) appStringResource(R.string.ui_label_500096828bcf, failure.orEmpty()) else appStringResource(R.string.app_text_couldn_t_load_titles_retry))

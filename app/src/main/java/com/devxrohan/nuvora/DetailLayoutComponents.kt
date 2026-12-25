@@ -29,20 +29,26 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun DetailMetadataPlaceholder() {
     val phase = rememberShimmerPhase()
-    Column(Modifier.fillMaxWidth().clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    val television = usesTelevisionLayout()
+    val modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }
+    Column(modifier.then(if (television) Modifier.padding(horizontal = 32.dp, vertical = 8.dp) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (television) 12.dp else 9.dp)) {
         listOf(0.45f, 0.64f, 0.31f).forEach { fraction ->
-            Box(Modifier.fillMaxWidth(fraction).height(12.dp).clip(RoundedCornerShape(4.dp)).shimmerPlaceholder(phase))
+            Box(Modifier.fillMaxWidth(fraction).height(if (television) 16.dp else 12.dp)
+                .clip(RoundedCornerShape(4.dp)).shimmerPlaceholder(phase))
         }
     }
 }
 
 @Composable
 internal fun RecommendedTitles(titles: List<TmdbTitle>, catalog: TmdbService, open: (TmdbTitle) -> Unit) {
+    val visible = titles.visibleTvCatalogTitles()
+    if (visible.isEmpty() && titles.isNotEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(appStringResource(R.string.ui_more_like_this_header), style = MaterialTheme.typography.titleLarge)
         val width = if (usesTelevisionLayout()) 152.dp else 138.dp
         LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(titles, key = TmdbTitle::key) { title ->
+            items(visible, key = TmdbTitle::key) { title ->
                 PosterCard(title, catalog, false, Modifier.width(width)) { open(title) }
             }
         }

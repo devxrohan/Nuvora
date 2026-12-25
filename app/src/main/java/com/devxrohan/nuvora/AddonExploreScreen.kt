@@ -100,8 +100,8 @@ internal fun AddonExploreScreen(
                         offset += titles.size
                         lastPage = next
                         ExplorePage(titles, hasMore)
-                    }, close = { expanded = null }) { title, _ ->
-                        AddonPoster(title, artwork, Modifier.fillMaxWidth(), catalogCard = true) { open(title) }
+                    }, close = { expanded = null }) { title, focus ->
+                        AddonPoster(title, artwork, focus.fillMaxWidth(), catalogCard = true) { open(title) }
                     }
                 }
             }
@@ -191,7 +191,7 @@ internal fun AddonExploreScreen(
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (rows.isNotEmpty()) item(key = "stremio-hero") {
-                    val hero = featured
+                    val hero = featured?.visibleTvCatalogTitles()
                     when {
                         hero == null -> HomeHeroPlaceholder(usesTelevisionLayout())
                         hero.isEmpty() -> MissingCatalogHero()
@@ -242,19 +242,20 @@ private fun AddonCatalogShelf(
         if (latest != null || titles == null) titles = latest
         failed = titles == null
     }
-    if (titles?.isEmpty() == true) return
+    val visible = titles?.visibleTvCatalogTitles()
+    if (visible?.isEmpty() == true) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(row.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(row.addon.name, style = MaterialTheme.typography.bodySmall)
             }
-            if (!titles.isNullOrEmpty()) ShelfViewAll(expand)
+            if (!visible.isNullOrEmpty()) ShelfViewAll(expand)
         }
         when {
             failed -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) { ActionLabel(appStringResource(R.string.app_text_couldn_t_load_catalog_retry)) }
             titles == null -> CatalogShelfPlaceholder()
-            else -> MediaHorizontalList(titles.orEmpty(), AddonMedia::key) { item ->
+            else -> MediaHorizontalList(visible.orEmpty(), AddonMedia::key) { item ->
                 AddonPoster(item, artwork, Modifier, catalogCard = true) { open(item) }
             }
         }
@@ -422,13 +423,16 @@ internal fun AddonExploreDetails(
                         Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(6.dp)) { heading() }
                     }
                 }
+                if (television && loaded == null && issue == null) item(key = "loading-details") {
+                    DetailMetadataPlaceholder()
+                }
                 if (television) item(key = "primary-actions", contentType = "actions") { primaryActions() }
                 item {
                     Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         item.description?.takeIf(String::isNotBlank)?.let { ExpandableText(it) }
                         if (item.tags.isNotEmpty()) Text(item.tags.distinct().take(5).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         issue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        if (loaded == null && issue == null) DetailMetadataPlaceholder()
+                        if (!television && loaded == null && issue == null) DetailMetadataPlaceholder()
                         if (loaded == null && issue != null) TextButton(onClick = { issue = null; retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
                     }
                 }

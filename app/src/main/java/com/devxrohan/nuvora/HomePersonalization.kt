@@ -41,6 +41,8 @@ internal fun ProviderHomeShelf(
         }
     }
     val row = result?.getOrNull()
+    val visible = row?.titles.orEmpty().visibleTvCatalogTitles()
+    if (row != null && visible.isEmpty() && hideExplicitTvCatalogContent()) return
     HomeCardRow(key, "cloud", "provider:${provider.key}") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${provider.name} / ${row?.name ?: section.ifBlank { appStringResource(R.string.ui_label_ae31ad5d6f76) }}", Modifier.padding(horizontal = 16.dp),
@@ -52,7 +54,7 @@ internal fun ProviderHomeShelf(
                 }
                 row == null -> Text(appTranslatedText("This row is currently empty."), Modifier.padding(horizontal = 16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> MediaHorizontalList(row.titles.distinctBy(ProviderTitle::key), ProviderTitle::key) { title ->
+                else -> MediaHorizontalList(visible.distinctBy(ProviderTitle::key), ProviderTitle::key) { title ->
                     ProviderPoster(title, artwork, catalog, catalogCard = true, tmdbKey = tmdbKey) { open(title) }
                 }
             }

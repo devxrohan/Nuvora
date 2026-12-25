@@ -220,6 +220,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 LocalCatalogTitlePlacement provides preferences.titlePosition,
                 LocalHomeCards provides preferences.homeCards,
                 LocalShowCatalogQuality provides preferences.showCatalogQuality,
+                LocalShowExplicitTvCatalogContent provides preferences.showExplicitTvCatalogContent,
                 LocalConfiguration provides localizedConfig,
                 LocalLayoutDirection provides layoutDirection,
             ) {
@@ -279,7 +280,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                         notifyExtensionUpdates(names)
                     }
                 }
-                NuvoraTheme {
+                NuvoraTheme(preferences.colorTheme) {
                     if (preferences.setupComplete) {
                         val discoveryCache = remember { ExploreDiscoveryCache() }
                         CompositionLocalProvider(LocalExploreDiscoveryCache provides discoveryCache) {

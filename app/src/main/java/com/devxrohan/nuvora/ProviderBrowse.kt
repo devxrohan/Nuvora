@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -110,9 +111,26 @@ internal fun ProviderBrowseScreen(
     var filtersOpen by remember { mutableStateOf(false) }
     var chosenProviders by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var providerResults by remember { mutableStateOf(RankedProviderSearch(emptyList(), emptyList())) }
-    val resultRows = providerResults.sections.sortedBy { searchProviderOrder.searchOrder(it.id) }
-    val bestMatches = providerResults.bestMatches
-    var extraRows by remember { mutableStateOf<List<CatalogSearchSection>>(emptyList()) }
+    val hideExplicit = hideExplicitTvCatalogContent()
+    fun visibleRows(rows: List<ProviderSection>) = if (!hideExplicit) rows else rows.mapNotNull { row ->
+        val titles = row.titles.filterNot(::hasExplicitCatalogContent)
+        row.copy(titles = titles).takeIf { titles.isNotEmpty() }
+    }
+    val resultRows = remember(providerResults.sections, searchProviderOrder, hideExplicit) {
+        visibleRows(providerResults.sections).sortedBy { searchProviderOrder.searchOrder(it.id) }
+    }
+    val bestMatches = providerResults.bestMatches.visibleTvCatalogTitles()
+    var rawExtraRows by remember { mutableStateOf<List<CatalogSearchSection>>(emptyList()) }
+    val extraRows = remember(rawExtraRows, hideExplicit) {
+        if (!hideExplicit) rawExtraRows else rawExtraRows.mapNotNull { section ->
+            when (section) {
+                is CatalogSearchSection.Stremio -> section.copy(titles = section.titles.filterNot(::hasExplicitCatalogContent))
+                    .takeIf { it.titles.isNotEmpty() }
+                is CatalogSearchSection.Nuvio -> section.copy(titles = section.titles.filterNot(::hasExplicitCatalogContent))
+                    .takeIf { it.titles.isNotEmpty() }
+            }
+        }
+    }
     var searchIssues by remember { mutableStateOf<List<Pair<ProviderRef, String>>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
     var selectedFilter by rememberSaveable { mutableStateOf(CatalogSearchFilter.All) }
@@ -120,8 +138,6 @@ internal fun ProviderBrowseScreen(
     var homeOwner by remember { mutableStateOf<String?>(null) }
     var lastRefresh by remember { mutableIntStateOf(0) }
     var retry by remember { mutableIntStateOf(0) }
-    val browserRetry by store.manualBrowserRetry.collectAsState()
-    var handledBrowserRetry by remember { mutableLongStateOf(browserRetry?.request ?: 0L) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
     val active = providers.firstOrNull { it.key == selected } ?: if (search) null else providers.maxByOrNull { provider ->
@@ -205,7 +221,7 @@ internal fun ProviderBrowseScreen(
     LaunchedEffect(catalog, providers, scopedProvider, chosenProviders, term, search, retry, selectedFilter, addons, nuvioKey, ready) {
         if (!search || !ready) return@LaunchedEffect
         providerResults = RankedProviderSearch(emptyList(), emptyList())
-        extraRows = emptyList()
+        rawExtraRows = emptyList()
         searchIssues = emptyList()
         failure = null
         searchLoading = term.length >= 2
@@ -259,7 +275,7 @@ internal fun ProviderBrowseScreen(
                             if (when (filtered) {
                                 is CatalogSearchSection.Stremio -> filtered.titles.isNotEmpty()
                                 is CatalogSearchSection.Nuvio -> filtered.titles.isNotEmpty()
-                            }) extraRows = (extraRows.filterNot { it.key == filtered.key } + filtered).sortedBy(CatalogSearchSection::key)
+                            }) rawExtraRows = (rawExtraRows.filterNot { it.key == filtered.key } + filtered).sortedBy(CatalogSearchSection::key)
                         }
                     }
                     }
@@ -283,7 +299,9 @@ internal fun ProviderBrowseScreen(
             if (runCatching { firstMatchFocus.requestFocus() }.getOrDefault(false)) moveToResults = false
         }
     }
-    val rows = if (search) resultRows else if (homeOwner == active?.key) home.rows else emptyList()
+    val rows = remember(search, resultRows.takeIf { search }, home.rows, homeOwner, active?.key, hideExplicit) {
+        if (search) resultRows else if (homeOwner == active?.key) visibleRows(home.rows) else emptyList()
+    }
     val loading = if (search) searchLoading else homeOwner != active?.key || home is ProviderHomeState.Loading
 
     val featured = if (search) null else rows.firstOrNull { it.name.equals("Trending", ignoreCase = true) }
@@ -329,6 +347,8 @@ internal fun ProviderBrowseScreen(
             focusChanged = { if (it && (typed != term || term.isEmpty())) suggestionPanel = true },
             focusRequest = searchFocusRequest,
         )
+        val clearFocus = remember { FocusRequester() }
+        val hasHistory = !search && active != null && watchHistory.isNotEmpty()
         val shelves = if (featured == null) rows else rows.filterNot { it === featured }
         val selectedShelf = shelves.firstOrNull { it.name == expanded }
         val errorMessage = restoreError ?: if (search) failure else (home as? ProviderHomeState.Failed)?.message
@@ -381,10 +401,12 @@ internal fun ProviderBrowseScreen(
                     }
                 }
                 if (search && (loading || !ready)) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
-                    if (hero.isNotEmpty()) item(key = "home-hero") { ProviderHero(hero, artwork, catalog, remote, heroActions) }
+                    if (hero.isNotEmpty()) item(key = "home-hero") { ProviderHero(hero, artwork, catalog, remote, heroActions,
+                        clearFocus.takeIf { remote && hasHistory }) }
                     else if (initialLoading) item(key = "home-hero") { HomeHeroPlaceholder(remote) }
-                    if (!search && active != null && watchHistory.isNotEmpty()) item {
+                    if (hasHistory) item {
                         ContinueWatchingShelf(watchHistory, artwork, onResume, onRemove, onWatchInfo, onClearHistory,
+                            clearRequester = clearFocus,
                             actionsFor = watchActionsFor, showActions = ::showWatchActions,
                             onActionCardBounds = { watchCardBounds = it },
                             refreshArtwork = refreshArtwork@{ entry ->
@@ -498,8 +520,8 @@ internal fun ProviderBrowseScreen(
         if (search) content(0.dp)
         else if (selectedShelf != null) key(selectedShelf.id) {
             ExploreGrid(selectedShelf.name, ExplorePage(selectedShelf.titles, false), ProviderTitle::key,
-                load = { ExplorePage(emptyList(), false) }, close = { expanded = null }) { title, _ ->
-                ProviderPoster(title, artwork, catalog, Modifier.fillMaxWidth(), catalogCard = true, tmdbKey = tmdbKey) { openTitle(title) }
+                load = { ExplorePage(emptyList(), false) }, close = { expanded = null }) { title, focus ->
+                ProviderPoster(title, artwork, catalog, focus.fillMaxWidth(), catalogCard = true, tmdbKey = tmdbKey) { openTitle(title) }
             }
         } else CatalogBrowseFrame(listState, hero.isNotEmpty() || initialLoading, title = null,
             actions = {
@@ -625,22 +647,30 @@ private fun ProviderPickerContent(
                 val pinLabel = if (pinned) "Unpin provider" else "Pin provider"
                 Row(Modifier.fillMaxWidth().padding(horizontal = if (remote) 0.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium).tvFocusHighlight(MaterialTheme.shapes.medium)
+                    val cardHeight = if (remote) Modifier.height(56.dp) else Modifier.heightIn(min = 56.dp)
+                    Row(Modifier.weight(1f).then(cardHeight).clip(MaterialTheme.shapes.medium).tvFocusHighlight(MaterialTheme.shapes.medium)
                         .semantics { selected = current }
                         .combinedClickable(role = Role.Button, onClickLabel = if (current) "Refresh provider" else "Select provider",
                             onLongClickLabel = pinLabel, onLongClick = { togglePin(provider.key) }, onClick = { choose(provider) })
                         .background(if (current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         ProviderBadge(provider.name, provider.iconUrl, artwork)
-                        Text(provider.name, Modifier.weight(1f).padding(start = 12.dp))
+                        Text(
+                            provider.name, Modifier.weight(1f).padding(start = 12.dp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = if (remote) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                        )
                         if (pinned && !remote) Icon(painterResource(R.drawable.ic_action_pin), appStringResource(R.string.app_text_pinned), Modifier.size(19.dp))
                         if (current) Icon(painterResource(R.drawable.ic_action_check), appStringResource(R.string.app_text_active_provider),
                             Modifier.padding(start = 10.dp).size(21.dp))
                     }
-                    owners[provider.file]?.let { plugin ->
+                    val plugin = owners[provider.file]
+                    if (plugin != null) {
                         ManagerIcon(R.drawable.ic_nav_settings, appStringResource(R.string.ui_named_extension_settings, provider.name)) {
                             openSettings(plugin)
                         }
+                    } else if (remote) {
+                        Spacer(Modifier.width(48.dp))
                     }
                     if (remote) IconButton(onClick = { togglePin(provider.key) }, modifier = Modifier.tvIconFocus()) {
                         Icon(painterResource(R.drawable.ic_action_pin), pinLabel,

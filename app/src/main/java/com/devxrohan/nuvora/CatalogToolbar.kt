@@ -18,7 +18,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -42,7 +42,6 @@ internal fun CatalogBrowseFrame(
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     if (usesTelevisionLayout()) {
-        val refreshState = rememberPullToRefreshState()
         Column(Modifier.fillMaxSize()) {
             CatalogToolbar(solid = true, title = title) {
                 actions()
@@ -50,11 +49,8 @@ internal fun CatalogBrowseFrame(
                     Icon(painterResource(R.drawable.ic_action_refresh), appTranslatedText("Refresh"))
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (refresh == null) Modifier else
-                Modifier.pullToRefresh(isRefreshing = refreshing, state = refreshState, onRefresh = { if (!refreshing) refresh() }))) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 content(0.dp)
-                if (refresh != null) PullToRefreshDefaults.LoadingIndicator(
-                    isRefreshing = refreshing, state = refreshState, modifier = Modifier.align(Alignment.TopCenter))
             }
         }
         return
@@ -90,15 +86,15 @@ internal fun CatalogBrowseFrame(
 internal fun CatalogToolbar(solid: Boolean, scrollShade: Float = 0f, title: String? = null,
     actions: @Composable () -> Unit) {
     val background = MaterialTheme.colorScheme.background
-    val dark = background == Color.Black
-    val foreground = if (dark) Color.White else Color.Black
+    val darkStatusIcons = background.luminance() > .45f
+    val foreground = MaterialTheme.colorScheme.onBackground
     val opacity = animateFloatAsState(if (solid) 1f else scrollShade, tween(240), label = "Catalog header")
     val view = LocalView.current
     val window = view.context.findActivity()?.window
-    DisposableEffect(window, view, dark) {
+    DisposableEffect(window, view, darkStatusIcons) {
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = !dark
+        controller?.isAppearanceLightStatusBars = darkStatusIcons
         onDispose { if (previous != null) controller?.isAppearanceLightStatusBars = previous }
     }
     CompositionLocalProvider(LocalContentColor provides foreground) {
@@ -153,7 +149,7 @@ internal fun CatalogSelector(label: String, open: () -> Unit) {
         onClick = open, shape = CircleShape, modifier = Modifier.widthIn(max = 132.dp)
             .heightIn(min = 44.dp).tvFocusHighlight(),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .88f),
-        contentColor = LocalContentColor.current,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionLabel(label, maxLines = 1, style = MaterialTheme.typography.labelLarge)

@@ -160,6 +160,10 @@ internal fun SettingsScreen(
                         SettingsTile(appStringResource(R.string.nuvora_language),
                             languages.firstOrNull { it.first == selectedLanguage }?.second ?: system) { sheet = "language" }
                         HorizontalDivider()
+                        SettingsTile(appStringResource(R.string.nuvora_color_theme), appStringResource(settings.colorTheme.label)) {
+                            sheet = "colorTheme"
+                        }
+                        HorizontalDivider()
                         SettingsTile(appStringResource(R.string.nuvora_defaulthomescreen), appStringResource(settings.startScreen.label)) {
                             sheet = "startScreen"
                         }
@@ -273,6 +277,11 @@ internal fun SettingsScreen(
                     SettingsSwitchRow("Show quality badges", settings.showCatalogQuality, repository::setShowCatalogQuality,
                         "Show HD, 4K, CAM and other labels when the provider supplies quality")
                     HorizontalDivider()
+                    if (usesTelevisionLayout()) {
+                        SettingsSwitchRow(appStringResource(R.string.tv_show_explicit_catalog_content),
+                            settings.showExplicitTvCatalogContent, repository::setShowExplicitTvCatalogContent,
+                            appStringResource(R.string.tv_show_explicit_catalog_content_description))
+                    }
                     SettingsSwitchRow("Floating navigation bar", settings.floatingNavigation == true, repository::setFloatingNavigation,
                         "Show the bottom bar or TV side rail as a floating panel.")
                 }
@@ -396,6 +405,10 @@ internal fun SettingsScreen(
     }
     fun close() { sheet = null }
     when (sheet) {
+        "colorTheme" -> NuvoraColorThemeDialog(settings.colorTheme, close = ::close) { theme ->
+            repository.setColorTheme(theme)
+            close()
+        }
         "translationHelp" -> TranslationHelpDialog(::close)
         "catalogHomeSource" -> CatalogSettingsDialog(
             catalogs = visibleCatalogs, cinemeta = cinemeta, selected = selectedCatalog?.streamOrigin,

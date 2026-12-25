@@ -108,8 +108,8 @@ internal fun ExploreScreen(
         key(currentShelf, apiKey, language, filters) {
             ExploreGrid(currentShelf.label, initial, TmdbTitle::key,
                 load = { page -> currentShelf.load(catalog, apiKey, language, filters, page) },
-                close = { expanded = null }) { title, _ ->
-                PosterCard(title, catalog, false, Modifier.fillMaxWidth(), catalogCard = true) { openTitle(title) }
+                close = { expanded = null }) { title, focus ->
+                PosterCard(title, catalog, false, focus.fillMaxWidth(), catalogCard = true) { openTitle(title) }
             }
         }
         return
@@ -169,7 +169,7 @@ internal fun ExploreScreen(
                     val service = if (mode == ExploreMode.nuvio) "nuvio" else "catalog"
                     HomeCardRow(rowKey, service) {
                         val result = rows[shelf]
-                        val titles = result?.getOrNull()?.titles.orEmpty()
+                        val titles = result?.getOrNull()?.titles.orEmpty().visibleTvCatalogTitles()
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +227,7 @@ private fun TmdbExploreHero(
         }
     }
     Box(Modifier.fillMaxWidth()) {
-        val slides = state
+        val slides = state?.visibleTvCatalogTitles()
         when {
             slides == null -> HomeHeroPlaceholder(usesTelevisionLayout())
             slides.isNotEmpty() -> CatalogHero(slides.map { it.second }, catalog, usesTelevisionLayout(),
@@ -264,16 +264,20 @@ internal fun <T> ExploreGrid(
     var more by remember { mutableStateOf(initial?.hasMore ?: true) }
     var failure by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(initial == null) }
-    val nearEnd by remember(grid) {
+    val hideExplicit = hideExplicitTvCatalogContent()
+    val visibleTitles by remember(hideExplicit) {
+        derivedStateOf { if (hideExplicit) titles.filterNot(::hasExplicitCatalogContent) else titles }
+    }
+    val nearEnd by remember(grid, hideExplicit) {
         derivedStateOf {
             val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            last >= 0 && last >= titles.lastIndex - 3
+            last >= 0 && last >= visibleTitles.lastIndex - 3
         }
     }
     val currentLoad by rememberUpdatedState(load)
-    LaunchedEffect(grid) {
+    LaunchedEffect(grid, hideExplicit) {
         while (more) {
-            snapshotFlow { !failure && (titles.isEmpty() || nearEnd) }.first { it }
+            snapshotFlow { !failure && (visibleTitles.isEmpty() || nearEnd) }.first { it }
             loading = true
             val result = fetchExplorePage { currentLoad(nextPage) }
             loading = false
@@ -285,15 +289,16 @@ internal fun <T> ExploreGrid(
         }
     }
 
-    val hasResults = titles.isNotEmpty()
-    LaunchedEffect(remote, hasResults, firstSearchFocus) {
-        if (remote && hasResults && firstSearchFocus != null) {
+    val hasResults = visibleTitles.isNotEmpty()
+    val expanded = close != null
+    val gridEntry = remember { FocusRequester() }
+    val firstFocus = firstSearchFocus ?: gridEntry.takeIf { remote && expanded }
+    LaunchedEffect(remote, hasResults, firstFocus) {
+        if (remote && hasResults && firstFocus != null) {
             withFrameNanos { }
-            runCatching { firstSearchFocus.requestFocus() }
+            runCatching { firstFocus.requestFocus() }
         }
     }
-
-    val expanded = close != null
     val expandedState = LocalTvExpandedCollection.current
     if (remote && expanded && !searchResults && expandedState != null) {
         DisposableEffect(expandedState) {
@@ -325,8 +330,8 @@ internal fun <T> ExploreGrid(
                 top = 8.dp, bottom = navigationEndPadding(8.dp)),
             verticalArrangement = Arrangement.spacedBy(if (expanded) 14.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else 10.dp)) {
-            itemsIndexed(titles, key = { _, title -> itemKey(title) }, contentType = { _, _ -> "poster" }) { index, title ->
-                val focus = if (index == 0 && firstSearchFocus != null) Modifier.focusRequester(firstSearchFocus) else Modifier
+            itemsIndexed(visibleTitles, key = { _, title -> itemKey(title) }, contentType = { _, _ -> "poster" }) { index, title ->
+                val focus = if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
                 card(title, focus)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -411,7 +416,7 @@ internal fun TmdbArtwork(
                 contentScale = if (fitImage) ContentScale.Fit else ContentScale.Crop)
         }
         else if (shimmer && !finished && (!path.isNullOrBlank() || alternatives.isNotEmpty() || refreshAlternatives != null)) {
-            val phase = rememberShimmerPhase()
+            val phase = rememberShimmerPhase(animateOnTv = hero)
             Box(Modifier.matchParentSize().shimmerPlaceholder(phase))
         } else if (fallback != null && (finished || path.isNullOrBlank() && alternatives.isEmpty())) {
             fallback()

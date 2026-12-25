@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -91,7 +92,7 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
             focus.fallbackEntryApplied = true
             if (focus.play == null) runCatching { focus.back.requestFocus() }
         }
-        val useDarkIcons = MaterialTheme.colorScheme.background != Color.Black
+        val useDarkIcons = MaterialTheme.colorScheme.background.luminance() > .45f
         SideEffect {
             (view.parent as? DialogWindowProvider)?.window?.let {
                 it.setWindowAnimations(0)

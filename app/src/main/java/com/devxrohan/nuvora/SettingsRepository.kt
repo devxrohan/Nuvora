@@ -42,6 +42,7 @@ internal enum class DecoderMode(val label: String) {
 
 internal data class SettingsState(
     val language: String? = null,
+    val colorTheme: NuvoraColorTheme = NuvoraColorTheme.Default,
     val setupComplete: Boolean = false,
     val browseLayout: BrowseLayout = BrowseLayout.Auto,
     val providerLanguages: Set<String> = emptySet(),
@@ -49,6 +50,7 @@ internal data class SettingsState(
     val titlePosition: CatalogTitlePlacement = CatalogTitlePlacement.Below,
     val homeCards: HomeCardPreferences = HomeCardPreferences(),
     val showCatalogQuality: Boolean = true,
+    val showExplicitTvCatalogContent: Boolean = false,
     val floatingNavigation: Boolean? = null,
     val recordHistory: Boolean = true,
     val episodesOldestFirst: Boolean = true,
@@ -140,6 +142,8 @@ internal class SettingsRepository(context: Context) {
     }
     fun setHomeCards(value: HomeCardPreferences) = edit { putString("home_card_layout", value.json().toString()) }
     fun setShowCatalogQuality(value: Boolean) = edit { putBoolean("show_catalog_quality", value) }
+    fun setShowExplicitTvCatalogContent(value: Boolean) = edit { putBoolean("show_explicit_tv_catalog_content", value) }
+    fun setColorTheme(theme: NuvoraColorTheme) = edit { putString("color_theme", theme.name) }
     fun setFloatingNavigation(value: Boolean) = edit { putBoolean("floating_navigation", value) }
     fun setTitlePosition(position: CatalogTitlePlacement) = edit { putString("title_position", position.id) }
     fun setStartScreen(value: StartScreen) = edit { putString("default_home_screen", value.route) }
@@ -280,6 +284,9 @@ internal class SettingsRepository(context: Context) {
             .toSet(),
         homeCards = readHomeCardPreferences(preferences.getString("home_card_layout", null)),
         showCatalogQuality = preferences.getBoolean("show_catalog_quality", true),
+        colorTheme = NuvoraColorTheme.entries.firstOrNull { it.name == preferences.getString("color_theme", null) }
+            ?: NuvoraColorTheme.Default,
+        showExplicitTvCatalogContent = preferences.getBoolean("show_explicit_tv_catalog_content", false),
         floatingNavigation = if (preferences.contains("floating_navigation")) preferences.getBoolean("floating_navigation", false) else null,
         titlePosition = CatalogTitlePlacement.entries.firstOrNull { it.id == preferences.getString("title_position", null) }
             ?: CatalogTitlePlacement.Below,

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nuvora_color_theme">Color theme</string>
+    <string name="nuvora_color_theme_default">Default</string>
+    <string name="nuvora_color_theme_ocean">Deep Ocean</string>
+    <string name="nuvora_color_theme_forest">Forest Night</string>
+    <string name="nuvora_color_theme_plum">Royal Plum</string>
+    <string name="nuvora_color_theme_ember">Amber Ember</string>
+    <string name="nuvora_color_theme_rose">Rose Quartz</string>
+    <string name="nuvora_color_theme_slate">Moonlit Slate</string>
+</resources>

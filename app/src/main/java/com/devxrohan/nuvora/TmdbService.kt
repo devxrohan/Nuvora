@@ -143,7 +143,7 @@ internal class TmdbService(
         } else chain.proceed(request)
     }.build()
     private data class ArtworkKey(val url: String, val size: Int, val target: ArtworkTarget?, val headers: okhttp3.Headers)
-    private val imageSlots = Semaphore(4)
+    private val imageSlots = Semaphore(if (television) 2 else 4)
     private val imageRequests = RequestCoalescer<ArtworkKey, Bitmap?>()
     private val images = object : LruCache<ArtworkKey, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: ArtworkKey, value: Bitmap) = value.allocationByteCount

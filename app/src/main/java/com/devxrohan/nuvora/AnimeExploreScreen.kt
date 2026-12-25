@@ -43,8 +43,8 @@ internal fun AnimeExploreScreen(
     if (active != null) {
         BackHandler { expanded = null }
         key(active, language, genre, year, rating) {
-            ExploreGrid(active.title, null, TmdbTitle::key, load = { page -> loadShelf(active, page) }, close = { expanded = null }) { item, _ ->
-                PosterCard(item, artwork, false, Modifier.fillMaxWidth(), catalogCard = true) { open(item) }
+            ExploreGrid(active.title, null, TmdbTitle::key, load = { page -> loadShelf(active, page) }, close = { expanded = null }) { item, focus ->
+                PosterCard(item, artwork, false, focus.fillMaxWidth(), catalogCard = true) { open(item) }
             }
         }
         return
@@ -145,7 +145,7 @@ private fun AnimeShelfRow(
     }
     val page = refreshed?.takeIf { it.isSuccess } ?: loadedPage
     val result = page
-    val titles = result?.getOrNull()?.titles.orEmpty()
+    val titles = result?.getOrNull()?.titles.orEmpty().visibleTvCatalogTitles()
     HomeCardRow("anime:${shelf.name}", "anime") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (shelf == AnimeShelf.Trending) {

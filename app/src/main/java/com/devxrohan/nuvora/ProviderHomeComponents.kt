@@ -71,12 +71,13 @@ internal data class HeroActions<T>(
 @Composable
 internal fun ProviderHero(
     titles: List<ProviderTitle>, artwork: TmdbService, catalog: ProviderCatalog, remote: Boolean,
-    actions: HeroActions<ProviderTitle>,
+    actions: HeroActions<ProviderTitle>, clearFocus: FocusRequester? = null,
 ) {
     val slides = remember(titles) {
         titles.map { CatalogHeroSlide(it.name.ifBlank { it.provider.name }, it.poster, mediaPresentationLabels(it.watchlistItem()), artworkHeaders = it.posterHeaders) }
     }
     CatalogHero(slides, artwork, remote, actions.forItems { index: Int -> titles[index] },
+        clearFocus = clearFocus,
         cached = { catalog.cachedHero(titles[it]) },
         enrich = { catalog.hero(titles[it], artwork) },
     )
@@ -90,6 +91,7 @@ internal fun catalogHeroHeight(remote: Boolean) = if (remote) televisionBrowseMe
 internal fun CatalogHero(
     slides: List<CatalogHeroSlide>, artwork: TmdbService, remote: Boolean,
     actions: HeroActions<Int>,
+    clearFocus: FocusRequester? = null,
     cached: ((Int) -> CatalogHeroSlide?)? = null,
     enrich: (suspend (Int) -> CatalogHeroSlide)? = null,
 ) {
@@ -120,7 +122,8 @@ internal fun CatalogHero(
     LaunchedEffect(slides, activePage) {
         if (enrich == null) return@LaunchedEffect
         val index = activePage.coerceIn(slides.indices)
-        listOf(index, (index + 1) % slides.size).distinct().forEach { candidate ->
+        val candidates = if (remote || slides.size == 1) listOf(index) else listOf(index, (index + 1) % slides.size)
+        candidates.forEach { candidate ->
             if (candidate !in richSlides) launch {
                 try {
                     val loaded = kotlinx.coroutines.withTimeoutOrNull(8_000) { enrich(candidate) } ?: slides[candidate]
@@ -137,6 +140,7 @@ internal fun CatalogHero(
         val index = televisionPage.coerceIn(slides.indices)
         TelevisionCatalogHero(
             slide = displaySlide(index),
+            clearFocus = clearFocus,
             size = slides.size,
             artwork = artwork,
             saved = actions.isSaved(index),
@@ -224,6 +228,7 @@ internal val LocalTelevisionRailFocus = staticCompositionLocalOf<FocusRequester?
 @Composable
 private fun TelevisionCatalogHero(
     slide: CatalogHeroSlide,
+    clearFocus: FocusRequester?,
     size: Int,
     artwork: TmdbService,
     saved: Boolean,
@@ -278,7 +283,10 @@ private fun TelevisionCatalogHero(
             }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CatalogHeroActions(saved, play, save, open, Modifier.focusProperties { up = banner }, action)
+            CatalogHeroActions(saved, play, save, open, Modifier.focusProperties {
+                up = banner
+                clearFocus?.let { down = it }
+            }, action)
         }
     }
 }
@@ -335,11 +343,12 @@ internal fun ContinueWatchingShelf(
     showActions: (String?) -> Unit,
     onActionCardBounds: (Rect) -> Unit,
     refreshArtwork: suspend (HistoryItem) -> List<ArtworkCandidate>,
+    clearRequester: FocusRequester? = null,
 ) {
     val television = usesTelevisionLayout()
     val settings = LocalDetailSettings.current
     val preferences = settings?.settings?.collectAsState()?.value
-    val clearFocus = remember { FocusRequester() }
+    val clearFocus = clearRequester ?: remember { FocusRequester() }
     val firstCardFocus = remember { FocusRequester() }
     val rowState = rememberLazyListState()
     var confirmRemove by remember { mutableStateOf<HistoryItem?>(null) }

@@ -7,6 +7,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -16,12 +18,14 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.material3.MaterialTheme
 
 @Composable
-internal fun rememberShimmerPhase(): State<Float> {
+internal fun rememberShimmerPhase(animateOnTv: Boolean = true): State<Float> {
+    val television = usesTelevisionLayout()
+    if (television && !animateOnTv) return remember { mutableFloatStateOf(-2f) }
     val motion = rememberInfiniteTransition(label = "Loading placeholders")
     return motion.animateFloat(
         initialValue = -1f,
         targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_600, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(durationMillis = if (television) 2_200 else 1_600, easing = LinearEasing)),
         label = "Highlight position",
     )
 }
@@ -38,7 +42,8 @@ internal fun Modifier.shimmerPlaceholder(phase: State<Float>): Modifier {
         )
         onDrawBehind {
             drawRect(base)
-            translate(left = size.width * phase.value) { drawRect(brush, size = stripe) }
+            val position = phase.value
+            if (position >= -1f) translate(left = size.width * position) { drawRect(brush, size = stripe) }
         }
     }
 }
