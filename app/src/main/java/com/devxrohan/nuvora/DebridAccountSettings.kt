@@ -43,7 +43,7 @@ internal fun debridAccountContent(service: DebridService): LazyListScope.() -> U
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DebridProvider.entries.forEach { option ->
                         CatalogChoiceChip(selected = provider == option, onClick = { provider = option },
-                            label = { Text(option.label) })
+                            label = { ActionLabel(option.label) })
                     }
                     OutlinedTextField(key, { key = it }, Modifier.remoteTextField(), label = { Text(appStringResource(R.string.app_text_api_key)) },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
@@ -57,9 +57,9 @@ internal fun debridAccountContent(service: DebridService): LazyListScope.() -> U
                     val apiKey = key
                     close()
                     submit { service.connect(selected, apiKey) }
-                }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.app_text_connect)) }
+                }, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.app_text_connect)) }
             },
-            dismissButton = { DialogActionButton(onClick = ::close) { Text(appStringResource(R.string.nuvora_cancel)) } },
+            dismissButton = { DialogActionButton(onClick = ::close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
         )
     }
     if (managing) {
@@ -70,7 +70,7 @@ internal fun debridAccountContent(service: DebridService): LazyListScope.() -> U
         item(key = "debrid-account") {
             val current = account
             SettingsGroup("Debrid") {
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(appTranslatedText(it), color = MaterialTheme.colorScheme.error) }
                 SettingsTile(current?.provider?.label ?: "Debrid account",
                     if (busy) "Checking account…" else current?.username ?: "Optional torrent playback account") {
                     if (!busy) {

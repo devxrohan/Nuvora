@@ -87,8 +87,8 @@ internal fun accountSettingsContent(accounts: TrackingAccounts): LazyListScope.(
                 val credentials = TrackerCredentials(id, secret)
                 editing = null
                 start(service, credentials)
-            }) { Text(appStringResource(R.string.setup_next)) }
-        }, dismissButton = { DialogActionButton(onClick = { editing = null }) { Text(appStringResource(R.string.nuvora_cancel)) } })
+            }) { ActionLabel(appStringResource(R.string.setup_next)) }
+        }, dismissButton = { DialogActionButton(onClick = { editing = null }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
 
     waiting?.let { (service, code) ->
@@ -143,15 +143,15 @@ internal fun ConnectedAccountDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(status)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                DialogActionButton(onClick = { submit(false) }, enabled = !busy) { Text("Disconnect") }
+                DialogActionButton(onClick = { submit(false) }, enabled = !busy) { ActionLabel(appTranslatedText("Disconnect")) }
             }
         },
         confirmButton = {
-            DialogActionButton(onClick = { submit(true) }, enabled = !busy) { Text(appStringResource(R.string.tracker_check_connection)) }
+            DialogActionButton(onClick = { submit(true) }, enabled = !busy) { ActionLabel(appStringResource(R.string.tracker_check_connection)) }
         },
         dismissButton = {
             DialogActionButton(onClick = close, enabled = !busy) {
-                Text(appStringResource(R.string.nuvora_cancel))
+                ActionLabel(appStringResource(R.string.nuvora_cancel))
             }
         },
     )
