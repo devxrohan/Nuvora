@@ -29,12 +29,14 @@ internal fun PlaybackGestures(
     toggleControls: () -> Unit,
     message: PlayerTransientMessage,
     seek: (Long) -> Unit,
+    previewSeek: (Float?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val readSnapshot by rememberUpdatedState(snapshot)
     val reveal by rememberUpdatedState(showControls)
     val toggle by rememberUpdatedState(toggleControls)
     val seekTo by rememberUpdatedState(seek)
+    val preview by rememberUpdatedState(previewSeek)
     fun clamp(target: Long): Long {
         val duration = readSnapshot().duration
         return if (duration > 0) target.coerceIn(0, duration) else target.coerceAtLeast(0)
@@ -56,24 +58,31 @@ internal fun PlaybackGestures(
             var from = 0L
             var target: Long? = null
             var distance = 0f
+            var duration = 0L
             detectHorizontalDragGestures(
                 onDragStart = {
                     val state = readSnapshot()
                     from = state.position
-                    target = from.takeIf { state.isSeekable }
+                    duration = state.duration
+                    target = from.takeIf { state.isSeekable && duration > 0L }
+                    if (target != null) reveal()
                     distance = 0f
                 },
                 onDragEnd = {
                     target?.let(seekTo)
                     if (target != null) reveal()
                     target = null
+                    preview(null)
                 },
-                onDragCancel = { target = null; message.show(null) },
+                onDragCancel = { target = null; preview(null); message.show(null) },
             ) { change, delta ->
                 if (target != null && size.width > 0) {
                     change.consume()
                     distance += delta
-                    target = clamp(from + (distance / size.width * 90000).roundToLong())
+                    val fraction = 2.0 * distance / size.width
+                    val offset = duration * fraction * kotlin.math.abs(fraction)
+                    target = (from + offset.roundToLong()).coerceIn(0L, duration)
+                    preview(target!!.toFloat() / duration)
                     val step = ((target ?: from) - from) / 1000
                     message.showSeek(step, change.position.x < size.width / 2)
                 }

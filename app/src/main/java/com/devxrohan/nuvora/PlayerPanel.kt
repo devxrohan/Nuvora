@@ -37,6 +37,8 @@ import com.lingjhf.vlc_player.NativePlaybackState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+internal val PlayerDrawerShape = androidx.compose.ui.graphics.RectangleShape
+
 internal enum class PlayerPanelTab(val label: String) {
     Sources("Sources"),
     Tracks("Tracks"),
@@ -190,6 +192,7 @@ internal fun PlayerSidePanel(
         } ?: Modifier
         Surface(
             modifier = if (remote && !episodePanel) panel.pageEntrance(selectedTab to subPage) else panel.then(drawerMotion),
+            shape = PlayerDrawerShape,
             color = if (remote) Color(0xFF151619) else Color(0xFF10141D),
             contentColor = Color.White,
             tonalElevation = 8.dp,
@@ -394,7 +397,7 @@ private fun SubtitleOnlineSearchView(
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        AppTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
@@ -404,7 +407,7 @@ private fun SubtitleOnlineSearchView(
             trailingIcon = {
                 TextButton(onClick = ::runSearch, enabled = !loading) { ActionLabel(appStringResource(R.string.nuvora_search)) }
             },
-            modifier = Modifier.fillMaxWidth().remoteTextField(),
+            modifier = Modifier.fillMaxWidth(),
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(playerLanguages, key = { it.first }) { (code, name) ->
@@ -472,5 +475,5 @@ private fun QualityRow(label: String, selected: Boolean, open: () -> Unit) {
 
 internal fun playerDrawerWidth(width: androidx.compose.ui.unit.Dp, television: Boolean): androidx.compose.ui.unit.Dp =
     if (width < 480.dp) width
-    else if (television) maxOf(width * .62f, 380.dp).coerceAtMost(width)
+    else if (television) (width * .40f).coerceIn(minOf(270.dp, width), minOf(420.dp, width))
     else (width * .45f).coerceIn(minOf(240.dp, width), minOf(360.dp, width))

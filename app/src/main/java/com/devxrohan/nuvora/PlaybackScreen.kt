@@ -239,6 +239,8 @@ internal fun PlaybackScreen(
     var rewindSubtitleJob by remember { mutableStateOf<Job?>(null) }
     var subtitleTracks by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
     var scrub by remember { mutableStateOf<Float?>(null) }
+    var heldSeekButton by remember { mutableStateOf<Int?>(null) }
+    var heldSeekTarget by remember { mutableStateOf<Long?>(null) }
 
     var endedCardVisible by remember(currentItem.url, activeStream.url) { mutableStateOf(false) }
 
@@ -1795,6 +1797,28 @@ internal fun PlaybackScreen(
     // PiP listener
     val currentSeek by rememberUpdatedState<(Long) -> Unit>(::seekTo)
     val currentCanSeek by rememberUpdatedState(canSeek)
+    LaunchedEffect(heldSeekButton, activeStream, panelTab, canSeek, isLive, partyDialog) {
+        val direction = heldSeekButton ?: return@LaunchedEffect
+        if (panelTab != null || partyDialog || !canSeek || isLive) {
+            heldSeekButton = null
+            heldSeekTarget = null
+            scrub = null
+            return@LaunchedEffect
+        }
+        delay(380)
+        var repetitions = 0
+        while (true) {
+            val snapshot = player.state.value
+            if (snapshot.duration <= 0L || !snapshot.isSeekable) break
+            val base = heldSeekTarget ?: seekDisplayMs ?: snapshot.position
+            val step = if (repetitions < 5) 10_000L else 30_000L
+            val target = (base + direction * step).coerceIn(0L, snapshot.duration)
+            heldSeekTarget = target
+            scrub = target.toFloat() / snapshot.duration
+            repetitions++
+            delay(180)
+        }
+    }
     DisposableEffect(player, pip, remote) {
         if (!remote) pip.attach { action ->
             val latest = player.state.value
@@ -1937,6 +1961,13 @@ internal fun PlaybackScreen(
         Modifier.fillMaxSize()
             .then(if (foreground && !inPip && (torrentOpening || keepsScreenOnForPlayback(state.state))) Modifier.keepScreenOn() else Modifier)
             .focusRequester(playerFocus)
+            .onFocusChanged {
+                if (!it.hasFocus && heldSeekButton != null) {
+                    heldSeekButton = null
+                    heldSeekTarget = null
+                    scrub = null
+                }
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1962,13 +1993,40 @@ internal fun PlaybackScreen(
                 if (remote && panelTab == null && !finding && !endedCardVisible && failure == null) {
                     val keyCode = event.nativeKeyEvent.keyCode
                     when (keyCode) {
-                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
-                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
                         android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
                         android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
                         android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD,
                         android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> {
+                            val rewind = keyCode == android.view.KeyEvent.KEYCODE_MEDIA_REWIND ||
+                                keyCode == android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD
+                            val direction = if (rewind) -1 else 1
+                            if (isLive) {
+                                if (event.type == KeyEventType.KeyUp && canSeek && !event.nativeKeyEvent.isCanceled) {
+                                    seekTo(player.state.value.position + direction * 10_000L)
+                                }
+                                return@onPreviewKeyEvent true
+                            }
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0 && canSeek) {
+                                controlsVisible = true
+                                chromeInteraction++
+                                heldSeekTarget = null
+                                heldSeekButton = direction
+                            }
+                            if (event.type == KeyEventType.KeyUp && heldSeekButton == direction) {
+                                val target = heldSeekTarget
+                                heldSeekButton = null
+                                heldSeekTarget = null
+                                scrub = null
+                                if (!event.nativeKeyEvent.isCanceled) {
+                                    seekTo(target ?: ((seekDisplayMs ?: player.state.value.position) + direction * 10_000L))
+                                    if (target == null) gestureStatus.showSeek(direction * 10L, rewind)
+                                }
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
+                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
                             if (event.type == KeyEventType.KeyUp) {
                                 controlsVisible = true
                                 chromeInteraction++
@@ -1976,13 +2034,6 @@ internal fun PlaybackScreen(
                                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePlayback()
                                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> if (state.state != "playing") togglePlayback()
                                     android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> if (state.state == "playing" || state.state == "buffering") command { player.pause() }
-                                    else -> if (canSeek) {
-                                        val rewind = keyCode == android.view.KeyEvent.KEYCODE_MEDIA_REWIND ||
-                                            keyCode == android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD
-                                        val step = if (rewind) -settings.seekSeconds else settings.seekSeconds
-                                        seekTo((seekDisplayMs ?: player.state.value.position) + step * 1000L)
-                                        gestureStatus.showSeek(step.toLong(), rewind)
-                                    }
                                 }
                             }
                             return@onPreviewKeyEvent true
@@ -2068,6 +2119,7 @@ internal fun PlaybackScreen(
                 toggleControls = { controlsVisible = !controlsVisible },
                 message = gestureStatus,
                 seek = ::seekTo,
+                previewSeek = { scrub = it },
             )
         } else if (!remote && !partyDialog && controlsLocked && panelTab == null) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
@@ -2175,35 +2227,6 @@ internal fun PlaybackScreen(
             }
         }
 
-        val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val timedActionInset = if (controlsVisible && bottomControlsHeight > 0)
-            with(density) { bottomControlsHeight.toDp() } + 6.dp else navigationInset + 24.dp
-        androidx.compose.animation.AnimatedVisibility(
-            visible = !partyDialog && hasTimedAction && !showPauseDetails && !controlsLocked && !endedCardVisible && panelTab == null,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(
-                end = if (remote) PlayerChromeStyle.TvEdge else PlayerChromeStyle.Edge,
-                bottom = timedActionInset,
-            ),
-            enter = androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.fadeOut(),
-        ) {
-            val (skip, next) = (timedAction ?: previousTimedAction) ?: return@AnimatedVisibility
-            val label = skip?.type?.label ?: appStringResource(R.string.ui_player_next_episode)
-            val focus = if (remote) Modifier.focusRequester(tvNextFocus).focusProperties {
-                up = tvActionFocus
-                down = if (canSeek && state.duration > 0) tvSeekFocus else tvToolsFocus
-            } else Modifier
-            LightPlaybackButton(
-                onClick = {
-                    if (skip != null) seekTo((skip.end * 1000).toLong())
-                    else next?.let(::switchEpisode)
-                },
-                enabled = hasTimedAction,
-                modifier = focus,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-            ) { ActionLabel(label) }
-        }
-
         if (endedCardVisible && panelTab == null && !inPip) {
             PlayerMattePill(
                 text = "", label = appStringResource(R.string.player_replay_current),
@@ -2292,89 +2315,117 @@ internal fun PlaybackScreen(
             )
         }
 
-        // Bottom Controls
+        val bottomControlsVisible = panelTab == null && !partyDialog && controlsVisible && !showPauseDetails &&
+            !controlsLocked && !endedCardVisible && failure == null
+        val timedActionVisible = hasTimedAction && !partyDialog && !showPauseDetails && !controlsLocked &&
+            !endedCardVisible && panelTab == null
         androidx.compose.animation.AnimatedVisibility(
-            visible = panelTab == null && !partyDialog && controlsVisible && !showPauseDetails &&
-                !controlsLocked && !endedCardVisible && failure == null,
+            visible = bottomControlsVisible || timedActionVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
         ) {
+            val edge = if (remote) PlayerChromeStyle.TvEdge else PlayerChromeStyle.Edge
+            val background = if (bottomControlsVisible) Modifier.background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f)))
+            ) else Modifier
             Column(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f))))
-                    .onSizeChanged { bottomControlsHeight = it.height }
-                    .navigationBarsPadding().padding(
-                        horizontal = if (remote) PlayerChromeStyle.TvEdge else PlayerChromeStyle.Edge, vertical = 14.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth().then(background).onSizeChanged { bottomControlsHeight = it.height }
+                    .navigationBarsPadding().padding(horizontal = edge, vertical = 14.dp),
             ) {
-                if (hadFrames && !isLive && !canSeek) {
-                    Text(appTranslatedText("Seeking isn't available on this source."), color = Color.White.copy(alpha = .8f),
-                        style = MaterialTheme.typography.labelMedium)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = timedActionVisible,
+                    modifier = Modifier.align(Alignment.End).padding(bottom = 4.dp),
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut(),
+                ) timedButton@{
+                    val (skip, next) = (timedAction ?: previousTimedAction) ?: return@timedButton
+                    val label = skip?.type?.label ?: appStringResource(R.string.ui_player_next_episode)
+                    val focus = if (remote) Modifier.focusRequester(tvNextFocus).focusProperties {
+                        up = tvActionFocus
+                        down = if (canSeek && state.duration > 0) tvSeekFocus else tvToolsFocus
+                    } else Modifier
+                    LightPlaybackButton(
+                        onClick = {
+                            if (skip != null) seekTo((skip.end * 1000).toLong())
+                            else next?.let(::switchEpisode)
+                        },
+                        enabled = hasTimedAction,
+                        modifier = focus,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                    ) { ActionLabel(label) }
                 }
-                if (activeStream.appLocalMedia && scrub != null && state.duration > 0) {
-                    LocalSeekPreview(activeStream.url, (scrub!! * state.duration).toLong(),
-                        Modifier.align(Alignment.CenterHorizontally))
-                }
-                PlayerSeekControls(
-                    snapshot = nativeSnapshot,
-                    isLive = isLive,
-                    segmentMs = manifestSegmentMs,
-                    remote = remote,
-                    canSeek = canSeek,
-                    stepMs = settings.seekSeconds * 1000L,
-                    showRemaining = settings.showRemainingTime,
-                    toggleRemaining = { settingsRepository.setShowRemainingTime(!settings.showRemainingTime) },
-                    bufferFraction = { bufferFraction },
-                    pendingSeek = seekDisplayMs,
-                    scrub = scrub,
-                    updateScrub = { scrub = it },
-                    seekTo = ::seekTo,
-                    seekLive = { fraction, edge -> seekLive(fraction, edge) },
-                    sliderModifier = if (remote && failure == null) Modifier.focusRequester(tvSeekFocus)
-                        .focusProperties {
-                            up = playPauseFocus
-                            down = tvToolsFocus
-                        } else Modifier,
-                )
-                val actionRow = if (remote && failure == null) {
-                    Modifier.focusRequester(tvToolsFocus).focusRestorer().focusGroup()
-                } else Modifier
-                Row(
-                    actionRow.align(Alignment.CenterHorizontally).horizontalScroll(rememberScrollState())
-                        .padding(horizontal = if (remote) 8.dp else 0.dp, vertical = if (remote) 4.dp else 0.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val tvAction = Modifier.focusProperties {
-                        up = when {
-                            failure != null -> tvFailureFocus
-                            canSeek && state.duration > 0 -> tvSeekFocus
-                            hasTimedAction -> tvNextFocus
-                            else -> tvActionFocus
+
+                if (bottomControlsVisible) {
+                    if (hadFrames && !isLive && !canSeek) {
+                        Text(appTranslatedText("Seeking isn't available on this source."), color = Color.White.copy(alpha = .8f),
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                    val thumbnailPosition = scrub?.let { (it * state.duration).toLong() }
+                        ?: seekDisplayMs?.takeIf { remote }
+                    if (thumbnailPosition != null && state.duration > 0 && !isLive) {
+                        LocalSeekPreview(activeStream, thumbnailPosition,
+                            Modifier.align(Alignment.CenterHorizontally), allowRemote = remote)
+                    }
+                    PlayerSeekControls(
+                        snapshot = nativeSnapshot,
+                        isLive = isLive,
+                        segmentMs = manifestSegmentMs,
+                        remote = remote,
+                        canSeek = canSeek,
+                        stepMs = settings.seekSeconds * 1000L,
+                        showRemaining = settings.showRemainingTime,
+                        toggleRemaining = { settingsRepository.setShowRemainingTime(!settings.showRemainingTime) },
+                        bufferFraction = { bufferFraction },
+                        pendingSeek = seekDisplayMs,
+                        scrub = scrub,
+                        updateScrub = { scrub = it },
+                        seekTo = ::seekTo,
+                        seekLive = { fraction, edge -> seekLive(fraction, edge) },
+                        sliderModifier = if (remote) Modifier.focusRequester(tvSeekFocus)
+                            .focusProperties {
+                                up = if (hasTimedAction) tvNextFocus else playPauseFocus
+                                down = tvToolsFocus
+                            } else Modifier,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val actionRow = if (remote) {
+                        Modifier.focusRequester(tvToolsFocus).focusRestorer().focusGroup()
+                    } else Modifier
+                    Row(
+                        actionRow.align(Alignment.CenterHorizontally).horizontalScroll(rememberScrollState())
+                            .padding(horizontal = if (remote) 8.dp else 0.dp, vertical = if (remote) 4.dp else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val tvAction = Modifier.focusProperties {
+                            up = when {
+                                canSeek && state.duration > 0 -> tvSeekFocus
+                                hasTimedAction -> tvNextFocus
+                                else -> tvActionFocus
+                            }
                         }
-                    }
-                    val action: @Composable (Int, String, () -> Unit) -> Unit = { icon, label, run ->
-                        if (remote) TvPlayerAction(icon, label, tvAction, onClick = run)
-                        else TextButton(onClick = run) {
-                            Icon(painterResource(icon), null, Modifier.size(21.dp), tint = Color.White)
-                            Spacer(Modifier.width(5.dp))
-                            ActionLabel(label, color = Color.White, maxLines = 1)
+                        val action: @Composable (Int, String, () -> Unit) -> Unit = { icon, label, run ->
+                            if (remote) TvPlayerAction(icon, label, tvAction, onClick = run)
+                            else TextButton(onClick = run) {
+                                Icon(painterResource(icon), null, Modifier.size(21.dp), tint = Color.White)
+                                Spacer(Modifier.width(5.dp))
+                                ActionLabel(label, color = Color.White, maxLines = 1)
+                            }
                         }
-                    }
-                    if (!remote) action(R.drawable.ic_player_lock, "Lock") { controlsLocked = true }
-                    action(R.drawable.ic_player_resize, "Resize") {
-                        fitIndex = (fitIndex + 1) % ResizeMode.entries.size
-                        val fit = ResizeMode.entries[fitIndex]
-                        command { player.setFit(fit.vlcFit) }
-                        gestureStatus.show(fit.label)
-                    }
-                    action(R.drawable.ic_player_sources, "Source") { showPanel(PlayerPanelTab.Sources) }
-                    action(R.drawable.ic_player_tracks, "Tracks") { showPanel(PlayerPanelTab.Tracks) }
-                    if (partyRoom != null) action(R.drawable.ic_watch_party, "Party") {
-                        controlsVisible = false
-                        partyDialog = true
+                        if (!remote) action(R.drawable.ic_player_lock, "Lock") { controlsLocked = true }
+                        action(R.drawable.ic_player_resize, "Resize") {
+                            fitIndex = (fitIndex + 1) % ResizeMode.entries.size
+                            val fit = ResizeMode.entries[fitIndex]
+                            command { player.setFit(fit.vlcFit) }
+                            gestureStatus.show(fit.label)
+                        }
+                        action(R.drawable.ic_player_sources, "Source") { showPanel(PlayerPanelTab.Sources) }
+                        action(R.drawable.ic_player_tracks, "Tracks") { showPanel(PlayerPanelTab.Tracks) }
+                        if (partyRoom != null) action(R.drawable.ic_watch_party, "Party") {
+                            controlsVisible = false
+                            partyDialog = true
+                        }
                     }
                 }
             }
