@@ -12,6 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -22,7 +25,17 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.draw.clip
@@ -40,10 +53,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -53,6 +70,8 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
     private val appUpdateRequested = MutableStateFlow(false)
     private val appReopenCount = MutableStateFlow(0)
     private val extensionUpdateRequests = MutableStateFlow(0L)
+    private val partyInvites = MutableStateFlow<String?>(null)
+    private val releaseAlerts = MutableStateFlow<TmdbTitle?>(null)
     private val extensionInstallRequests = MutableStateFlow<ExtensionInstallLink?>(null)
     private var applicationReady = false
     private val engine by lazy { dev.devxrohan.cs3engine.android.ProviderEngine.get(this) }
@@ -89,7 +108,12 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
 
     private fun handleNotification(intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_VIEW -> parseExtensionInstallLink(intent.dataString)?.let { extensionInstallRequests.value = it }
+            Intent.ACTION_VIEW -> {
+                val partyCode = partyInviteCode(intent.dataString)
+                if (partyCode != null) partyInvites.value = partyCode
+                else parseExtensionInstallLink(intent.dataString)?.let { extensionInstallRequests.value = it }
+            }
+            ReleaseAlerts.OpenAction -> releaseAlerts.value = releaseNotificationTitle(intent)
             DownloadNotifications.OPEN_DOWNLOADS -> downloadRequests.value = android.os.SystemClock.elapsedRealtimeNanos()
             UpdateNotifications.OPEN_APP_UPDATES -> appUpdateRequested.value = true
             UpdateNotifications.OPEN_EXTENSION_UPDATES -> extensionUpdateRequests.value = android.os.SystemClock.elapsedRealtimeNanos()
@@ -103,6 +127,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
         try {
             startApplication()
             applicationReady = true
+        ReleaseAlerts(this).schedule()
         } catch (failure: Exception) {
             if (failure is kotlinx.coroutines.CancellationException) throw failure
             AppLogger.warn("Couldn't initialize the app", failure)
@@ -127,6 +152,11 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
         val updateNotifications = UpdateNotifications(this)
         setContent {
             val preferences by repository.settings.collectAsState()
+            val maintenanceContext = LocalContext.current.applicationContext
+            LaunchedEffect(maintenanceContext) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { pruneTemporarySubtitles(maintenanceContext) }
+                AppUpdateInstaller.cleanupInstalledUpdates(maintenanceContext)
+            }
             val notices = remember { AppNotices() }
             var pendingAppNotification by remember { mutableStateOf<GithubRelease?>(null) }
             var pendingExtensionNotification by remember { mutableStateOf(emptyList<String>()) }
@@ -188,6 +218,8 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 LocalDetailSettings provides repository,
                 LocalTvOverscan provides preferences.tvOverscanDp.dp,
                 LocalCatalogTitlePlacement provides preferences.titlePosition,
+                LocalHomeCards provides preferences.homeCards,
+                LocalShowCatalogQuality provides preferences.showCatalogQuality,
                 LocalConfiguration provides localizedConfig,
                 LocalLayoutDirection provides layoutDirection,
             ) {
@@ -254,10 +286,23 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                             NuvoraApp(preferences, repository, catalog, anime, library, providers, history, addons, downloads,
                                 nuvio, nuvioRuntime, tracking, searchHistory, subtitleSearch, playbackPip,
                                 downloadRequests.collectAsState().value, extensionUpdateRequests.collectAsState().value,
-                                ::notifyExtensionUpdates, { playbackActive = it })
+                                ::notifyExtensionUpdates, { playbackActive = it },
+                                partyInvites.collectAsState().value, { partyInvites.value = null },
+                                releaseAlerts.collectAsState().value, { releaseAlerts.value = null })
                         }
                     } else {
-                        FirstRunSetup(preferences, repository, notificationsEnabled) {
+                        FirstRunSetup(preferences, repository, notificationsEnabled, accountPage = { close ->
+                            NuvioAccountPage(
+                                artwork = catalog, close = close, onboarding = true,
+                                install = { address -> if (addons.installed.value.none { it.address == address }) addons.install(address) },
+                                backup = { createCloudBackup(repository, providers, nuvio, addons) },
+                                restore = { restoreCloudBackup(it, repository, providers, nuvio, addons) },
+                                syncViewing = { account ->
+                                    val current = repository.settings.value
+                                    syncNuvioViewingData(applicationContext, account, library, history, catalog, current.tmdbKey, current.recordHistory, manual = true)
+                                },
+                            )
+                        }) {
                             requestUpdatePermission(openSettingsIfAlreadyAsked = true)
                         }
                     }
@@ -279,7 +324,8 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                     val manualPage by providers.manualExtensionPage.collectAsState()
                     manualPage?.let { page ->
                         key(page) {
-                            ManualExtensionBrowser(page, close = providers::closeManualExtensionPage)
+                            ManualExtensionBrowser(page.address, close = providers::closeManualExtensionPage,
+                                retry = { providers.retryAfterManualExtensionPage(page) })
                         }
                     }
                 }
@@ -312,19 +358,33 @@ internal enum class Destination(val label: Int, val icon: Int? = null) {
     Stremio(R.string.nuvora_stremio_addons),
     Nuvio(R.string.nuvora_nuvio_plugins),
     Accounts(R.string.nuvora_accounts),
+    NuvioAccount(R.string.nuvora_accounts),
     Player(R.string.nuvora_player),
+    Misc(R.string.settings_misc),
+    Party(R.string.watch_party),
+    HomeRows(R.string.customize_home_rows),
+    AiStudio(R.string.nuvora_ai_studio),
+    AiSettings(R.string.nuvora_ai_studio_settings),
 }
 
 @Composable
-internal fun DestinationIcon(destination: Destination, description: String? = null, tint: Color = LocalContentColor.current) {
-    destination.icon?.let { Icon(painterResource(it), description, Modifier.size(24.dp), tint = tint) }
+internal fun DestinationIcon(destination: Destination, description: String? = null, tint: Color = LocalContentColor.current,
+    modifier: Modifier = Modifier.size(24.dp)) {
+    destination.icon?.let { Icon(painterResource(it), description, modifier, tint = tint) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, catalog: TmdbService, anime: AniListCatalog, library: LibraryRepository, providers: ProviderRepository, history: HistoryRepository, addons: AddonRepository, downloads: DownloadRepository,
                        nuvio: NuvioRepository, nuvioRuntime: NuvioRuntime, tracking: TrackingAccounts, searchHistory: SearchHistory, subtitleSearch: SubtitleSearchService, pip: PlaybackPip, downloadRequest: Long, extensionUpdateRequest: Long,
-                       notifyExtensionUpdates: (List<String>) -> Unit, setPlaybackActive: (Boolean) -> Unit) {
+                       notifyExtensionUpdates: (List<String>) -> Unit, setPlaybackActive: (Boolean) -> Unit,
+                       invite: String?, consumeInvite: () -> Unit, releaseAlert: TmdbTitle?, consumeRelease: () -> Unit) {
+    val partyContext = LocalContext.current
+    val partyRoom = remember(partyContext.applicationContext) { WatchPartyRoom(partyContext.applicationContext) }
+    val studioStore = remember(partyContext.applicationContext) { AiStudioStore(partyContext.applicationContext) }
+    val studio = remember(studioStore, catalog) { AiStudio(studioStore, catalog) }
+    val studioShelves by studioStore.shelves.collectAsState()
+    val studioSettings by studioStore.settings.collectAsState()
     val notices = LocalAppNotices.current
     var openTmdbKeyOnEntry by rememberSaveable { mutableStateOf(false) }
     val pickerPreview = BuildConfig.CATALOG_PREVIEW == "picker"
@@ -335,9 +395,13 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     var page by rememberSaveable { mutableStateOf(if (catalogHome) homePage else if (settings.startScreen == StartScreen.Library) Destination.Watchlist
         else Destination.valueOf(settings.startScreen.name)) }
     var selected by remember { mutableStateOf<TmdbTitle?>(null) }
+    var studioShelfOnEntry by rememberSaveable { mutableStateOf<String?>(null) }
+    var studioReturn by rememberSaveable { mutableStateOf(Destination.Watchlist) }
+    var studioSettingsReturn by rememberSaveable { mutableStateOf(Destination.AiStudio) }
     val trackerSessions by tracking.sessions.collectAsState()
     val traktRevision by tracking.traktSessionRevision.collectAsState()
     val canReadSync = Tracker.Trakt in trackerSessions && settings.recordHistory
+    var catalogDiscoveryResume by remember { mutableStateOf<HistoryItem?>(null) }
     var pendingSyncedProgress by remember(tracking, canReadSync, traktRevision) { mutableStateOf<SyncProgressItem?>(null) }
     var openingSync by remember(tracking, canReadSync, traktRevision) { mutableStateOf<SyncProgressItem?>(null) }
     val detailSeasons = remember { mutableStateMapOf<String, Int>() }
@@ -349,6 +413,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         catalogAllSources = showAllSources
         detailBackStack.clear()
         pendingSyncedProgress = null
+        catalogDiscoveryResume = null
         selected = title
     }
     var addonTitle by remember { mutableStateOf<AddonMedia?>(null) }
@@ -360,6 +425,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val providerRefs = remember(installedProviders) { providers.registeredProviders() }
     val nuvioRepos by nuvio.repositories.collectAsState()
     val installedAddons by addons.installed.collectAsState()
+    KeepNuvioAccountSynced(repository, providers, nuvio, addons, library, history, catalog)
     val addonCatalogOptions = remember(installedAddons) {
         installedAddons.filter { it.hasHomeCatalog() }
             .distinctBy(InstalledAddon::streamOrigin).sortedBy(InstalledAddon::name)
@@ -377,6 +443,12 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     val bookmarks by library.items.collectAsState()
     val watching by history.items.collectAsState()
+    val studioLibrary = remember(watching, bookmarks) {
+        StudioLibrary(watching.map(HistoryItem::parentItem), bookmarks)
+    }
+    val studioHomeRows = remember(studioShelves, studioSettings.daily) {
+        studioShelves.filter { it.id != ForYouStudioShelf && it.pinned && (it.id != DailyStudioShelf || studioSettings.daily) }.associateBy(StudioShelf::homeKey)
+    }
     var synced by remember(tracking, canReadSync, traktRevision) { mutableStateOf<List<SyncProgressItem>>(emptyList()) }
     var syncFailed by remember(tracking, canReadSync, traktRevision) { mutableStateOf(false) }
     var syncRevision by remember(tracking, canReadSync, traktRevision) { mutableIntStateOf(0) }
@@ -400,6 +472,19 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val remoteShelf = remember(synced, watching) { synced.visibleSyncedProgress(watching) }
     val routeState = rememberSaveableStateHolder()
     var playing by remember { mutableStateOf<PlaybackLaunch?>(null) }
+    LaunchedEffect(invite, playing == null) {
+        if (invite != null && playing == null) {
+            partyRoom.inviteCode = invite
+            page = Destination.Party
+            consumeInvite()
+        }
+    }
+    LaunchedEffect(releaseAlert, playing == null) {
+        if (releaseAlert != null && playing == null) {
+            openCatalogDetails(releaseAlert)
+            consumeRelease()
+        }
+    }
     var playbackReturnItem by remember { mutableStateOf<MediaItem?>(null) }
     var playbackReturnToDetail by remember { mutableStateOf<((PlaybackLaunch) -> Unit)?>(null) }
     val context = LocalContext.current
@@ -434,6 +519,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     var pendingDownload by remember { mutableStateOf<Pair<MediaItem, StreamResult>?>(null) }
     var downloadSourceRequest by remember { mutableStateOf<DownloadSourceRequest?>(null) }
+    val seasonDownloads = rememberSeasonDownload()
     var pendingPlayback by remember { mutableStateOf<PendingPlayback?>(null) }
     val enqueue: (MediaItem, StreamResult) -> Unit = { item, stream -> pendingDownload = item to stream }
     fun rememberPlayedSeason(launch: PlaybackLaunch, key: String) {
@@ -508,10 +594,11 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
 
     fun quickPlayFrom(item: MediaItem, returnToDetail: ((PlaybackLaunch) -> Unit)?,
         chooseSource: Boolean = false, linkKey: LinkPageKey = LinkPageKey(item), resumePosition: Long? = null,
+        onCloseLinks: (() -> Unit)? = null,
         resolve: suspend () -> PlaybackLaunch?) {
         if (pendingPlayback == null && playing == null) {
             linkPageKey = linkKey.takeIf { chooseSource }
-            pendingPlayback = PendingPlayback(item, resolve, returnToDetail, chooseSource).also { request ->
+            pendingPlayback = PendingPlayback(item, resolve, returnToDetail, chooseSource, onCloseLinks).also { request ->
                 if (chooseSource) linkSessions.restore(linkKey, request, resumePosition)
             }
         }
@@ -526,7 +613,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         chooseSource: Boolean = false,
         findFresh: (suspend () -> PlaybackLaunch?)? = null,
     ) {
-        val key = if (entry.item.source == "stremio") LinkPageKey(entry.item)
+        val key = if (entry.item.source == "stremio" && detailParent == null) LinkPageKey(entry.item)
         else LinkPageKey(detailParent ?: entry.parentItem().url,
             entry.season ?: entry.item.playbackSeason, entry.episode ?: entry.item.playbackEpisode)
         quickPlayFrom(entry.item, detailReturnAction(), chooseSource = chooseSource, linkKey = key,
@@ -554,14 +641,15 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
 
     suspend fun playTmdbTitle(title: TmdbTitle, selectedEpisode: TmdbEpisodeSelection? = null,
-        downloadOnly: Boolean = false, nuvioOnly: Boolean = false, allowOffline: Boolean = true): PlaybackLaunch? {
+        downloadOnly: Boolean = false, nuvioOnly: Boolean = false, allowOffline: Boolean = true,
+        onDownloadSources: ((MediaItem, List<StreamResult>) -> Unit)? = null): PlaybackLaunch? {
         val offlineKey = selectedEpisode?.let { "${title.key}:S${it.season.number}E${it.episode.number}" } ?: title.key
         val offline = if (downloadOnly || !allowOffline) null else downloads.entries().findForItem(offlineKey)
         val saved = offline?.offlineStream()
         if (offline != null && saved != null) return PlaybackLaunch(offline.item, saved)
 
         if (nuvioOnly) return resolveNuvioQuickPlay(title, nuvio, nuvioRuntime, catalog, settings,
-            downloads, preferredQuality, selectedEpisode, downloadOnly, allowOffline)?.copy(episodeProgressParentUrl = title.key)
+            downloads, preferredQuality, selectedEpisode, downloadOnly, allowOffline, onDownloadSources)?.copy(episodeProgressParentUrl = title.key)
 
         providers.restore()
         val launch = firstCatalogPlayback(title, providers.registeredProviders(), providerCatalog) { item, detail ->
@@ -599,10 +687,11 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val tmdbHero = HeroActions<TmdbTitle>(
         open = { openCatalogDetails(it) },
         play = { title ->
-            quickPlayFrom(title.toMediaItem(), { launch ->
+            val showDetail: (PlaybackLaunch) -> Unit = { launch ->
                 openCatalogDetails(title)
                 rememberPlayedSeason(launch, title.key)
-            }) { playTmdbTitle(title) }
+            }
+            quickPlayFrom(title.toMediaItem(), showDetail) { playTmdbTitle(title) }
         },
         isSaved = { title -> bookmarks.any { it.url == title.key } },
         toggleSaved = { title -> library.setBookmarked(title.toMediaItem(), bookmarks.none { it.url == title.key }) },
@@ -627,7 +716,11 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val item = catalogItem.copy(episodes = episodes.map(AddonEpisode::toMediaEpisode))
         val episode = when {
             item.kind == MediaKind.movie || item.kind == MediaKind.livestream -> null
-            resume != null -> resume.resumeEpisode(item.episodes) ?: return null
+            resume != null -> resume.resumeEpisode(item.episodes) ?: resume.catalogEpisodeSelection()?.let { selected ->
+                val episode = catalogSourceEpisode(selected.season, selected.episode)
+                val originalToken = resume.resumeEpisodeToken?.takeIf { it.startsWith("${media.id}:") }
+                episode.copy(url = originalToken ?: "${media.id}:${episode.season}:${episode.episode}")
+            } ?: return null
             else -> item.firstPlayableEpisode()
         }
         val initialToken = episode?.url ?: media.id
@@ -657,6 +750,130 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             autoLoadAdditionalSources = true,
         )
     }
+    suspend fun partyCatalogMedia(display: TmdbTitle): AddonMedia? {
+        val imdb = display.imdbId
+        if (installedAddons.none { it.enabled && it.hasResource("stream") }) return null
+        return addons.mediaFromImdb(display.toMediaItem()) ?: addons.search(display.title, honorMainCatalog = false).firstOrNull { candidate ->
+            if (imdb != null) candidate.item.imdbId == imdb || candidate.id == imdb
+            else candidate.item.tmdbId == display.id
+        }
+    }
+
+    suspend fun playFromPartyCatalog(display: TmdbTitle, season: Int?, episode: Int?): PlaybackLaunch? {
+        val match = partyCatalogMedia(display) ?: return null
+        val resume = if (episode != null && season != null) HistoryItem(match.item, 0L, 0L, season = season, episode = episode) else null
+        return playAddonTitle(match, resume)
+    }
+
+    suspend fun queueCatalogEpisode(display: TmdbTitle, episode: TmdbEpisodeSelection, preferNuvio: Boolean): Boolean {
+        for (nuvioOnly in listOf(preferNuvio, !preferNuvio)) {
+            val queued = tmdbLookup {
+                downloads.enqueueFromUpdates { publish ->
+                    val launch = playTmdbTitle(display, episode, downloadOnly = true, nuvioOnly = nuvioOnly,
+                        onDownloadSources = publish)
+                    if (launch != null) publish(launch.item, launch.candidates)
+                }
+            }
+            if (queued == true) return true
+        }
+        val media = tmdbLookup { partyCatalogMedia(display) } ?: return false
+        val (loaded, videos) = addons.describe(media)
+        val selected = videos.firstOrNull { it.season == episode.season.number && it.episode == episode.episode.number }
+            ?: return false
+        val target = episodeMediaItem(loaded.item, selected.toMediaEpisode())
+        return downloads.enqueueFromUpdates { publish ->
+            val sources = addons.allSources(loaded, selected.id, selected.season, selected.episode,
+                onProgress = { _, _, found ->
+                    publish(target, orderDownloadSources(found, preferredQuality, settings.qualityFilter))
+                })
+            publish(target, orderDownloadSources(sources, preferredQuality, settings.qualityFilter))
+        }
+    }
+
+    suspend fun smartDownloadNext(item: MediaItem, current: MediaEpisode?): Boolean {
+        val parent = HistoryItem(item, 0, 0, episodeTitle = current?.name).parentItem()
+        val season = current?.season ?: item.playbackSeason
+        val number = current?.episode ?: item.playbackEpisode
+        val token = current?.url
+        return when {
+            parent.source == "cloudstream" -> {
+                providers.restore()
+                val refs = providers.registeredProviders()
+                val provider = refs.firstOrNull { it.key == parent.syncData["providerKey"] }
+                    ?: refs.firstOrNull { it.name == parent.provider } ?: return false
+                val title = ProviderTitle(provider, parent.title, parent.url, parent.posterUrl,
+                    parent.kind, parent.year, parent.syncData["providerContentType"], parent.headers)
+                val details = providerCatalog.details(title).item
+                val active = current ?: currentEpisodeOf(item.copy(episodes = details.episodes))
+                val next = nextEpisodeFor(details, active) ?: return false
+                downloads.enqueueBest(episodeMediaItem(details, next),
+                    orderDownloadSources(providerCatalog.sources(title, next.url), preferredQuality, settings.qualityFilter))
+            }
+            parent.source == "stremio" || parent.syncData["nuvoraDiscovery"] == "stremio" -> {
+                val entry = addons.bookmarkedMedia(parent) ?: addons.savedDiscoveryMedia(parent) ?: addons.mediaFromImdb(parent)
+                    ?: partyCatalogMedia(parent.discoveryTitle()) ?: return false
+                val (media, videos) = addons.describe(entry)
+                val model = media.item.copy(episodes = videos.map(AddonEpisode::toMediaEpisode))
+                val active = model.episodes.firstOrNull { token != null && it.url == token }
+                    ?: model.episodes.firstOrNull { it.season == season && it.episode == number } ?: return false
+                val next = nextEpisodeFor(model, active) ?: return false
+                downloads.enqueueBest(episodeMediaItem(model, next),
+                    orderDownloadSources(addons.allSources(media, next.url, next.season, next.episode), preferredQuality, settings.qualityFilter))
+            }
+            else -> {
+                if (season == null || number == null) return false
+                val original = parent.toTmdbTitle() ?: parent.discoveryTitle()
+                val preferNuvio = parent.syncData["nuvoraDiscovery"] == "nuvio"
+                val apiKey = if (preferNuvio) settings.nuvioTmdbKey else settings.tmdbKey
+                val display = if (original.id > 0 || original.anilist) original
+                    else catalog.resolveNuvioTitle(original, apiKey) ?: return false
+                val language = settings.exploreLanguage
+                val inline = if (display.anilist) anime.details(display).inlineEpisodes else null
+                val rows = inline ?: catalog.episodes(display, season, apiKey, language)
+                var nextSeason = season
+                val next = rows.filter { it.number > number }.minByOrNull(TmdbEpisode::number)
+                    ?: if (display.anilist) null else {
+                        nextSeason = catalog.seasons(display, apiKey, language).filter { it.number > season }
+                            .minOfOrNull(TmdbSeason::number) ?: return false
+                        catalog.episodes(display, nextSeason, apiKey, language).minByOrNull(TmdbEpisode::number)
+                    } ?: return false
+                queueCatalogEpisode(display, TmdbEpisodeSelection(TmdbSeason(nextSeason, "Season $nextSeason"), next), preferNuvio)
+            }
+        }
+    }
+
+    fun playPartyRoom(room: PartyMediaSelection) {
+        quickPlayFrom(room.item, null) {
+            val kind = if (room.item.kind == MediaKind.movie) "movie" else "tv"
+            val tmdbId = room.item.tmdbId ?: room.item.imdbId?.let { imdb ->
+                if (hasTmdbCatalog(settings.tmdbKey)) tmdbLookup { catalog.tmdbIdForImdb(imdb, kind, settings.tmdbKey) } else null
+            }
+            val display = room.item.copy(tmdbId = tmdbId).toTmdbTitle()
+                ?: TmdbTitle(0, kind, room.item.title, room.item.posterUrl, room.item.bannerUrl, "", room.item.description.orEmpty(), room.item.imdbId)
+            val episode = if (room.season != null && room.episode != null) {
+                TmdbEpisodeSelection(TmdbSeason(room.season, "Season ${room.season}"),
+                    TmdbEpisode(room.episode, room.episodeTitle.orEmpty(), null, null, null, null))
+            } else null
+            val resolved = kotlinx.coroutines.withTimeoutOrNull(45_000) {
+                channelFlow {
+                    launch {
+                        tmdbLookup { playTmdbTitle(display, episode, allowOffline = false) }?.let { send(it) }
+                    }
+                    if (installedAddons.any { it.enabled && it.hasResource("stream") }) launch {
+                        tmdbLookup { playFromPartyCatalog(display, room.season, room.episode) }?.let { send(it) }
+                    }
+                    if (nuvioRepos.isNotEmpty()) launch {
+                        tmdbLookup { playTmdbTitle(display, episode, nuvioOnly = true, allowOffline = false) }?.let { send(it) }
+                    }
+                }.firstOrNull()
+            }
+            val liveRoom = partyRoom.selection() ?: room
+            resolved?.copy(item = resolved.item.copy(imdbId = room.item.imdbId ?: resolved.item.imdbId,
+                tmdbId = tmdbId ?: resolved.item.tmdbId), startPositionMs = liveRoom.positionMs, startPaused = liveRoom.paused,
+                skipFindingScreen = true)
+        }
+    }
+
     val addonHero = HeroActions<AddonMedia>(
         open = { addonTitle = it },
         play = { title -> quickPlayFrom(title.item, { launch ->
@@ -703,29 +920,51 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     fun resumeHistory(entry: HistoryItem) {
         if (playing != null || pendingPlayback != null) return
         val parent = entry.parentItem()
-        val source = parent.syncData["nuvoraDiscovery"] ?: parent.source
+        val source = entry.playbackDiscovery() ?: parent.source
         val season = entry.season ?: entry.item.playbackSeason
-        when (source) {
-            "stremio" -> {
-                val title = addons.bookmarkedMedia(parent)
-                if (title != null) {
-                    addonTitle = title
-                    season?.let { detailSeasons[title.key] = it }
-                    resumeFromDetail(entry, chooseSource = true) { playAddonTitle(title, entry) }
-                    return
-                }
-                notices.show("This Stremio add-on is unavailable.")
+        if (parent.syncData["nuvoraCloudProgress"] != null && entry.savedStream() == null) {
+            val title = parent.toTmdbTitle()
+            if (title != null) {
+                openCatalogDetails(title, showAllSources = true)
+                season?.let { detailSeasons[title.key] = it }
+                resumeEntry = entry
                 return
             }
-            "nuvio" -> {
-                val title = parent.toTmdbTitle()
-                if (title != null) {
-                    openCatalogDetails(title, nuvioOnly = true)
-                    season?.let { detailSeasons[title.key] = it }
-                    resumeFromDetail(entry, title.key, chooseSource = true) {
-                        val episode = entry.catalogEpisodeSelection()
-                        if (title.kind == "tv" && episode == null) null
-                        else playTmdbTitle(title, episode, nuvioOnly = true, allowOffline = false)
+        }
+        val usedCatalogPanel = parent.syncData["catalogSourcePanel"] == "true" ||
+            (parent.isHomeCatalogTitle && entry.detailParentUrl != null && source in setOf("nuvio", "stremio")) ||
+            (page == Destination.Explore && settings.exploreMode in setOf(ExploreMode.movies, ExploreMode.anime) &&
+                entry.detailParentUrl == parent.url && parent.syncData["nuvoraDiscovery"] == source &&
+                source in setOf("nuvio", "stremio"))
+        if (usedCatalogPanel) {
+            val original = addons.bookmarkedMedia(parent).takeIf { parent.isHomeCatalogTitle }
+            if (original != null) {
+                addonTitle = original.asHomeCatalogTitle()
+                season?.let { detailSeasons[original.key] = it }
+                catalogDiscoveryResume = entry
+                return
+            }
+            val title = parent.toTmdbTitle() ?: return
+            openCatalogDetails(title)
+            season?.let { detailSeasons[title.key] = it }
+            catalogDiscoveryResume = entry
+            return
+        }
+        if (source == "nuvio" || source == "stremio") {
+            val display = parent.toTmdbTitle() ?: parent.discoveryTitle()
+            val original = if (source == "stremio") addons.bookmarkedMedia(parent) else null
+            val episode = entry.catalogEpisodeSelection()
+            var resolvedTitle: TmdbTitle? = null
+            fun showDetail(resolved: PlaybackLaunch? = null) {
+                if (original != null) {
+                    addonTitle = original
+                    season?.let { detailSeasons[original.key] = it }
+                } else {
+                    val recovered = resolved?.let { HistoryItem(it.item, 0, 0).parentItem().toTmdbTitle() }
+                    val title = display.takeIf { it.id > 0 } ?: recovered ?: resolvedTitle
+                    if (title != null) {
+                        openCatalogDetails(title, nuvioOnly = source == "nuvio")
+                        season?.let { detailSeasons[title.key] = it }
                     }
                     return
                 }

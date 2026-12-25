@@ -29,7 +29,7 @@ internal data class HistoryItem(
         .put("season", season).put("episode", episode).put("episodeTitle", episodeTitle)
         .put("episodePosterUrl", episodePosterUrl).put("timestamp", timestamp).put("detailParentUrl", detailParentUrl)
         .put("episodePosterHeaders", JSONObject(episodePosterHeaders))
-        .put("stream", stream?.takeIf(StreamResult::isUnencrypted)?.json()).put("appLocalMedia", stream?.appLocalMedia == true)
+        .put("stream", stream?.takeIf { it.isUnencrypted() && it.linkDetails["personalServer"] != "true" }?.json()).put("appLocalMedia", stream?.appLocalMedia == true)
 
     companion object {
         fun from(json: JSONObject) = HistoryItem(
@@ -52,14 +52,93 @@ internal data class HistoryItem(
     }
 }
 
+private fun HistoryItem.usesAddonShelfGrouping(): Boolean =
+    item.source != "cloudstream" && (playbackDiscovery() ?: item.source) in setOf("nuvio", "stremio")
+
+private fun HistoryItem.shelfKeys(): Set<String> = buildSet {
+    add("parent:${item.parentPlaybackUrl}")
+    if (!usesAddonShelfGrouping()) return@buildSet
+    val type = when (item.kind) {
+        MediaKind.movie -> "movie"
+        MediaKind.series, MediaKind.anime -> "series"
+        else -> return@buildSet
+    }
+    item.imdbId?.takeIf { it.startsWith("tt") }?.let { add("$type:imdb:$it") }
+    item.tmdbId?.takeIf { it > 0 }?.let { add("$type:tmdb:$it") }
+}
+
+private fun HistoryItem.withShelfMetadata(other: HistoryItem): HistoryItem {
+    if (!usesAddonShelfGrouping() || !other.usesAddonShelfGrouping()) return this
+    val discovery = playbackDiscovery() ?: other.playbackDiscovery().takeIf { stream == null }
+    return copy(item = item.copy(
+        imdbId = item.imdbId ?: other.item.imdbId,
+        tmdbId = item.tmdbId ?: other.item.tmdbId,
+        syncData = if (discovery == null) item.syncData else item.syncData + ("nuvoraDiscovery" to discovery),
+    ))
+}
+
 internal class HistoryRepository(context: Context) {
     private val history = context.getSharedPreferences("history", Context.MODE_PRIVATE)
+    private val dismissals = context.getSharedPreferences("history_dismissals", Context.MODE_PRIVATE)
+    private val cloudRemovals = context.getSharedPreferences("history_cloud_removals", Context.MODE_PRIVATE)
+    private val account = NuvioCloudAccount(context.applicationContext)
+    private val removalRevision = MutableStateFlow(0L)
+    val cloudRemovalChanges = removalRevision.asStateFlow()
     private val episodes = context.getSharedPreferences("episode_progress", Context.MODE_PRIVATE)
     private val watchOverrides = context.getSharedPreferences("episode_watch_overrides_v1", Context.MODE_PRIVATE)
     private val watchUpdates = MutableStateFlow(0L)
     val episodeWatchUpdates = watchUpdates.asStateFlow()
     private val entries = MutableStateFlow(read())
     val items = entries.asStateFlow()
+
+    private fun HistoryItem.syncDismissalKeys(): Set<String> = buildSet {
+        val kind = if (item.kind == MediaKind.movie) "movie" else "series"
+        item.syncData["nuvoraCloudProgress"]?.let { add("$kind:$it") }
+        item.imdbId?.takeIf { it.startsWith("tt") }?.let { add("$kind:$it") }
+        item.tmdbId?.takeIf { it > 0 }?.let { add("$kind:tmdb:$it") }
+    }
+
+    private fun queueCloudRemoval(rows: List<HistoryItem>, removedAt: Long) {
+        val accountId = account.accountId() ?: return
+        val keys = rows.filterNot { it.item.syncData["nuvoraCloudReadOnly"] == "true" }.flatMap { it.syncDismissalKeys() }.distinct()
+        if (keys.isEmpty()) return
+        cloudRemovals.edit().apply {
+            keys.forEach { putLong("$accountId:$it", removedAt) }
+        }.apply()
+        removalRevision.value++
+    }
+
+    @Synchronized
+    fun pendingCloudRemovals(accountId: String): Map<String, Long> =
+        cloudRemovals.all.mapNotNull { (key, value) ->
+            if (!key.startsWith("$accountId:") || value !is Long) null
+            else key.removePrefix("$accountId:") to value
+        }.toMap()
+
+    @Synchronized
+    fun acknowledgeCloudRemovals(accountId: String, processed: Map<String, Long>) {
+        cloudRemovals.edit().apply {
+            processed.forEach { (key, timestamp) ->
+                val stored = "$accountId:$key"
+                if (cloudRemovals.getLong(stored, 0L) == timestamp) remove(stored)
+            }
+        }.apply()
+    }
+
+    @Synchronized
+    fun acceptsSyncedProgress(kind: String, id: String, timestamp: Long, manual: Boolean = false): Boolean =
+        timestamp > maxOf(if (manual) 0L else dismissals.getLong("all", 0L), dismissals.getLong("$kind:$id", 0L))
+
+    @Synchronized
+    fun importSyncedProgress(entry: HistoryItem, parentUrl: String, kind: String, id: String, manual: Boolean = false): Boolean {
+        if (!acceptsSyncedProgress(kind, id, entry.timestamp, manual) ||
+            entry.syncDismissalKeys().any { entry.timestamp <= dismissals.getLong(it, 0L) }) return false
+        val newest = entries.value.filter { stored -> stored.shelfKeys().any(entry.shelfKeys()::contains) ||
+            stored.syncDismissalKeys().any(entry.syncDismissalKeys()::contains) }.maxOfOrNull(HistoryItem::timestamp) ?: 0L
+        if (entry.timestamp <= newest) return false
+        saveProgress(entry, parentUrl)
+        return true
+    }
 
     @Synchronized
     fun saveProgress(entry: HistoryItem, episodeProgressParentUrl: String? = null) {
@@ -68,11 +147,18 @@ internal class HistoryRepository(context: Context) {
         } else null
         require(entry.item.url.isNotBlank())
         val key = entry.item.parentPlaybackUrl
-        val previous = entries.value.firstOrNull { it.item.parentPlaybackUrl == key }
-        if (previous != null && previous.position == entry.position && previous.duration == entry.duration &&
+        val previous = entries.value.firstOrNull { previous -> previous.shelfKeys().any(entry.shelfKeys()::contains) }
+        if (previous != null && previous.item.url == entry.item.url && previous.position == entry.position && previous.duration == entry.duration &&
             previous.lastEpisodeUrl == entry.lastEpisodeUrl && previous.stream == entry.stream &&
             (alias == null || episodes.contains(alias))) return
-        val saved = entry.copy(detailParentUrl = episodeProgressParentUrl ?: previous?.detailParentUrl)
+        val enriched = if (previous != null) entry.withShelfMetadata(previous) else entry
+        val syncId = previous?.item?.syncData?.get("nuvoraCloudProgress")
+        val inherited = if (syncId != null && "nuvoraCloudProgress" !in enriched.item.syncData) {
+            val original = previous?.item?.syncData.orEmpty()
+            original.filterKeys { it == "nuvoraCloudProgress" || it == "nuvoraCloudReadOnly" }
+        } else emptyMap()
+        val media = if (inherited.isEmpty()) enriched.item else enriched.item.copy(syncData = enriched.item.syncData + inherited)
+        val saved = enriched.copy(item = media, detailParentUrl = episodeProgressParentUrl ?: previous?.detailParentUrl)
         val encoded = saved.json().toString()
         history.edit().putString(key, encoded).apply()
         val episodeUrl = entry.lastEpisodeUrl?.takeIf(String::isNotBlank)
@@ -82,7 +168,7 @@ internal class HistoryRepository(context: Context) {
                 if (alias != null && alias != episodeUrl) putString(alias, encoded)
             }.apply()
         }
-        entries.value = listOf(saved) + entries.value.filterNot { it.item.parentPlaybackUrl == key }
+        entries.value = collapseShelf(listOf(saved) + entries.value)
     }
 
     @Synchronized
@@ -106,7 +192,7 @@ internal class HistoryRepository(context: Context) {
         )
         // Point the shelf at the next episode without replacing its own saved progress.
         history.edit().putString(target.parentPlaybackUrl, entry.json().toString()).apply()
-        entries.value = listOf(entry) + entries.value.filterNot { it.item.parentPlaybackUrl == target.parentPlaybackUrl }
+        entries.value = collapseShelf(listOf(entry) + entries.value)
     }
 
     fun resumeFor(item: MediaItem): Long? = progressFor(item)?.position?.coerceAtLeast(0)
@@ -137,10 +223,11 @@ internal class HistoryRepository(context: Context) {
 
     fun episodeWatchState(item: MediaItem, episode: MediaEpisode? = null): EpisodeWatchState {
         val key = watchKey(item, episode)
-        val progress = progressFor(item)?.progress?.coerceIn(0.0, 1.0) ?: 0.0
+        val entry = progressFor(item)
+        val progress = entry?.progress?.coerceIn(0.0, 1.0) ?: 0.0
         val watched = if (watchOverrides.contains(key)) watchOverrides.getBoolean(key, false)
             else progress >= EPISODE_WATCHED_FRACTION
-        return EpisodeWatchState(watched, progress.toFloat())
+        return EpisodeWatchState(watched, progress.toFloat(), entry?.duration ?: 0L)
     }
 
     @Synchronized
@@ -158,22 +245,32 @@ internal class HistoryRepository(context: Context) {
 
     @Synchronized
     fun remove(url: String) {
-        val group = entries.value.firstOrNull { it.item.url == url }?.item?.parentPlaybackUrl ?: url
+        val group = entries.value.firstOrNull { it.item.url == url }?.shelfKeys() ?: setOf("parent:$url")
+        val removedAt = System.currentTimeMillis()
+        val removed = entries.value.filter { it.shelfKeys().any(group::contains) }
+        queueCloudRemoval(removed, removedAt)
+        dismissals.edit().apply { removed.flatMap { it.syncDismissalKeys() }.distinct().forEach { putLong(it, removedAt) } }.apply()
         val latest = history.edit()
         val progress = episodes.edit()
         history.all.forEach { (key, raw) ->
-            if (key == group || decode(raw)?.item?.parentPlaybackUrl == group) latest.remove(key)
+            if ("parent:$key" in group || decode(raw)?.shelfKeys()?.any(group::contains) == true) latest.remove(key)
         }
         episodes.all.forEach { (key, raw) ->
-            if (decode(raw)?.item?.parentPlaybackUrl == group) progress.remove(key)
+            if (decode(raw)?.shelfKeys()?.any(group::contains) == true) progress.remove(key)
         }
         latest.apply()
         progress.apply()
-        entries.value = entries.value.filterNot { it.item.parentPlaybackUrl == group }
+        entries.value = entries.value.filterNot { it.shelfKeys().any(group::contains) }
     }
 
     @Synchronized
     fun clearProgress() {
+        val removedAt = System.currentTimeMillis()
+        queueCloudRemoval(entries.value, removedAt)
+        dismissals.edit().apply {
+            putLong("all", removedAt)
+            entries.value.flatMap { it.syncDismissalKeys() }.distinct().forEach { putLong(it, removedAt) }
+        }.apply()
         history.edit().clear().apply()
         episodes.edit().clear().apply()
         watchUpdates.value++
@@ -189,6 +286,29 @@ internal class HistoryRepository(context: Context) {
     private fun decode(raw: Any?): HistoryItem? = (raw as? String)
         ?.let { runCatching { HistoryItem.from(JSONObject(it)) }.getOrNull() }
 
-    private fun read(): List<HistoryItem> = history.all.values.mapNotNull(::decode)
-        .sortedByDescending(HistoryItem::timestamp).distinctBy { it.item.parentPlaybackUrl }
+    private fun collapseShelf(rows: List<HistoryItem>): List<HistoryItem> {
+        val keys = mutableMapOf<String, Int>()
+        val shelf = mutableListOf<HistoryItem?>()
+        for (entry in rows) {
+            val entryKeys = entry.shelfKeys()
+            val matches = entryKeys.mapNotNull(keys::get).distinct().sorted()
+            val index = matches.firstOrNull() ?: shelf.size
+            if (index == shelf.size) shelf.add(entry)
+            else {
+                var merged = checkNotNull(shelf[index]).withShelfMetadata(entry)
+                for (duplicate in matches.drop(1)) {
+                    merged = merged.withShelfMetadata(checkNotNull(shelf[duplicate]))
+                    shelf[duplicate] = null
+                    keys.replaceAll { _, previous -> if (previous == duplicate) index else previous }
+                }
+                shelf[index] = merged
+            }
+            entryKeys.forEach { keys[it] = index }
+        }
+        return shelf.filterNotNull()
+    }
+
+    private fun read(): List<HistoryItem> = collapseShelf(
+        history.all.values.mapNotNull(::decode).sortedByDescending(HistoryItem::timestamp),
+    )
 }

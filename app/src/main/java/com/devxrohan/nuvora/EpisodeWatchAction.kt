@@ -1,6 +1,5 @@
 package com.devxrohan.nuvora
 
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -12,6 +11,6 @@ internal fun EpisodeWatchAction(history: HistoryRepository, item: MediaItem, epi
     val revision by history.episodeWatchUpdates.collectAsState()
     val watched = remember(history, revision, item, episode) { history.episodeWatchState(item, episode).watched }
     TextButton(onClick = { history.setEpisodeWatched(item, episode, watched = !watched) }) {
-        Text(if (watched) "Mark unwatched" else "Mark watched")
+        ActionLabel(if (watched) appTranslatedText("Mark unwatched") else appTranslatedText("Mark watched"))
     }
 }
