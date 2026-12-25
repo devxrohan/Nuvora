@@ -36,7 +36,7 @@
     <string name="setup_previous">Önceki</string>
     <string name="setup_provider_languages">Uzantı dilleri</string>
     <string name="setup_provider_languages_hint">Videoları bu dillerde izle</string>
-    <string name="setup_skip">Kurulumu atla</string>
+    <string name="setup_skip">Atla</string>
     <string name="setup_system_default">Varsayılan</string>
     <string name="setup_tv">TV düzeni</string>
     <string name="nuvora_download_destination">İndirilenler</string>

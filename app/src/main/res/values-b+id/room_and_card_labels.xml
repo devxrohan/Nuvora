@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Ruang</string>
+    <string name="party_tab_chat">Obrolan</string>
+    <string name="party_copy_room_code">Salin kode ruang</string>
+    <string name="party_empty_chat">Belum ada pesan</string>
+    <string name="home_card_size_label">Ukuran kartu · %1$s%%</string>
+</resources>

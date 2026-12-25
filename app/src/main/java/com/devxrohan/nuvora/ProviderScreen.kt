@@ -64,7 +64,7 @@ internal fun ProviderScreen(
     LaunchedEffect(repositoryUrl) {
         val repository = repositories.firstOrNull { it.url == repositoryUrl } ?: return@LaunchedEffect
         if (repository.entries.isEmpty()) runTask {
-            error = store.refreshRepository(repository.url)
+            error = store.refreshRepository(repository.url, revalidate = true)
         }
     }
     Box(Modifier.fillMaxSize().pageEntrance(screen)) {
@@ -75,7 +75,7 @@ internal fun ProviderScreen(
             Box(Modifier.fillMaxWidth().height(4.dp)) {
                 if (operationBusy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
             }
-            error?.let { Text(it, Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
+            error?.let { Text(appTranslatedText(it), Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
             if (target == "repositories" || target == "installed") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -83,9 +83,9 @@ internal fun ProviderScreen(
                 ) {
                     if (target == "repositories") {
                         CatalogChoiceButton(onClick = { add = true }, enabled = !operationBusy) {
-                            Text(appStringResource(R.string.ui_add_repository))
+                            ActionLabel(appStringResource(R.string.ui_add_repository))
                         }
-                        CatalogChoiceButton(onClick = { showInstalled = true }) { Text(appStringResource(R.string.setup_installed)) }
+                        CatalogChoiceButton(onClick = { showInstalled = true }) { ActionLabel(appStringResource(R.string.setup_installed)) }
                     }
                 }
                 if (target == "repositories" && (catalog != null || checkUpdates != null)) {
@@ -110,7 +110,7 @@ internal fun ProviderScreen(
                     }
                 }
             }
-            LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 18.dp),
+            LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = navigationEndPadding(18.dp)),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     repository != null -> items(repository.entries, key = PluginEntry::identity) { entry ->
@@ -209,8 +209,8 @@ internal fun ProviderScreen(
                 DialogActionButton(onClick = {
                     remove = null
                     runTask { store.uninstall(plugin) }
-                }) { Text(appStringResource(R.string.app_text_uninstall)) }
-            }, dismissButton = { DialogActionButton(onClick = { remove = null }) { Text(appStringResource(R.string.nuvora_cancel)) } })
+                }) { ActionLabel(appStringResource(R.string.app_text_uninstall)) }
+            }, dismissButton = { DialogActionButton(onClick = { remove = null }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
     removeRepository?.let { repo ->
         AlertDialog(onDismissRequest = { removeRepository = null }, title = { Text(appStringResource(R.string.ui_remove_repo_question, repo.name)) },
@@ -222,7 +222,7 @@ internal fun ProviderScreen(
                         store.removeRepository(repo)
                         repositoryUrl = null
                     }
-                }) { Text(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
-            }, dismissButton = { DialogActionButton(onClick = { removeRepository = null }) { Text(appStringResource(R.string.nuvora_cancel)) } })
+                }) { ActionLabel(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
+            }, dismissButton = { DialogActionButton(onClick = { removeRepository = null }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
 }

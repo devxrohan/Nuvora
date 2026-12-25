@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">রুম</string>
+    <string name="party_tab_chat">চ্যাট</string>
+    <string name="party_copy_room_code">রুমের কোড কপি করুন</string>
+    <string name="party_empty_chat">এখনও কোনো বার্তা নেই</string>
+    <string name="home_card_size_label">কার্ডের আকার · %1$s%%</string>
+</resources>

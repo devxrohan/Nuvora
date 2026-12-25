@@ -66,13 +66,13 @@ internal fun NuvioSettings(
             target == "installed" -> repos.flatMap { item -> item.scrapers.filter { it.enabled && it.android }.map { item to it } }
             else -> emptyList()
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = navigationEndPadding(8.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 ManagerHeading(repo?.name ?: if (target == "installed") "Installed scrapers" else "Nuvio plugins")
-                if (target == "repositories") Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    CatalogChoiceButton(onClick = { add = true }, enabled = !busy) { Text(appStringResource(R.string.ui_add_repository)) }
-                    CatalogChoiceButton(onClick = { installedView = true }) { Text(appStringResource(R.string.setup_installed)) }
+                if (target == "repositories") ActionFlow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    CatalogChoiceButton(onClick = { add = true }, enabled = !busy) { ActionLabel(appStringResource(R.string.ui_add_repository)) }
+                    CatalogChoiceButton(onClick = { installedView = true }) { ActionLabel(appStringResource(R.string.setup_installed)) }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -93,7 +93,7 @@ internal fun NuvioSettings(
                         SettingsSwitchRow(appStringResource(R.string.app_text_auto_update), autoUpdate, change = { enabled ->
                             store.setAutoUpdate(enabled)
                             if (enabled) run { store.refreshAll(automatic = true, onFailure = { failure = it }) }
-                        }, enabled = !busy)
+                        }, description = "Keep installed scrapers up to date from their repositories.", enabled = !busy)
                     }
                 }
                 item(key = "repository-heading") { SettingsGroupHeading(appStringResource(R.string.app_text_repositories)) }
@@ -142,8 +142,8 @@ internal fun NuvioSettings(
     }
     remove?.let { repo ->
         AlertDialog(onDismissRequest = { remove = null }, title = { Text(appStringResource(R.string.ui_remove_repo_question, repo.name)) }, confirmButton = {
-            DialogActionButton(onClick = { remove = null; run { store.remove(repo); selectedUrl = null } }) { Text(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
-        }, dismissButton = { DialogActionButton(onClick = { remove = null }) { Text(appStringResource(R.string.nuvora_cancel)) } })
+            DialogActionButton(onClick = { remove = null; run { store.remove(repo); selectedUrl = null } }) { ActionLabel(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
+        }, dismissButton = { DialogActionButton(onClick = { remove = null }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
     custom?.let { (repo, scraper, fields) ->
         PluginOptions(scraper.name, fields, store.options(repo, scraper), close = { custom = null }) { configured ->
@@ -227,11 +227,11 @@ private fun PluginOptions(title: String, fields: List<JSONObject>, previous: JSO
             }
             save(saved)
             close()
-        }) { Text(appStringResource(R.string.nuvora_save)) }
+        }) { ActionLabel(appStringResource(R.string.nuvora_save)) }
     }, dismissButton = {
         Row {
-            DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_cancel)) }
-            DialogActionButton(onClick = { save(JSONObject()); close() }) { Text(appStringResource(R.string.ui_reset_btn)) }
+            DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) }
+            DialogActionButton(onClick = { save(JSONObject()); close() }) { ActionLabel(appStringResource(R.string.ui_reset_btn)) }
         }
     })
     choices?.let { (key, options) ->

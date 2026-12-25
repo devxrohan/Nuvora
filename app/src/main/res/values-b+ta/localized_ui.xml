@@ -36,10 +36,10 @@
     <string name="setup_media_hint">உனக்கு என்ன பார்க்க வேண்டும்</string>
     <string name="setup_mobile">தொலைபேசி தளவமைப்பு</string>
     <string name="setup_next">அடுத்தது</string>
-    <string name="setup_previous">முந்தைய</string>
+    <string name="setup_previous">பின்னால்</string>
     <string name="setup_provider_languages">விரிவாக்க மொழிகள்</string>
     <string name="setup_provider_languages_hint">இந்த மொழிகளில் வீடியோக்களைப் பாருங்கள்</string>
-    <string name="setup_skip">அமைப்பைத் தவிர்க்கவும்</string>
+    <string name="setup_skip">தவிர்க்கவும்</string>
     <string name="setup_system_default">இயல்புநிலை</string>
     <string name="setup_tv">டிவி தளவமைப்பு</string>
     <string name="nuvora_download_destination">பதிவிறக்கம்</string>

@@ -34,11 +34,11 @@
     <string name="setup_media">首选类型</string>
     <string name="setup_media_hint">您想要看什么</string>
     <string name="setup_mobile">手机布局</string>
-    <string name="setup_next">下一个</string>
-    <string name="setup_previous">上一个</string>
+    <string name="setup_next">继续</string>
+    <string name="setup_previous">返回</string>
     <string name="setup_provider_languages">扩展语言</string>
     <string name="setup_provider_languages_hint">观看这些语言的视频</string>
-    <string name="setup_skip">跳过设置向导</string>
+    <string name="setup_skip">跳过</string>
     <string name="setup_system_default">默认</string>
     <string name="setup_tv">电视布局</string>
     <string name="nuvora_download_destination">下载</string>
