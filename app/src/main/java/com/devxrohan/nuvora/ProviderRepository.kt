@@ -27,9 +27,6 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-internal data class ExtensionBrowserPage(val address: HttpUrl, val pluginPath: String?)
-internal data class ExtensionBrowserRetry(val pluginPath: String?, val request: Long)
-
 internal class ProviderRepository(private val context: Context, private val engine: ProviderEngine) {
     private val prefs = context.getSharedPreferences("extension_repositories", Context.MODE_PRIVATE)
     private val directory = File(context.filesDir, "providers")
@@ -49,22 +46,6 @@ internal class ProviderRepository(private val context: Context, private val engi
     val homePins = savedHomePins.asStateFlow()
     val extensionEvents = engine.events
     val extensionScreens = CloudStreamExtensionEvents()
-    private val requestedPage = MutableStateFlow<ExtensionBrowserPage?>(null)
-    val manualExtensionPage = requestedPage.asStateFlow()
-
-    private val browserRetries = MutableStateFlow<ExtensionBrowserRetry?>(null)
-    val manualBrowserRetry = browserRetries.asStateFlow()
-
-    fun retryAfterManualExtensionPage(page: ExtensionBrowserPage) {
-        if (requestedPage.compareAndSet(page, null)) {
-            browserRetries.value = ExtensionBrowserRetry(page.pluginPath, android.os.SystemClock.elapsedRealtimeNanos())
-        }
-    }
-
-    fun closeManualExtensionPage() {
-        requestedPage.value = null
-    }
-
     suspend fun observeExtensionScreens(): Unit = coroutineScope {
         val browser = ExtensionBrowserRequests(engine)
         extensionEvents.collect { raw ->
@@ -75,12 +56,6 @@ internal class ProviderRepository(private val context: Context, private val engi
             }
             if (event.text("event") == "repositoryAdded") {
                 launch { acceptMegaRepoOffer(event) }
-                return@collect
-            }
-            if (event.text("event") == "manualBrowser") {
-                publicExtensionPage(event.text("url"))?.let { address ->
-                    requestedPage.compareAndSet(null, ExtensionBrowserPage(address, event.text("plugin")))
-                }
                 return@collect
             }
             extensionScreens.receive(event) { path ->

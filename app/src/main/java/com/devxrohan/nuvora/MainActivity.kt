@@ -321,13 +321,6 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                         }
                     }
                     CloudStreamWaitingOverlay(providers)
-                    val manualPage by providers.manualExtensionPage.collectAsState()
-                    manualPage?.let { page ->
-                        key(page) {
-                            ManualExtensionBrowser(page.address, close = providers::closeManualExtensionPage,
-                                retry = { providers.retryAfterManualExtensionPage(page) })
-                        }
-                    }
                 }
             }
         }
@@ -1166,7 +1159,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         }
     }
     val television = usesTelevisionLayout()
-    ActivityImmersiveMode(wantsImmersiveMode(playerOpening, television, settings.televisionFullscreen))
+    val waitingWindow by providers.extensionScreens.waiting.collectAsState()
+    val providerWindowOpen = waitingWindow != null
+    ActivityImmersiveMode(!providerWindowOpen && wantsImmersiveMode(playerOpening, television, settings.televisionFullscreen))
     val handingOffSource = currentVideo != null
     val landscapeReady = PlaybackLandscapeReady(playerOpening, isTelevision(context))
     val sourcePage: @Composable (PendingPlayback) -> Unit = { request ->
@@ -1333,9 +1328,6 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     BackHandler(page != homePage && !subpage && !(page == Destination.Search && searchFromHome)) {
         page = homePage
     }
-    val waitingWindow by providers.extensionScreens.waiting.collectAsState()
-    val browserWindow by providers.manualExtensionPage.collectAsState()
-    val providerWindowOpen = waitingWindow != null || browserWindow != null
     LaunchedEffect(providerWindowOpen) {
         if (providerWindowOpen) sourcePickerOpen = false
     }

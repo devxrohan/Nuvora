@@ -172,16 +172,11 @@ internal fun ProviderBrowseScreen(
     val activeRevision = remember(installed, active?.key) {
         installed.firstOrNull { it.file == active?.file && it.error == null }?.file?.lastModified()
     }
-    val matchingBrowserRetry = browserRetry?.takeIf { pending ->
-        !search && activeRevision != null && active?.file?.absolutePath?.toPluginPathKey() ==
-            pending.pluginPath?.toPluginPathKey()
-    }
-    LaunchedEffect(catalog, active, search, retry, activeRevision, ready && activeRevision == null, matchingBrowserRetry) {
+    LaunchedEffect(catalog, active, search, retry, activeRevision, ready && activeRevision == null) {
         if (search) return@LaunchedEffect
         expanded = null
         val provider = active
-        val verification = matchingBrowserRetry?.takeIf { it.request != handledBrowserRetry }
-        val refresh = lastRefresh != retry || verification != null
+        val refresh = lastRefresh != retry
         homeOwner = provider?.key
         if (provider == null) {
             home = ProviderHomeState.NoProvider
@@ -196,10 +191,9 @@ internal fun ProviderBrowseScreen(
             }
             return@LaunchedEffect
         }
-        if (verification != null) handledBrowserRetry = verification.request
         var latest = cached
         home = loadProviderHome(provider, cached, lastPublished = { latest }) {
-            catalog.home(it, refresh = refresh, allowVerificationPage = foreground && verification == null) { sections ->
+            catalog.home(it, refresh = refresh, allowVerificationPage = foreground) { sections ->
                 if (refresh || cached.isEmpty()) {
                     latest = sections
                     home = ProviderHomeState.Loading(sections)

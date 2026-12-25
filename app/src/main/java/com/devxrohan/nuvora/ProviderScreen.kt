@@ -37,7 +37,6 @@ internal fun ProviderScreen(
     var showInstalled by remember { mutableStateOf(false) }
     var testExtensions by remember { mutableStateOf(false) }
     var pluginScreen by remember { mutableStateOf<CloudStreamScreen?>(null) }
-    var remove by remember { mutableStateOf<InstalledPlugin?>(null) }
     var removeRepository by remember { mutableStateOf<ExtensionRepository?>(null) }
 
     fun runTask(action: suspend () -> Unit) {
@@ -129,7 +128,7 @@ internal fun ProviderScreen(
                                 },
                             ) {
                                 if (!operationBusy) {
-                                    if (!canInstall) remove = plugin else runTask {
+                                    if (!canInstall) plugin?.let { runTask { store.uninstall(it) } } else runTask {
                                         installing = entry.identity
                                         try { store.install(entry) }
                                         finally { installing = null }
@@ -137,7 +136,7 @@ internal fun ProviderScreen(
                                 }
                             }
                             if (canInstall && plugin != null) {
-                                ManagerIcon(R.drawable.ic_action_trash, appStringResource(R.string.app_text_uninstall), !operationBusy) { remove = plugin }
+                                ManagerIcon(R.drawable.ic_action_trash, appStringResource(R.string.app_text_uninstall), !operationBusy) { runTask { store.uninstall(plugin) } }
                             }
                         }
                     }
@@ -155,7 +154,7 @@ internal fun ProviderScreen(
                                         pluginScreen = CloudStreamScreen.Settings(plugin)
                                     }
                                 }
-                                ManagerIcon(R.drawable.ic_action_trash, appStringResource(R.string.app_text_uninstall), !operationBusy) { remove = plugin }
+                                ManagerIcon(R.drawable.ic_action_trash, appStringResource(R.string.app_text_uninstall), !operationBusy) { runTask { store.uninstall(plugin) } }
                             }
                         }
                     }
@@ -202,15 +201,6 @@ internal fun ProviderScreen(
             }
             address = ""
         }
-    }
-    remove?.let { plugin ->
-        AlertDialog(onDismissRequest = { remove = null }, title = { Text(appStringResource(R.string.ui_extension_uninstall_prompt, plugin.metadata.name)) },
-            confirmButton = {
-                DialogActionButton(onClick = {
-                    remove = null
-                    runTask { store.uninstall(plugin) }
-                }) { ActionLabel(appStringResource(R.string.app_text_uninstall)) }
-            }, dismissButton = { DialogActionButton(onClick = { remove = null }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
     removeRepository?.let { repo ->
         AlertDialog(onDismissRequest = { removeRepository = null }, title = { Text(appStringResource(R.string.ui_remove_repo_question, repo.name)) },

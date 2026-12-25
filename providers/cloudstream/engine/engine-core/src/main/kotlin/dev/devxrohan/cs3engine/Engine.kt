@@ -181,8 +181,6 @@ class Engine(
     /** The extension whose code [error]'s stack passes through, if any. */
     fun pluginFileIn(error: Throwable): File? = registry.pluginIn(error)
 
-    fun mayOpenForegroundBrowser(plugin: File): Boolean = ui.canOpenBrowser(plugin)
-
     /** The extension that loaded [type], if any. */
     fun pluginFileOf(type: Class<*>): File? = registry.pluginOf(type)
 

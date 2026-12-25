@@ -254,7 +254,7 @@ internal class AndroidUiHost(
                 return
             }
             if (!screen.native) hide(root, params)
-            if (screen.fitNativePageInsets) fitVerificationInsets(params)
+            if (screen.fitNativePageInsets) fitVerificationInsets(root, params)
             take(root, params, screen.session, owner)
             return
         }
@@ -280,7 +280,13 @@ internal class AndroidUiHost(
 
     private fun take(root: View, params: WindowManager.LayoutParams, session: UiSession, owner: WindowOwners.Owner) {
         captured += Captured(root, params, session, nextWindow++, Kinds.of(root, params), owner)
-        main.post { read(session) }
+        main.post {
+            if (screenOf(session)?.native == true && root.isAttachedToWindow) {
+                if (root.holdsPage()) TelevisionPagePointer.attach(root)
+                else prepareTelevisionSettings(root)
+            }
+            read(session)
+        }
     }
 
     /** A window of [owner]'s extension with no screen of its open, once added. */
@@ -336,10 +342,11 @@ internal class AndroidUiHost(
         screen.native = true
         screen.fitNativePageInsets = true
         presentation.restore(params)
-        fitVerificationInsets(params)
+        fitVerificationInsets(root, params)
         root.importantForAccessibility = accessibility
         try {
             root.context.getSystemService(WindowManager::class.java).updateViewLayout(root, params)
+            TelevisionPagePointer.attach(root)
         } catch (error: RuntimeException) {
             screen.native = false
             screen.fitNativePageInsets = false
@@ -348,14 +355,18 @@ internal class AndroidUiHost(
         }
     }
 
-    private fun fitVerificationInsets(params: WindowManager.LayoutParams) {
-        params.flags = params.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
+    private fun fitVerificationInsets(root: View, params: WindowManager.LayoutParams) {
+        if (root.isTelevisionWindow() && params.width != ViewGroup.LayoutParams.MATCH_PARENT) {
+            val displayWidth = root.resources.displayMetrics.widthPixels
+            params.width = (displayWidth * .82f).toInt()
+        }
+        val overlayFlags = WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_FULLSCREEN
+        params.flags = params.flags and overlayFlags.inv()
         if (Build.VERSION.SDK_INT >= 30) {
             params.setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             params.setFitInsetsSides(WindowInsets.Side.all())
-            params.setFitInsetsIgnoringVisibility(false)
-        } else {
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
+            params.setFitInsetsIgnoringVisibility(true)
         }
         if (Build.VERSION.SDK_INT >= 28) {
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
@@ -449,7 +460,7 @@ internal class AndroidUiHost(
         captured.firstOrNull { it.root === root }?.let { window ->
             val screen = screenOf(window.session)
             if (screen?.native != true) Hiding.hide(params)
-            if (screen?.fitNativePageInsets == true) fitVerificationInsets(params)
+            if (screen?.fitNativePageInsets == true) fitVerificationInsets(root, params)
             window.params = params
             return
         }

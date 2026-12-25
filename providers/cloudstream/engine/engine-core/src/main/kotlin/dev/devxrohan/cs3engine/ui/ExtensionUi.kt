@@ -194,9 +194,6 @@ class ExtensionUi(
         }
     }
 
-    fun canOpenBrowser(plugin: File): Boolean =
-        personWaiting(plugin) || (browserCalls[plugin.absolutePath] ?: 0) > 0
-
     override fun sort(plugin: File, holdsPage: Boolean, unseen: Boolean): Sorting {
         // One screen at a time: with another open, the window is the background's. So is one its extension made
         // invisible, the person waiting or not: Faselhd's link resolver and MyCima's cookie fetch show their scraper

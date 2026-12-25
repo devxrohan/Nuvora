@@ -41,13 +41,6 @@ class ProviderEngine private constructor(private val context: Context) {
             }
         }
         HostHooks.event = { event -> eventFlow.tryEmit(event) }
-        HostHooks.openBrowser = open@{ url, caller ->
-            val current = engine ?: return@open
-            val plugin = current.pluginFileIn(caller) ?: return@open
-            if (current.mayOpenForegroundBrowser(plugin)) {
-                current.notice("manualBrowser", plugin, mapOf("url" to url))
-            }
-        }
         HostHooks.browserAgent = { browserAgent(context) }
     }
 
