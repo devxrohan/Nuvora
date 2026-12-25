@@ -18,12 +18,31 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 
-private const val TranslationIssueUrl =
-    "https://github.com/devxrohan/Nuvora/issues/new?template=translation.yml"
+private const val TranslationTemplateChooserUrl =
+    "https://github.com/devxrohan/Nuvora/issues/new/choose"
+
+private val translationIssue = Uri.parse("https://github.com/devxrohan/Nuvora/issues/new")
+    .buildUpon()
+    .appendQueryParameter("title", "[Translation] ")
+    .appendQueryParameter("body", """
+        ### Language and region
+
+        ### Screen or setting
+
+        ### Current wording
+
+        ### Suggested wording and explanation
+
+        ### App version, device and screenshot (optional)
+    """.trimIndent())
+    .build()
 
 internal fun openTranslationIssue(context: Context): Boolean =
     try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TranslationIssueUrl)))
+        val browser = Intent(Intent.ACTION_VIEW, translationIssue).apply {
+            selector = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        }
+        context.startActivity(browser)
         true
     } catch (_: ActivityNotFoundException) {
         false
@@ -41,7 +60,7 @@ internal fun TranslationHelpDialog(close: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(appStringResource(R.string.community_open_link_other_device))
-                SelectionContainer { Text(TranslationIssueUrl) }
+                SelectionContainer { Text(TranslationTemplateChooserUrl) }
             }
         },
         confirmButton = {
