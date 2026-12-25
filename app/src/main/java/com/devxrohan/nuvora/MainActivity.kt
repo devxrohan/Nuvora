@@ -1333,11 +1333,15 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     BackHandler(page != homePage && !subpage && !(page == Destination.Search && searchFromHome)) {
         page = homePage
     }
-    val tvDetailsOpen = television &&
-        (selected != null || providerTitle != null || addonTitle != null)
-    BoxWithConstraints(Modifier.fillMaxSize().drawWithContent {
-        if (tvDetailsOpen) drawRect(Color.Black) else drawContent()
-    }.then(if (television) Modifier.padding(LocalTvOverscan.current) else Modifier)) {
+    val waitingWindow by providers.extensionScreens.waiting.collectAsState()
+    val browserWindow by providers.manualExtensionPage.collectAsState()
+    val providerWindowOpen = waitingWindow != null || browserWindow != null
+    LaunchedEffect(providerWindowOpen) {
+        if (providerWindowOpen) sourcePickerOpen = false
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().then(
+        if (television) Modifier.padding(LocalTvOverscan.current) else Modifier
+    )) {
         val wide = television || maxWidth >= tabletLayoutWidth
         val pick: (Destination) -> Unit = {
             if (it == Destination.Search) searchFocusRequest++
@@ -1350,9 +1354,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             val sheetState = key(sourcePickerSession) {
                 rememberModalBottomSheetState(skipPartiallyExpanded = true)
             }
-            HomeSourcePicker(sourcePickerOpen, { open ->
-                if (open && !sourcePickerOpen) sourcePickerSession++
-                sourcePickerOpen = open
+            HomeSourcePicker(sourcePickerOpen && !providerWindowOpen, { open ->
+                if (open && !providerWindowOpen && !sourcePickerOpen) sourcePickerSession++
+                sourcePickerOpen = open && !providerWindowOpen
             }, sheetState) { mode ->
                 sourcePickerOpen = false
                 repository.setCatalogPreviewHome(mode)
@@ -1512,6 +1516,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                         LocalPreviewCatalogPicker provides openPreviewCatalog.takeIf { previewEnabled },
                         LocalPreviewProviderHome provides returnToProviders.takeIf { previewEnabled },
                         LocalHomeSourcePicker provides sourcePicker,
+                        LocalProviderWindowOpen provides providerWindowOpen,
                         LocalHomeCatalogName provides homeCatalogName,
                         LocalCatalogContinueWatching provides continueWatching,
                         LocalContinueWatchingCover provides settings.continueWatchingCover,

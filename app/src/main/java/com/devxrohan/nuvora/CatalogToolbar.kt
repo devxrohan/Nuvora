@@ -166,9 +166,11 @@ internal fun CatalogSelector(label: String, open: () -> Unit) {
 internal fun ExploreCatalogSelector(
     mode: ExploreMode, pick: (ExploreMode) -> Unit, catalogName: String? = null, filters: (@Composable () -> Unit)? = null,
 ) {
-    var choosing by remember { mutableStateOf(false) }
+    val providerWindowOpen = LocalProviderWindowOpen.current
+    var choosing by remember(providerWindowOpen) { mutableStateOf(false) }
     val sourcePicker = LocalHomeSourcePicker.current
     fun setChoosing(open: Boolean) {
+        if (open && providerWindowOpen) return
         if (sourcePicker != null) sourcePicker.setOpen(open) else choosing = open
     }
     val homeCatalogName = LocalHomeCatalogName.current

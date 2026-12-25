@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +77,14 @@ internal fun AiStudioScreen(
     val list = rememberLazyListState()
     val editFocus = remember { FocusRequester() }
     val remote = usesTelevisionLayout()
+    var editingOnTv by remember(mode) { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(editingOnTv) {
+        if (editingOnTv) {
+            withFrameNanos { }
+            keyboard?.show()
+        }
+    }
     var editingRequest by rememberSaveable { mutableStateOf(draft == null && initialShelfId == null) }
 
     LaunchedEffect(editingRequest, selected?.id) {
@@ -132,7 +142,10 @@ internal fun AiStudioScreen(
                         )
                         if (mode == StudioMode.Genre) StudioGenres(genre, { genre = it })
                         if (hasInput) OutlinedTextField(input, changeInput,
-                            modifier = Modifier.fillMaxWidth().tvFocusHighlight(MaterialTheme.shapes.medium).remoteTextField(),
+                            readOnly = remote && !editingOnTv,
+                            modifier = Modifier.fillMaxWidth().tvFocusHighlight(MaterialTheme.shapes.large, verticalInset = 8.dp)
+                                .onFocusChanged { if (!it.isFocused) editingOnTv = false }
+                                .remoteTextField(startEditing = { editingOnTv = true }),
                             keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !remote),
                             label = { Text(when (mode) {
                                 StudioMode.Person -> appStringResource(R.string.ui_extra_full_name)

@@ -94,7 +94,7 @@ android {
         debug {
             buildConfigField("String", "CATALOG_PREVIEW", "\"$catalogPreview\"")
             if (catalogPreview.isNotEmpty()) versionNameSuffix = "-$catalogPreview"
-            if (!signedUpdateTest) applicationIdSuffix = ".kotlin"
+            if (!signedUpdateTest) applicationIdSuffix = if (diagnosticFlag("NUVORA_FEATURES_SANDBOX").get()) ".features" else ".kotlin"
             buildConfigField("boolean", "UPDATE_PREVIEW", debugUpdateVersion.isPresent.toString())
             buildConfigField("boolean", "UPDATE_INSTALL_ENABLED", signedUpdateTest.toString())
             isMinifyEnabled = diagnosticFlag("NUVORA_MINIFIED_DEBUG").get()

@@ -23,7 +23,8 @@ internal fun isTmdbReadToken(key: String): Boolean = key.startsWith("eyJ") && ke
 
 @Composable
 internal fun TmdbKeyDialog(initialKey: String, catalog: TmdbService, close: () -> Unit, save: (String) -> Unit) {
-    var input by remember { mutableStateOf(initialKey) }
+    var input by remember(initialKey) { mutableStateOf(initialKey) }
+    var visible by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -45,11 +46,12 @@ internal fun TmdbKeyDialog(initialKey: String, catalog: TmdbService, close: () -
                         .onFocusChanged { if (!it.isFocused) editing = false }
                         .remoteTextField(startEditing = { editing = true }),
                     label = { Text(appStringResource(R.string.app_text_api_key)) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = { CredentialVisibility(visible) { visible = !visible } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, showKeyboardOnFocus = !remote),
                     isError = error != null,
                 )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(appTranslatedText(it), color = MaterialTheme.colorScheme.error) }
                 if (checking) LinearProgressIndicator()
             }
         },
@@ -74,8 +76,8 @@ internal fun TmdbKeyDialog(initialKey: String, catalog: TmdbService, close: () -
                         }
                     }
                 }
-            }) { Text(appStringResource(R.string.nuvora_save)) }
+            }) { ActionLabel(appStringResource(R.string.nuvora_save)) }
         },
-        dismissButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_cancel)) } },
+        dismissButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
     )
 }

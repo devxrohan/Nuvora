@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 
 internal val LocalPreviewCatalogPicker = compositionLocalOf<((ExploreMode) -> Unit)?> { null }
 internal val LocalPreviewProviderHome = compositionLocalOf<(() -> Unit)?> { null }
+internal val LocalProviderWindowOpen = compositionLocalOf { false }
 internal val LocalHomeSourcePicker = compositionLocalOf<HomeSourcePicker?> { null }
 internal val LocalHomeCatalogName = compositionLocalOf { "TMDB" }
 internal val LocalCatalogContinueWatching = compositionLocalOf<(@Composable () -> Unit)?> { null }
@@ -49,7 +50,7 @@ internal fun HomeSourceTabs(
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.forEach { (mode, name) ->
-            CatalogChoiceChip(mode == selected, { select(mode) }, label = { Text(name, Modifier.widthIn(max = 112.dp), maxLines = 1,
+            CatalogChoiceChip(mode == selected, { select(mode) }, label = { ActionLabel(name, Modifier.widthIn(max = 112.dp), maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 modifier = Modifier
                     .then(if (mode == selected) Modifier.focusRequester(focus) else Modifier)
@@ -72,9 +73,9 @@ internal fun PreviewCatalogChips(
 ) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (providers != null) CatalogChoiceChip(selected == null, providers, label = { Text("Providers") })
+        if (providers != null) CatalogChoiceChip(selected == null, providers, label = { ActionLabel(appTranslatedText("Providers")) })
         previewCatalogs.forEach { (mode, title) ->
-            CatalogChoiceChip(selected == mode, { pick(mode) }, label = { Text(title) })
+            CatalogChoiceChip(selected == mode, { pick(mode) }, label = { ActionLabel(title) })
         }
     }
 }
@@ -84,12 +85,12 @@ internal fun PreviewCatalogChips(
 internal fun PreviewCatalogButton(pick: (ExploreMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.tvIconFocus()) {
-        Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_nav_explore), "Catalogs")
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_nav_explore), appStringResource(R.string.ui_label_d99c226d02cb))
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text("Catalogs") },
+        title = { Text(appTranslatedText("Catalogs")) },
         text = { PreviewCatalogChips { mode -> open = false; pick(mode) } },
-        confirmButton = { DialogActionButton({ open = false }) { Text(appStringResource(R.string.nuvora_close)) } },
+        confirmButton = { DialogActionButton({ open = false }) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
     )
 }

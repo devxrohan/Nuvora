@@ -25,22 +25,22 @@ internal class UpdateNotifications(context: Context) {
     fun appAvailable(release: GithubRelease): Boolean {
         val identifier = release.page.toString()
         if (preferences.getString("notified_release", null) == identifier) return true
-        val body = release.notes.trim().take(3500).ifBlank { app.getString(R.string.update_open_notification) }
-        return post("app", app.getString(R.string.update_available_title, release.tag),
+        val body = release.notes.trim().take(3500).ifBlank { app.localizedAppResources().getString(R.string.update_open_notification) }
+        return post("app", app.localizedAppResources().getString(R.string.update_available_title, release.tag),
             body, OPEN_APP_UPDATES).also { posted ->
             if (posted) preferences.edit().putString("notified_release", identifier).apply()
         }
     }
 
     fun extensionsUpdated(names: List<String>): Boolean =
-        post("extensions", app.getString(R.string.update_extensions_title),
+        post("extensions", app.localizedAppResources().getString(R.string.update_extensions_title),
             names.distinct().joinToString(separator = "\n").take(3500), OPEN_EXTENSION_UPDATES)
 
     private fun post(tag: String, title: String, body: String, action: String): Boolean {
         if (!manager.areNotificationsEnabled() || Build.VERSION.SDK_INT >= 33 &&
             app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         manager.createNotificationChannel(NotificationChannel(
-            tag + "_updates", app.getString(if (tag == "app") R.string.ui_pref_category_app_updates else R.string.update_extensions_title),
+            tag + "_updates", app.localizedAppResources().getString(if (tag == "app") R.string.ui_pref_category_app_updates else R.string.update_extensions_title),
             NotificationManager.IMPORTANCE_DEFAULT,
         ))
         val channel = tag + "_updates"

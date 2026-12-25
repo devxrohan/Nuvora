@@ -70,13 +70,21 @@ internal fun AppUpdateDialog(
             operationError = R.string.update_browser_unavailable
         }
     }
-    val installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    val installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        AppUpdateInstaller.markInstallFinished()
+    }
     fun install(file: File) {
         operationError = null
         needsPermission = false
+        if (!file.isFile) {
+            apk = null
+            operationError = R.string.update_download_failed
+            return
+        }
         if (television) {
             if (installing) return
             installing = true
+            AppUpdateInstaller.markInstallStarted()
             scope.launch {
                 try {
                     when (val status = AppUpdateInstaller.installOnTelevision(context, file, context::startActivity)) {
@@ -95,14 +103,17 @@ internal fun AppUpdateDialog(
                     operationError = R.string.update_installer_unavailable
                     openBrowser()
                 } finally {
+                    AppUpdateInstaller.markInstallFinished()
                     installing = false
                 }
             }
             return
         }
         try {
+            AppUpdateInstaller.markInstallStarted()
             installer.launch(AppUpdateInstaller.installIntent(context, file))
         } catch (failure: Exception) {
+            AppUpdateInstaller.markInstallFinished()
             AppLogger.warn("Couldn't open the update installer", failure)
             operationError = R.string.update_installer_unavailable
         }
@@ -205,23 +216,23 @@ internal fun AppUpdateDialog(
             when {
                 offerBrowser && asset != null -> DialogActionButton(onClick = ::openBrowser,
                     modifier = Modifier.focusRequester(primaryFocus)) {
-                    Text(appStringResource(R.string.update_download_in_browser))
+                    ActionLabel(appStringResource(R.string.update_download_in_browser))
                 }
                 apk != null -> DialogActionButton(enabled = !installing, onClick = { apk?.let(::requestInstall) },
                     modifier = Modifier.focusRequester(primaryFocus)) {
-                    Text(appStringResource(if (needsPermission) R.string.update_allow_install else R.string.update_install))
+                    ActionLabel(appStringResource(if (needsPermission) R.string.update_allow_install else R.string.update_install))
                 }
                 release != null && asset != null -> DialogActionButton(enabled = !downloading, onClick = {
                     requestInstall(null)
-                }, modifier = Modifier.focusRequester(primaryFocus)) { Text(appStringResource(R.string.update_download)) }
+                }, modifier = Modifier.focusRequester(primaryFocus)) { ActionLabel(appStringResource(R.string.update_download)) }
                 result is AppUpdateState.Failed || result == AppUpdateState.NoRelease ->
-                    DialogActionButton(onClick = { attempt++ }, modifier = Modifier.focusRequester(primaryFocus)) { Text(appStringResource(R.string.setup_retry)) }
+                    DialogActionButton(onClick = { attempt++ }, modifier = Modifier.focusRequester(primaryFocus)) { ActionLabel(appStringResource(R.string.setup_retry)) }
                 else -> Unit
             }
         },
         dismissButton = {
             DialogActionButton(onClick = close, modifier = Modifier.focusRequester(dismissFocus)) {
-                Text(appStringResource(if (remindLater && release != null) R.string.update_later else R.string.nuvora_close))
+                ActionLabel(appStringResource(if (remindLater && release != null) R.string.update_later else R.string.nuvora_close))
             }
         },
     )

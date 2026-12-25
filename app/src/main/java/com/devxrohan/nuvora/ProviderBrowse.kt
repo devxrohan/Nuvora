@@ -100,9 +100,11 @@ internal fun ProviderBrowseScreen(
     val firstMatchFocus = remember { FocusRequester() }
     var moveToResults by remember { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(if (search) null else store.homeProviderKey()) }
-    var choosing by remember { mutableStateOf(false) }
+    val providerWindowOpen = LocalProviderWindowOpen.current
+    var choosing by remember(providerWindowOpen) { mutableStateOf(false) }
     val sourcePicker = LocalHomeSourcePicker.current.takeUnless { search }
     fun setChoosing(open: Boolean) {
+        if (open && providerWindowOpen) return
         if (sourcePicker != null) sourcePicker.setOpen(open) else choosing = open
     }
     var filtersOpen by remember { mutableStateOf(false) }

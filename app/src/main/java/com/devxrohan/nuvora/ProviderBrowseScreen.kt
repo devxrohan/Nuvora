@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
@@ -263,11 +266,25 @@ internal fun ProviderDetailDialog(
             }
             val issue = error
             if (issue != null) item(key = "issue") {
-                Text(appTranslatedText(issue), color = MaterialTheme.colorScheme.error)
-                if (current == null || sourceToken != null) TextButton(onClick = {
-                    error = null
-                    if (sourceToken != null) sourceRevision++ else revision++
-                }, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.setup_retry)) }
+                val navigation = LocalTelevisionDetailFocus.current
+                Column(Modifier.padding(horizontal = inset)) {
+                    Text(appTranslatedText(issue), color = MaterialTheme.colorScheme.error)
+                    if (current == null || sourceToken != null) {
+                        val retryFocus = remember { FocusRequester() }
+                        DisposableEffect(navigation, retryFocus) {
+                            navigation?.retry = retryFocus
+                            onDispose { if (navigation?.retry === retryFocus) navigation.retry = null }
+                        }
+                        TextButton(onClick = {
+                            error = null
+                            if (sourceToken != null) sourceRevision++ else revision++
+                        }, modifier = Modifier.focusRequester(retryFocus)
+                            .focusProperties { navigation?.back?.let { up = it } }
+                            .tvFocusHighlight(verticalInset = 4.dp)) {
+                            ActionLabel(appStringResource(R.string.setup_retry))
+                        }
+                    }
+                }
             }
             if (current == null) {
                 if (issue == null) item(key = "loading-details") { DetailMetadataPlaceholder() }

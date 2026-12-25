@@ -30,6 +30,7 @@ internal enum class ResizeMode(val label: String, val vlcFit: String) {
     Fit("Fit", "contain"),
     Zoom("Zoom", "cover"),
     Stretch("Stretch", "fill"),
+    ForceZoom("Force zoom", "force_zoom"),
 }
 
 internal enum class DecoderMode(val label: String) {
@@ -46,6 +47,9 @@ internal data class SettingsState(
     val providerLanguages: Set<String> = emptySet(),
     val setupMediaFilters: Set<CatalogSearchFilter> = emptySet(),
     val titlePosition: CatalogTitlePlacement = CatalogTitlePlacement.Below,
+    val homeCards: HomeCardPreferences = HomeCardPreferences(),
+    val showCatalogQuality: Boolean = true,
+    val floatingNavigation: Boolean? = null,
     val recordHistory: Boolean = true,
     val episodesOldestFirst: Boolean = true,
     val playbackDiagnostics: Boolean = false,
@@ -96,6 +100,15 @@ internal data class SettingsState(
     val exploreMode: ExploreMode = ExploreMode.movies,
     val catalogHomeSource: String = "tmdb",
     val hiddenHomeCatalogs: Set<String> = emptySet(),
+    val homeRowOrder: List<String> = emptyList(),
+    val extraHomeRows: Set<String> = emptySet(),
+    val hiddenHomeRows: Set<String> = emptySet(),
+    val personalizedHome: Boolean = true,
+    val matchFrameRate: Boolean = false,
+    val rewindSubtitles: Boolean = false,
+    val smartDownloads: Boolean = false,
+    val continueWatchingCover: Boolean = false,
+    val autoSubtitleSync: Boolean = false,
     val animeTitleLanguage: AnimeTitleLanguage = AnimeTitleLanguage.english,
 ) {
     val tmdbKey: String
@@ -125,6 +138,9 @@ internal class SettingsRepository(context: Context) {
     fun setSetupMediaFilters(filters: Set<CatalogSearchFilter>) = edit {
         putStringSet("setup_media_filters", filters.map(CatalogSearchFilter::name).toSet())
     }
+    fun setHomeCards(value: HomeCardPreferences) = edit { putString("home_card_layout", value.json().toString()) }
+    fun setShowCatalogQuality(value: Boolean) = edit { putBoolean("show_catalog_quality", value) }
+    fun setFloatingNavigation(value: Boolean) = edit { putBoolean("floating_navigation", value) }
     fun setTitlePosition(position: CatalogTitlePlacement) = edit { putString("title_position", position.id) }
     fun setStartScreen(value: StartScreen) = edit { putString("default_home_screen", value.route) }
     fun setTelevisionFullscreen(enabled: Boolean) = edit { putBoolean("tv_fullscreen", enabled) }
@@ -197,6 +213,23 @@ internal class SettingsRepository(context: Context) {
             if (state.value.catalogHomeSource == id) putString("catalog_home_source", "tmdb")
         }
     }
+    fun setExtraHomeRows(rows: Set<String>) = edit { putStringSet("extra_home_rows", rows) }
+    fun saveHomeCustomization(order: List<String>, hidden: Set<String>, pinned: Set<String>, cards: HomeCardPreferences) = edit {
+        putString("home_row_order", order.joinToString(","))
+        putStringSet("hidden_home_rows", hidden)
+        putStringSet("extra_home_rows", pinned)
+        putString("home_card_layout", cards.json().toString())
+    }
+    fun setHomeRows(order: List<String>, hidden: Set<String>) = edit {
+        putString("home_row_order", order.joinToString(","))
+        putStringSet("hidden_home_rows", hidden)
+    }
+    fun setPersonalizedHome(value: Boolean) = edit { putBoolean("personalized_home", value) }
+    fun setMatchFrameRate(value: Boolean) = edit { putBoolean("match_frame_rate", value) }
+    fun setRewindSubtitles(value: Boolean) = edit { putBoolean("rewind_subtitles", value) }
+    fun setSmartDownloads(value: Boolean) = edit { putBoolean("smart_downloads", value) }
+    fun setContinueWatchingCover(value: Boolean) = edit { putBoolean("continue_watching_cover", value) }
+    fun setAutoSubtitleSync(value: Boolean) = edit { putBoolean("auto_subtitle_sync", value) }
     fun setExploreMode(value: ExploreMode) = edit { putString("explore_mode_type", value.name) }
     fun usesCatalogPreviewHome(): Boolean = preferences.getBoolean("catalog_preview_home", false)
     fun setCatalogPreviewHome(mode: ExploreMode?) = edit {
@@ -245,6 +278,9 @@ internal class SettingsRepository(context: Context) {
             .mapNotNull { name -> MediaKind.entries.firstOrNull { it.name == name } }
             .map { kind -> CatalogSearchFilter.entries.first { it != CatalogSearchFilter.All && it.accepts(kind) } }
             .toSet(),
+        homeCards = readHomeCardPreferences(preferences.getString("home_card_layout", null)),
+        showCatalogQuality = preferences.getBoolean("show_catalog_quality", true),
+        floatingNavigation = if (preferences.contains("floating_navigation")) preferences.getBoolean("floating_navigation", false) else null,
         titlePosition = CatalogTitlePlacement.entries.firstOrNull { it.id == preferences.getString("title_position", null) }
             ?: CatalogTitlePlacement.Below,
         recordHistory = preferences.getBoolean("watch_history_enabled", true),
@@ -302,6 +338,15 @@ internal class SettingsRepository(context: Context) {
         exploreLanguage = preferences.getString("explore_language", "en-US") ?: "en-US",
         catalogHomeSource = preferences.getString("catalog_home_source", "tmdb").takeUnless { it == "nuvio" } ?: "tmdb",
         hiddenHomeCatalogs = preferences.getStringSet("hidden_home_catalogs", null).orEmpty(),
+        homeRowOrder = preferences.getString("home_row_order", "").orEmpty().split(",").filter(String::isNotBlank),
+        extraHomeRows = preferences.getStringSet("extra_home_rows", null).orEmpty(),
+        hiddenHomeRows = preferences.getStringSet("hidden_home_rows", null).orEmpty(),
+        personalizedHome = preferences.getBoolean("personalized_home", true),
+        matchFrameRate = preferences.getBoolean("match_frame_rate", false),
+        rewindSubtitles = preferences.getBoolean("rewind_subtitles", false),
+        smartDownloads = preferences.getBoolean("smart_downloads", false),
+        continueWatchingCover = preferences.getBoolean("continue_watching_cover", false),
+        autoSubtitleSync = preferences.getBoolean("auto_subtitle_sync", false),
         exploreMode = ExploreMode.entries.firstOrNull { it.name == preferences.getString("explore_mode_type", null) }
             ?: if (preferences.getBoolean("explore_mode_is_anime", false)) ExploreMode.anime else ExploreMode.movies,
         animeTitleLanguage = AnimeTitleLanguage.entries.firstOrNull { it.name == preferences.getString("anime_title_language", null) }

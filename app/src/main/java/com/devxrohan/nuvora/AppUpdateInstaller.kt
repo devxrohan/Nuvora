@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,11 +35,62 @@ import java.util.zip.ZipFile
 
 class UpdateFileProvider : FileProvider()
 
+class AppUpdateCleanupReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try { AppUpdateInstaller.cleanupInstalledUpdates(context.applicationContext) }
+            finally { pending.finish() }
+        }
+    }
+}
+
 internal class UpdateApkException(val messageResource: Int, reason: String) : IOException(reason)
 
 internal object AppUpdateInstaller {
     private const val maxBytes = 512L * 1024 * 1024
     private val downloads = Mutex()
+    @Volatile private var installStarted: Long? = null
+
+    private fun updateFolder(context: Context) = File(context.cacheDir, "app-updates")
+
+    fun markInstallStarted() { installStarted = SystemClock.elapsedRealtime() }
+    fun markInstallFinished() { installStarted = null }
+
+    suspend fun cachedUpdateBytes(context: Context): Long = withContext(Dispatchers.IO) {
+        updateFolder(context).listFiles().orEmpty().filter { it.isFile && it.extension == "apk" }.sumOf(File::length)
+    }
+
+    suspend fun deleteCachedUpdate(context: Context): Boolean = withContext(Dispatchers.IO) {
+        if (!downloads.tryLock()) return@withContext false
+        try {
+            if (installStarted?.let { SystemClock.elapsedRealtime() - it < 300_000L } == true) return@withContext false
+            val files = updateFolder(context).listFiles().orEmpty().filter { it.isFile && it.extension == "apk" }
+            files.map(File::delete).all { it }
+        } finally {
+            downloads.unlock()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    suspend fun cleanupInstalledUpdates(context: Context) = withContext(Dispatchers.IO) {
+        downloads.withLock {
+            val files = updateFolder(context).listFiles().orEmpty().filter { it.isFile && it.extension == "apk" }
+            if (files.isEmpty()) return@withLock
+            val manager = context.packageManager
+            val installed = runCatching { manager.getPackageInfo(context.packageName, 0) }.getOrNull() ?: return@withLock
+            val installedCode = PackageInfoCompat.getLongVersionCode(installed)
+            for (file in files) {
+                val archive = runCatching { manager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
+                val alreadyInstalled = archive != null && archive.packageName == context.packageName &&
+                    PackageInfoCompat.getLongVersionCode(archive) <= installedCode
+                val stagedAndStale = file.name.startsWith("update-") &&
+                    System.currentTimeMillis() - file.lastModified() > TimeUnit.DAYS.toMillis(1)
+                if (alreadyInstalled || stagedAndStale) file.delete()
+            }
+        }
+    }
     private val client by lazy {
         AppNetwork.builder().followSslRedirects(false)
             .readTimeout(30, TimeUnit.SECONDS).callTimeout(10, TimeUnit.MINUTES).build()
@@ -79,7 +132,7 @@ internal object AppUpdateInstaller {
         onProgress: (Float) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         downloads.withLock {
-            val folder = File(context.cacheDir, "app-updates")
+            val folder = updateFolder(context)
             if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Couldn't open update storage")
             val apk = File(folder, "nuvora-${release.tag}.apk")
             if (apk.isFile && validationError(context, apk, release, asset) == null) return@withLock apk
@@ -184,6 +237,9 @@ internal object AppUpdateInstaller {
             val status = withTimeoutOrNull(180_000L) { result.await() }
                 ?: return PackageInstaller.STATUS_FAILURE
             sessionId = null
+            if (status == PackageInstaller.STATUS_SUCCESS) withContext(Dispatchers.IO) {
+                downloads.withLock { apk.delete() }
+            }
             return status
         } finally {
             try {

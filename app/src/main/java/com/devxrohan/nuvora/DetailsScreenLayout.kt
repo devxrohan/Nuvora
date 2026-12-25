@@ -58,6 +58,7 @@ internal class TelevisionDetailFocus {
     var playEntryApplied = false
     var fallbackEntryApplied = false
     var play by mutableStateOf<FocusRequester?>(null)
+    var retry by mutableStateOf<FocusRequester?>(null)
     var actionsFocused by mutableStateOf(false)
     var restoreEpisode by mutableStateOf<String?>(null)
     var rememberEpisode: (String) -> Unit = {}
@@ -230,7 +231,7 @@ private fun TelevisionDetailHero(
         if (navigation != null && close != null) {
             IconButton(onClick = close, modifier = Modifier.align(Alignment.TopStart)
                 .padding(LocalTvOverscan.current).padding(start = 24.dp, top = 10.dp)
-                .focusRequester(navigation.back).focusProperties { navigation.play?.let { down = it } }.tvIconFocus(),
+                .focusRequester(navigation.back).focusProperties { (navigation.play ?: navigation.retry)?.let { down = it } }.tvIconFocus(),
                 colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = .45f),
                     contentColor = Color.White)) {
                 Icon(painterResource(R.drawable.ic_action_back), appStringResource(R.string.setup_previous))

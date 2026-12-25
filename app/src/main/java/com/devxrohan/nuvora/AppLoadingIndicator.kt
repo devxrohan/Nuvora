@@ -51,7 +51,7 @@ internal fun LoadingDialog(title: String, message: String, onCancel: () -> Unit)
             }
         },
         confirmButton = {
-            DialogActionButton(onClick = onCancel, modifier = Modifier.focusRequester(focus)) { Text(appStringResource(R.string.nuvora_cancel)) }
+            DialogActionButton(onClick = onCancel, modifier = Modifier.focusRequester(focus)) { ActionLabel(appStringResource(R.string.nuvora_cancel)) }
             LaunchedEffect(television) {
                 if (television) focus.requestFocus()
             }

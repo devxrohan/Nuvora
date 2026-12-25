@@ -31,6 +31,6 @@ internal fun AppWarningsDialog(close: () -> Unit) {
                 }
             }
         },
-        confirmButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_close)) } },
+        confirmButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
     )
 }

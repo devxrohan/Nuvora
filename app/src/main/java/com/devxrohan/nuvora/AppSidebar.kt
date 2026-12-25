@@ -28,16 +28,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun AppSidebar(destinations: List<Destination>, selected: Destination, railFocus: FocusRequester, enterContent: () -> Boolean, open: (Destination) -> Unit) {
+internal fun AppSidebar(destinations: List<Destination>, selected: Destination, railFocus: FocusRequester, floating: Boolean, enterContent: () -> Boolean, open: (Destination) -> Unit) {
     if (destinations.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
     val active = if (selected in destinations) selected else destinations.first()
     val railWidth = televisionBrowseMetrics().railWidth
 
-    Box(Modifier.width(railWidth).fillMaxHeight().background(colors.surfaceContainer)) {
+    val background = if (floating) Modifier else Modifier.background(colors.surfaceContainer)
+    Box(Modifier.width(railWidth).fillMaxHeight().then(background)) {
         Column(
-            Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 7.dp, vertical = 10.dp)
+            Modifier.align(Alignment.Center).fillMaxWidth()
+                .then(if (floating) Modifier.padding(horizontal = 5.dp).background(colors.surfaceContainer, RoundedCornerShape(28.dp)) else Modifier)
+                .padding(horizontal = if (floating) 2.dp else 7.dp, vertical = 10.dp)
                 .verticalScroll(rememberScrollState()).selectableGroup().focusRestorer().focusGroup(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
