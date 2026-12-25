@@ -19,6 +19,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.graphics.drawable.toBitmap
@@ -42,7 +46,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun onboardingBackground(): Brush {
     val colors = MaterialTheme.colorScheme
-    return Brush.verticalGradient(listOf(colors.primaryContainer.copy(alpha = .34f), colors.background, colors.background))
+    val background = colors.background.copy(alpha = 1f)
+    val tint = colors.primaryContainer.copy(alpha = .34f).compositeOver(background)
+    return Brush.verticalGradient(listOf(tint, background, background))
 }
 
 private enum class SetupStep(@StringRes val heading: Int, @StringRes val description: Int) {
@@ -80,7 +86,13 @@ internal fun FirstRunSetup(
         }
     }
     BackHandler(index > 0 && !accountOpen) { index-- }
-    AnimatedContent(accountOpen, modifier = Modifier.fillMaxSize(), transitionSpec = {
+    val frame = Modifier.fillMaxSize().then(if (remote) Modifier
+        .graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+            clip = true
+        }
+        .background(Color.Black) else Modifier)
+    SetupTransition(accountOpen, modifier = frame, transitionSpec = {
         val direction = if (targetState) 1 else -1
         (slideInHorizontally(tween(290)) { it / 3 * direction } + fadeIn(tween(220))) togetherWith
             (slideOutHorizontally(tween(250)) { -it / 5 * direction } + fadeOut(tween(180)))
@@ -101,7 +113,7 @@ internal fun FirstRunSetup(
                             progress = { (index + 1f) / SetupStep.entries.size },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        AnimatedContent(step, modifier = Modifier.fillMaxWidth().weight(1f),
+                        SetupTransition(step, modifier = Modifier.fillMaxWidth().weight(1f),
                             transitionSpec = { fadeIn(tween(140, delayMillis = 40)) togetherWith fadeOut(tween(80)) },
                             label = "Setup step") { shownStep ->
                             val scrollState = rememberScrollState()
@@ -113,9 +125,10 @@ internal fun FirstRunSetup(
                                         if (shownStep == SetupStep.Welcome) Alignment.CenterVertically else Alignment.Top),
                                 ) {
                                     if (shownStep != SetupStep.Welcome) Text(appStringResource(shownStep.heading),
+                                        color = androidx.compose.ui.graphics.Color.White,
                                         style = MaterialTheme.typography.headlineMedium)
                                     if (shownStep.description != 0) Text(appStringResource(shownStep.description),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = .78f))
                                     when (shownStep) {
                                         SetupStep.Welcome -> SetupWelcome(notificationsEnabled, requestUpdatePermission)
                                         SetupStep.Language -> appLanguageChoices.chunked(if (remote) 2 else 1).forEach { row ->
@@ -208,7 +221,7 @@ private fun SetupFooter(back: (() -> Unit)?, skip: (() -> Unit)?, finish: Boolea
 @Composable
 private fun SetupSecondaryAction(@StringRes label: Int, modifier: Modifier, onClick: () -> Unit) {
     TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-        modifier = modifier.height(48.dp).tvFocusHighlight(verticalInset = 4.dp)) {
+        modifier = modifier.height(48.dp).tvFocusHighlight()) {
         ActionLabel(appStringResource(label))
     }
 }
@@ -232,6 +245,7 @@ private fun SetupWelcome(notificationsEnabled: Boolean, requestNotifications: ()
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Image(icon, contentDescription = null, modifier = Modifier.size(80.dp).clip(shape))
         Text(appStringResource(R.string.setup_welcome_to_nuvora), style = MaterialTheme.typography.headlineMedium,
+            color = androidx.compose.ui.graphics.Color.White,
             textAlign = TextAlign.Center)
         SetupWelcomeAction(R.string.setup_star_github, star = true) {
             open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/devxrohan/Nuvora")))
@@ -264,7 +278,7 @@ private fun SetupWelcomeAction(@StringRes label: Int, star: Boolean = false, con
                 }
                 Spacer(Modifier.width(10.dp))
             }
-            AnimatedContent(label, modifier = Modifier.weight(1f, fill = false),
+            SetupTransition(label, modifier = Modifier.weight(1f, fill = false),
                 transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(120)) }, label = "Notification confirmation") { displayedLabel ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (displayedLabel == R.string.setup_notifications_enabled) {
@@ -293,3 +307,18 @@ private fun SetupChoice(label: String, selected: Boolean, multiple: Boolean = fa
 }
 
 private val setupProviderLanguages = listOf("en", "hi", "ta", "te", "ml", "kn", "ja", "ko", "es", "fr", "ar")
+
+@Composable
+internal fun <T> SetupTransition(
+    targetState: T,
+    modifier: Modifier = Modifier,
+    transitionSpec: androidx.compose.animation.AnimatedContentTransitionScope<T>.() -> androidx.compose.animation.ContentTransform,
+    label: String,
+    content: @Composable (T) -> Unit,
+) {
+    if (usesTelevisionLayout()) {
+        Box(modifier) { key(targetState) { content(targetState) } }
+    } else {
+        AnimatedContent(targetState, modifier, transitionSpec = transitionSpec, label = label) { content(it) }
+    }
+}

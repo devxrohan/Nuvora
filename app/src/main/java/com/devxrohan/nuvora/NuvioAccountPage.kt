@@ -1,7 +1,6 @@
 package com.devxrohan.nuvora
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -160,7 +159,7 @@ internal fun NuvioAccountPage(
                                 }
                             })
                     } else ProviderBadge("Nuvio", NUVIO_SEARCH_ICON, artwork, Modifier.size(56.dp), iconPadding = 1.dp)
-                    AnimatedContent(heading, Modifier.weight(1f), transitionSpec = {
+                    SetupTransition(heading, Modifier.weight(1f), transitionSpec = {
                         fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(100))
                     }, label = "Account heading") { shown ->
                         Text(appTranslatedText(shown), style = MaterialTheme.typography.headlineSmall,
@@ -168,9 +167,9 @@ internal fun NuvioAccountPage(
                     }
                 }
                 if (!connected) Text(appTranslatedText("Bring your Continue Watching, Watchlist and installed add-ons with you."),
-                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .78f))
 
-                Surface(Modifier.fillMaxWidth().animateContentSize(tween(240)), shape = shape,
+                Surface(Modifier.fillMaxWidth().then(if (remote) Modifier else Modifier.animateContentSize(tween(240))), shape = shape,
                     color = colors.surfaceContainer, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .6f))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (connected) {
@@ -205,7 +204,7 @@ internal fun NuvioAccountPage(
                                 enabled = !busy, keyboard = KeyboardOptions(keyboardType = KeyboardType.Password),
                                 visualTransformation = PasswordVisualTransformation(),
                                 focusBelow = { (if (canSubmit) submitFocus else modeFocus).requestFocus() })
-                            AnimatedContent(creating, transitionSpec = {
+                            SetupTransition(creating, transitionSpec = {
                                 fadeIn(tween(220, delayMillis = 70)) togetherWith fadeOut(tween(100))
                             }, label = "Sign in or registration") { registering ->
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
