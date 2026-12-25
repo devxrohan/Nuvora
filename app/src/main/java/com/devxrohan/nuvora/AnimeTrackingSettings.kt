@@ -59,7 +59,7 @@ internal fun animeTrackingSettings(accounts: AnimeTrackingAccounts): @Composable
                     OutlinedTextField(client, { client = it; requireLink = false }, Modifier.remoteTextField(),
                         label = { Text(appStringResource(R.string.app_text_client_id)) }, singleLine = true)
                     if (mal) {
-                        Text("Register " + malRedirect + " as the app redirect.")
+                        Text(appStringResource(R.string.ui_extra_register_redirect, malRedirect))
                         OutlinedTextField(secret, { secret = it }, Modifier.remoteTextField(),
                             label = { Text(appStringResource(R.string.app_text_client_secret_optional)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
@@ -69,7 +69,7 @@ internal fun animeTrackingSettings(accounts: AnimeTrackingAccounts): @Composable
                         DialogActionButton(enabled = validClient, onClick = {
                             val url = aniListPinUrl(client.trim())
                             requireLink = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isFailure
-                        }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.app_text_open_anilist)) }
+                        }, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.app_text_open_anilist)) }
                         if (requireLink && validClient) SelectionContainer { Text(aniListPinUrl(client.trim())) }
                         OutlinedTextField(pin, { pin = it }, Modifier.remoteTextField(),
                             label = { Text(appStringResource(R.string.app_text_anilist_access_token)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
@@ -88,9 +88,9 @@ internal fun animeTrackingSettings(accounts: AnimeTrackingAccounts): @Composable
                         pin = ""
                         submit { accounts.connectAniList(accountClient, token) }
                     }
-                }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_next)) }
+                }, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.setup_next)) }
             },
-            dismissButton = { DialogActionButton(onClick = { editing = null; pin = ""; secret = "" }) { Text(appStringResource(R.string.nuvora_cancel)) } },
+            dismissButton = { DialogActionButton(onClick = { editing = null; pin = ""; secret = "" }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
         )
     }
     attempt?.let { current ->
@@ -108,7 +108,7 @@ internal fun animeTrackingSettings(accounts: AnimeTrackingAccounts): @Composable
     }
     return {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
+        error?.let { Text(appTranslatedText(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
         AnimeTracker.entries.forEachIndexed { index, tracker ->
             val connected = tracker in sessions
             if (index > 0) HorizontalDivider()
@@ -137,7 +137,7 @@ private fun MalSignInWebPage(attempt: MalAuthorization, dismiss: () -> Unit, acc
             Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("MyAnimeList", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = dismiss, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.nuvora_cancel)) }
+                    TextButton(onClick = dismiss, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.nuvora_cancel)) }
                 }
                 AndroidView(
                     modifier = Modifier.fillMaxWidth().weight(1f),

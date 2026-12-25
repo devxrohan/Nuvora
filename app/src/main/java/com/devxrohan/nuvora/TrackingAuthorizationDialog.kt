@@ -37,23 +37,23 @@ internal fun TrackingAuthorizationDialog(service: Tracker, code: DeviceCode, can
     }
     AlertDialog(
         onDismissRequest = cancel,
-        title = { Text("Authorize ${service.label}") },
+        title = { Text(appTranslatedFormat("Authorize %1\$s", service.label)) },
         text = {
             Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appStringResource(R.string.app_text_open_the_verification_address_on_this_device_or_another_one_th))
                 SelectionContainer { Text(code.verificationUrl) }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionFlow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SelectionContainer { Text(code.userCode, style = MaterialTheme.typography.headlineSmall) }
                     DialogActionButton(onClick = {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(ClipData.newPlainText("Verification code", code.userCode))
                         copied = clipboard != null
-                    }) { Text(if (copied) "Copied" else "Copy code") }
+                    }) { ActionLabel(if (copied) appTranslatedText("Copied") else appTranslatedText("Copy code")) }
                 }
                 if (seconds > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(if (seconds > 0) "Waiting for authorization · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-                    else "This code expired", style = MaterialTheme.typography.bodySmall)
+                Text(if (seconds > 0) appStringResource(R.string.ui_extra_waiting_authorization) + " · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+                    else appStringResource(R.string.ui_extra_code_expired), style = MaterialTheme.typography.bodySmall)
                 if (browserUnavailable) Text(appStringResource(R.string.app_text_open_the_verification_address_on_another_device),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -65,8 +65,8 @@ internal fun TrackingAuthorizationDialog(service: Tracker, code: DeviceCode, can
                 } catch (_: ActivityNotFoundException) {
                     browserUnavailable = true
                 }
-            }) { Text(appStringResource(R.string.app_text_open_browser)) }
+            }) { ActionLabel(appStringResource(R.string.app_text_open_browser)) }
         },
-        dismissButton = { DialogActionButton(onClick = cancel) { Text(appStringResource(R.string.nuvora_cancel)) } },
+        dismissButton = { DialogActionButton(onClick = cancel) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
     )
 }
