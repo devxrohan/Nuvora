@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Kamer</string>
+    <string name="party_tab_chat">Chat</string>
+    <string name="party_copy_room_code">Kamercode kopiëren</string>
+    <string name="party_empty_chat">Nog geen berichten</string>
+    <string name="home_card_size_label">Kaartgrootte · %1$s%%</string>
+</resources>

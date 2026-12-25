@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Stanza</string>
+    <string name="party_tab_chat">Chat</string>
+    <string name="party_copy_room_code">Copia il codice della stanza</string>
+    <string name="party_empty_chat">Non ci sono ancora messaggi</string>
+    <string name="home_card_size_label">Dimensione delle schede · %1$s%%</string>
+</resources>

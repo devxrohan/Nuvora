@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Otaq</string>
+    <string name="party_tab_chat">Söhbət</string>
+    <string name="party_copy_room_code">Otaq kodunu kopyala</string>
+    <string name="party_empty_chat">Hələ mesaj yoxdur</string>
+    <string name="home_card_size_label">Kartın ölçüsü · %1$s%%</string>
+</resources>

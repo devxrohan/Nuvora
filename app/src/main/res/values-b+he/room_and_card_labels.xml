@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">חדר</string>
+    <string name="party_tab_chat">צ׳אט</string>
+    <string name="party_copy_room_code">העתקת קוד החדר</string>
+    <string name="party_empty_chat">אין עדיין הודעות</string>
+    <string name="home_card_size_label">גודל הכרטיסים · %1$s%%</string>
+</resources>

@@ -35,11 +35,11 @@
     <string name="setup_media">ترجیحی میڈیا</string>
     <string name="setup_media_hint">آپ کیا دیکھنا چاہتے ہیں</string>
     <string name="setup_mobile">فون لے آؤٹ</string>
-    <string name="setup_next">اگلے</string>
-    <string name="setup_previous">پچھلا</string>
+    <string name="setup_next">آگے</string>
+    <string name="setup_previous">واپس</string>
     <string name="setup_provider_languages">ایکسٹینشن کی زبانیں</string>
     <string name="setup_provider_languages_hint">ان زبانوں میں ویڈیوز دیکھیں</string>
-    <string name="setup_skip">سیٹ اپ کو چھوڑ دیں</string>
+    <string name="setup_skip">چھوڑیں</string>
     <string name="setup_system_default">ڈیفالٹ</string>
     <string name="setup_tv">ٹی وی لے آؤٹ</string>
     <string name="nuvora_download_destination">ڈاؤن لوڈ</string>

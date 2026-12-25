@@ -37,11 +37,11 @@
     <string name="setup_media_hint">ഹോം സ്‌ക്രീനുവേണ്ടി ഇഷ്ടമുള്ള ഉള്ളടക്കം തിരഞ്ഞെടുക്കുക.</string>
     <string name="setup_mobile">മൊബൈൽ</string>
     <string name="setup_next">തുടരുക</string>
-    <string name="setup_previous">മുമ്പത്തെ</string>
+    <string name="setup_previous">തിരികെ</string>
     <string name="setup_provider_languages">ദാതാക്കളുടെ ഭാഷകൾ</string>
     <string name="setup_provider_languages_hint">ഈ ഭാഷകളിലെ വീഡിയോകൾ കാണുക</string>
     <string name="setup_retry">വീണ്ടും ശ്രമിക്കുക</string>
-    <string name="setup_skip">സജ്ജീകരണം ഒഴിവാക്കുക</string>
+    <string name="setup_skip">ഒഴിവാക്കുക</string>
     <string name="setup_system_default">സിസ്റ്റം ഡിഫോൾട്ട്</string>
     <string name="setup_tv">ടിവി</string>
     <string name="nuvora_download_destination">ഡൗൺലോഡ്സ്</string>

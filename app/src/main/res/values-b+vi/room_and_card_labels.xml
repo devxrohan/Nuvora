@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Phòng</string>
+    <string name="party_tab_chat">Trò chuyện</string>
+    <string name="party_copy_room_code">Sao chép mã phòng</string>
+    <string name="party_empty_chat">Chưa có tin nhắn</string>
+    <string name="home_card_size_label">Kích thước thẻ · %1$s%%</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Rum</string>
+    <string name="party_tab_chat">Chatt</string>
+    <string name="party_copy_room_code">Kopiera rumskoden</string>
+    <string name="party_empty_chat">Inga meddelanden ännu</string>
+    <string name="home_card_size_label">Kortstorlek · %1$s%%</string>
+</resources>

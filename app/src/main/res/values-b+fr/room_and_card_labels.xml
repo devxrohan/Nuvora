@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Salon</string>
+    <string name="party_tab_chat">Discussion</string>
+    <string name="party_copy_room_code">Copier le code du salon</string>
+    <string name="party_empty_chat">Aucun message pour le moment</string>
+    <string name="home_card_size_label">Taille des cartes · %1$s%%</string>
+</resources>

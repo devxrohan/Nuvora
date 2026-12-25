@@ -31,7 +31,7 @@
     <string name="setup_previous">Anterior</string>
     <string name="setup_provider_languages">Idiomas de la extensión</string>
     <string name="setup_provider_languages_hint">Ver videos en estos idiomas</string>
-    <string name="setup_skip">Omitir configuración</string>
+    <string name="setup_skip">Omitir</string>
     <string name="setup_system_default">Predeterminado</string>
     <string name="setup_tv">Diseño de TV</string>
     <string name="nuvora_download_destination">Descargas</string>

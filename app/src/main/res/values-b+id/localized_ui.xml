@@ -32,7 +32,7 @@
     <string name="setup_previous">Sebelumnya</string>
     <string name="setup_provider_languages">Bahasa ekstensi</string>
     <string name="setup_provider_languages_hint">Putar video di bahasa ini</string>
-    <string name="setup_skip">Lewati pengaturan</string>
+    <string name="setup_skip">Lewati</string>
     <string name="setup_tv">Tata letak TV</string>
     <string name="nuvora_download_destination">Unduhan</string>
     <string name="nuvora_extensions">Ekstensi</string>

@@ -36,11 +36,11 @@
     <string name="setup_media">المحتوى المفضل</string>
     <string name="setup_media_hint">شو بَدَك تشوف</string>
     <string name="setup_mobile">الشكل المعمول للتليفون</string>
-    <string name="setup_next">اللي بعده</string>
-    <string name="setup_previous">اللي قبله</string>
+    <string name="setup_next">متابعة</string>
+    <string name="setup_previous">رجوع</string>
     <string name="setup_provider_languages">لغات الإضافات</string>
     <string name="setup_provider_languages_hint">حضار الڤيديوات بهيدي اللغات</string>
-    <string name="setup_skip">أفّى الإعداد</string>
+    <string name="setup_skip">تخطّي</string>
     <string name="setup_system_default">الإفتراضي</string>
     <string name="setup_tv">الشكل المعمول للتلفزيون</string>
     <string name="nuvora_download_destination">التنزيلات</string>

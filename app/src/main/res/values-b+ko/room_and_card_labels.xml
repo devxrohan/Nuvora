@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">방</string>
+    <string name="party_tab_chat">채팅</string>
+    <string name="party_copy_room_code">방 코드 복사</string>
+    <string name="party_empty_chat">아직 메시지가 없습니다</string>
+    <string name="home_card_size_label">카드 크기 · %1$s%%</string>
+</resources>

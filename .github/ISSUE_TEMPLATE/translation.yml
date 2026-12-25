@@ -1,0 +1,37 @@
+name: Translation correction
+description: Report wording, spelling, or an untranslated label in your language.
+title: '[Translation]: '
+labels: []
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language and region
+      placeholder: Portuguese (Brazil)
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Screen or setting
+      placeholder: Settings > Player
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current wording
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Suggested wording and explanation
+      description: Explain how a fluent speaker would express this in context.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: App version, device and screenshot (optional)
+      description: Include whether it is Android TV or a phone.

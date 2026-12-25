@@ -37,10 +37,10 @@
     <string name="setup_media_hint">ماذا تريد ان تري</string>
     <string name="setup_mobile">واجهة الهاتف</string>
     <string name="setup_next">التالي</string>
-    <string name="setup_previous">السابق</string>
+    <string name="setup_previous">رجوع</string>
     <string name="setup_provider_languages">لغات الامتداد</string>
     <string name="setup_provider_languages_hint">شاهد الفيديوهات بهذه اللغات</string>
-    <string name="setup_skip">تخطي الإعداد</string>
+    <string name="setup_skip">تخطّي</string>
     <string name="setup_system_default">الإفتراضي</string>
     <string name="setup_tv">واجهة التلفاز</string>
     <string name="nuvora_download_destination">التنزيلات</string>

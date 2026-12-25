@@ -16,7 +16,7 @@
     <string name="setup_app_language">שפת האפליקציה</string>
     <string name="setup_auto">אוטומטי</string>
     <string name="setup_back">חזרה</string>
-    <string name="setup_done">סוים</string>
+    <string name="setup_done">סיום</string>
     <string name="setup_download">להוריד</string>
     <string name="setup_download_failed">ההורדה נכשלה</string>
     <string name="setup_downloaded">נגן טריילר</string>
@@ -30,10 +30,10 @@
     <string name="setup_media_hint">מה אתם רוצים לראות</string>
     <string name="setup_mobile">פריסת טלפון</string>
     <string name="setup_next">הבא</string>
-    <string name="setup_previous">קודם</string>
+    <string name="setup_previous">חזרה</string>
     <string name="setup_provider_languages">שפות ספק</string>
     <string name="setup_provider_languages_hint">צפה בסרטונים בשפות אלה</string>
-    <string name="setup_skip">דלג על ההגדרה</string>
+    <string name="setup_skip">דילוג</string>
     <string name="setup_system_default">ברירת מחדל</string>
     <string name="setup_tv">פריסת טלוויזיה</string>
     <string name="nuvora_download_destination">הורדות</string>

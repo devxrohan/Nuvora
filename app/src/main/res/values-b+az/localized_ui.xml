@@ -41,7 +41,7 @@
     <string name="setup_provider_languages">Təchizatçı dilləri</string>
     <string name="setup_provider_languages_hint">Videolar üçün üstünlük verdiyiniz dilləri seçin.</string>
     <string name="setup_retry">Yenidən cəhd et</string>
-    <string name="setup_skip">Quraşdırmanı ötür</string>
+    <string name="setup_skip">Keç</string>
     <string name="setup_system_default">Sistem standartı</string>
     <string name="setup_tv">TV</string>
     <string name="nuvora_download_destination">Yükləmələr</string>

@@ -30,10 +30,10 @@
     <string name="setup_media_hint">Ko jūs vēlētos skatīt</string>
     <string name="setup_mobile">Telefona izskats</string>
     <string name="setup_next">Nākamais</string>
-    <string name="setup_previous">Iepriekšējais</string>
+    <string name="setup_previous">Atpakaļ</string>
     <string name="setup_provider_languages">Papildinājuma valodas</string>
     <string name="setup_provider_languages_hint">Skatieties videoklipus šajās valodās</string>
-    <string name="setup_skip">Izlaist uzstādīšanu</string>
+    <string name="setup_skip">Izlaist</string>
     <string name="setup_system_default">Parastais</string>
     <string name="setup_tv">Televizora izskats</string>
     <string name="nuvora_download_destination">Lejupielādes</string>
