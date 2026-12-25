@@ -26,7 +26,7 @@
     <string name="setup_previous">Vorige</string>
     <string name="setup_provider_languages">Extensietalen</string>
     <string name="setup_provider_languages_hint">Bekijk video\'s in deze talen</string>
-    <string name="setup_skip">Instelling overslaan</string>
+    <string name="setup_skip">Overslaan</string>
     <string name="setup_system_default">Standaard</string>
     <string name="nuvora_extensions">Uitbreidingen</string>
     <string name="ui_action_remove_from_bookmarks">Verwijder</string>

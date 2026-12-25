@@ -23,7 +23,7 @@
     <string name="setup_app_language">యాప్ భాష</string>
     <string name="setup_auto">స్వయంచాలకం</string>
     <string name="setup_back">సెటప్‌కు తిరిగి వెళ్లండి</string>
-    <string name="setup_done">చూడటం ప్రారంభించండి</string>
+    <string name="setup_done">ముగించండి</string>
     <string name="setup_download">డౌన్‌లోడ్ చేయండి</string>
     <string name="setup_download_failed">డౌన్‌లోడ్ విఫలమైంది</string>
     <string name="setup_downloaded">పొడిగింపులు ఇన్‌స్టాల్ అయ్యాయి</string>
@@ -41,7 +41,7 @@
     <string name="setup_provider_languages">ప్రదాత భాషలు</string>
     <string name="setup_provider_languages_hint">వీడియోల కోసం మీకు ఇష్టమైన భాషలను ఎంచుకోండి.</string>
     <string name="setup_retry">మళ్లీ ప్రయత్నించండి</string>
-    <string name="setup_skip">సెటప్‌ను దాటవేయండి</string>
+    <string name="setup_skip">దాటవేయండి</string>
     <string name="setup_system_default">సిస్టమ్ డిఫాల్ట్</string>
     <string name="setup_tv">టీవీ</string>
     <string name="nuvora_download_destination">డౌన్‌లోడ్‌లు</string>

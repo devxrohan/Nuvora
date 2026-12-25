@@ -41,7 +41,7 @@
     <string name="setup_provider_languages">ਪ੍ਰਦਾਤਾ ਦੀਆਂ ਭਾਸ਼ਾਵਾਂ</string>
     <string name="setup_provider_languages_hint">ਵੀਡੀਓ ਲਈ ਪਸੰਦੀਦਾ ਭਾਸ਼ਾਵਾਂ ਚੁਣੋ।</string>
     <string name="setup_retry">ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ</string>
-    <string name="setup_skip">ਸੈੱਟਅੱਪ ਛੱਡੋ</string>
+    <string name="setup_skip">ਛੱਡੋ</string>
     <string name="setup_system_default">ਸਿਸਟਮ ਦੀ ਮੂਲ ਚੋਣ</string>
     <string name="setup_tv">ਟੀਵੀ</string>
     <string name="nuvora_download_destination">ਡਾਊਨਲੋਡ</string>

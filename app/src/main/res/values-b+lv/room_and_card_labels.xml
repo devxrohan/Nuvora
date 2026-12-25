@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Istaba</string>
+    <string name="party_tab_chat">Tērzēšana</string>
+    <string name="party_copy_room_code">Kopēt istabas kodu</string>
+    <string name="party_empty_chat">Vēl nav ziņojumu</string>
+    <string name="home_card_size_label">Kartīšu izmērs · %1$s%%</string>
+</resources>

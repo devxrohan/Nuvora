@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Raum</string>
+    <string name="party_tab_chat">Chat</string>
+    <string name="party_copy_room_code">Raumcode kopieren</string>
+    <string name="party_empty_chat">Noch keine Nachrichten</string>
+    <string name="home_card_size_label">Kartengröße · %1$s%%</string>
+</resources>

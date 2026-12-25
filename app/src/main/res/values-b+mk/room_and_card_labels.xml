@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Соба</string>
+    <string name="party_tab_chat">Разговор</string>
+    <string name="party_copy_room_code">Копирај го кодот на собата</string>
+    <string name="party_empty_chat">Сè уште нема пораки</string>
+    <string name="home_card_size_label">Големина на картичките · %1$s%%</string>
+</resources>

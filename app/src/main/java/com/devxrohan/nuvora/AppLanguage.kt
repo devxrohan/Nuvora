@@ -1,5 +1,8 @@
 package com.devxrohan.nuvora
 
+import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
 import java.util.Locale
 
 internal val appLanguageTags = listOf(
@@ -30,3 +33,15 @@ internal fun appLanguageOptions(): List<Pair<String, String>> = appLanguageTags.
     val locale = Locale.forLanguageTag(tag)
     tag to if (tag == "ar-apc") "العربية (الشامية)" else locale.getDisplayName(locale)
 }.sortedBy { it.second }
+
+internal fun Context.localizedAppResources(): android.content.res.Resources {
+    val config = resources.configuration
+    val locales = config.locales
+    val selected = getSharedPreferences("settings", Context.MODE_PRIVATE).getString("language", null)
+    val language = resolveAppLanguage(selected, (0 until locales.size()).mapNotNull { locales[it] })
+    val locale = Locale.forLanguageTag(language)
+    if (locales[0] == locale) return resources
+    return createConfigurationContext(Configuration(config).apply {
+        setLocales(LocaleList(locale))
+    }).resources
+}

@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Soba</string>
+    <string name="party_tab_chat">Chat</string>
+    <string name="party_copy_room_code">Kopiraj kôd sobe</string>
+    <string name="party_empty_chat">Još nema poruka</string>
+    <string name="home_card_size_label">Veličina kartica · %1$s%%</string>
+</resources>

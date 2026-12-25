@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">房間</string>
+    <string name="party_tab_chat">聊天</string>
+    <string name="party_copy_room_code">複製房間代碼</string>
+    <string name="party_empty_chat">目前沒有訊息</string>
+    <string name="home_card_size_label">卡片大小 · %1$s%%</string>
+</resources>

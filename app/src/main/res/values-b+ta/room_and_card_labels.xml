@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">அறை</string>
+    <string name="party_tab_chat">அரட்டை</string>
+    <string name="party_copy_room_code">அறைக் குறியீட்டை நகலெடு</string>
+    <string name="party_empty_chat">இன்னும் செய்திகள் இல்லை</string>
+    <string name="home_card_size_label">அட்டையின் அளவு · %1$s%%</string>
+</resources>

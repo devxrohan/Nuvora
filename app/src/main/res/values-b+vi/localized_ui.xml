@@ -34,7 +34,7 @@
     <string name="setup_previous">Trước đó</string>
     <string name="setup_provider_languages">Ngôn ngữ mở rộng</string>
     <string name="setup_provider_languages_hint">Xem video bằng các ngôn ngữ này</string>
-    <string name="setup_skip">Bỏ qua thiết lập lần đầu</string>
+    <string name="setup_skip">Bỏ qua</string>
     <string name="setup_system_default">Mặc định</string>
     <string name="setup_tv">Bố cục TV</string>
     <string name="nuvora_download_destination">Tải xuống</string>

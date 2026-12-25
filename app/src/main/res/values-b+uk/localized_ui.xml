@@ -39,7 +39,7 @@
     <string name="setup_previous">Назад</string>
     <string name="setup_provider_languages">Мови розширень</string>
     <string name="setup_provider_languages_hint">Переглядайте відео на цих мовах</string>
-    <string name="setup_skip">Пропустити налаштування</string>
+    <string name="setup_skip">Пропустити</string>
     <string name="setup_system_default">Типово</string>
     <string name="setup_tv">Макет телевізора</string>
     <string name="nuvora_download_destination">Завантаження</string>

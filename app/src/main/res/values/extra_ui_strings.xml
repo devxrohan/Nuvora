@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ui_extra_special_episodes">"Specials"</string>
+    <string name="ui_extra_full_name">"Full name"</string>
+    <string name="ui_extra_movie_series_title">"Movie or series title"</string>
+    <string name="ui_extra_no_downloaded_update">"No downloaded update"</string>
+    <string name="ui_extra_waiting_download">"Waiting to download"</string>
+    <string name="ui_extra_open_verify_site">"Open %1$s to complete verification"</string>
+    <string name="ui_extra_verify_complete_check">"Complete verification, then check the source again."</string>
+    <string name="ui_extra_verify_still_required">"The provider still requires verification."</string>
+    <string name="ui_extra_verify_access_denied">"Access denied. Choose another source."</string>
+    <string name="ui_extra_verify_no_media">"The source did not return playable media."</string>
+    <string name="ui_extra_verify_retry_playback">"The source responded. Retrying playback…"</string>
+    <string name="ui_extra_waiting_authorization">"Waiting for authorization"</string>
+    <string name="ui_extra_code_expired">"This code expired"</string>
+    <string name="ui_extra_director">"Director"</string>
+    <string name="ui_extra_creator">"Creator"</string>
+    <string name="ui_extra_room">"Room"</string>
+    <string name="ui_extra_watching">"watching"</string>
+    <string name="ui_extra_ai_gemini">"Use your own Gemini key. Requests use your Google project’s quota."</string>
+    <string name="ui_extra_ai_puter">"Use Gemini through your Puter account, without a Google key. Your Puter allowance and billing settings apply."</string>
+    <string name="ui_extra_register_redirect">"Register %1$s as the app redirect."</string>
+    <string name="ui_extra_voice_unavailable">"Voice input is unavailable on this device."</string>
+    <string name="ui_extra_setup_unavailable">"No app available to open setup"</string>
+    <string name="ui_extra_open_dashboard">"Open the provider dashboard in a browser."</string>
+    <string name="ui_extra_account_update_failed">"Could not update the account. Check your credentials and try again."</string>
+    <string name="ui_extra_title_match_failed">"Could not match this title to %1$s."</string>
+    <string name="ui_extra_links_load_failed">"Could not load %1$s links."</string>
+    <string name="ui_extra_verify_email">"Check your inbox to verify your email, then sign in."</string>
+    <string name="ui_extra_server_credentials">"Enter a valid server URL and access token."</string>
+    <string name="ui_extra_server_connect_failed">"Could not connect to the server."</string>
+    <string name="ui_extra_subtitle_extract_failed">"Could not download or extract subtitle."</string>
+    <string name="ui_extra_saved_episode_missing">"The saved episode is no longer listed."</string>
+    <string name="ui_extra_shorter_tmdb_key">"Paste the shorter TMDB API key (v3)."</string>
+</resources>

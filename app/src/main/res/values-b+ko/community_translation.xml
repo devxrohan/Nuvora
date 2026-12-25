@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="community_translate_nuvora">"Nuvora 번역에 참여하기"</string>
+    <string name="community_open_link_other_device">"다른 기기의 브라우저에서 이 링크를 여세요."</string>
+</resources>

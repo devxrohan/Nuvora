@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Szoba</string>
+    <string name="party_tab_chat">Csevegés</string>
+    <string name="party_copy_room_code">Szobakód másolása</string>
+    <string name="party_empty_chat">Még nincsenek üzenetek</string>
+    <string name="home_card_size_label">Kártyaméret · %1$s%%</string>
+</resources>

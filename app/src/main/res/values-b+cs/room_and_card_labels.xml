@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Místnost</string>
+    <string name="party_tab_chat">Chat</string>
+    <string name="party_copy_room_code">Zkopírovat kód místnosti</string>
+    <string name="party_empty_chat">Zatím žádné zprávy</string>
+    <string name="home_card_size_label">Velikost karet · %1$s%%</string>
+</resources>

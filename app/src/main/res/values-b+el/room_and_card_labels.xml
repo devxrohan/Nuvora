@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Δωμάτιο</string>
+    <string name="party_tab_chat">Συνομιλία</string>
+    <string name="party_copy_room_code">Αντιγραφή κωδικού δωματίου</string>
+    <string name="party_empty_chat">Δεν υπάρχουν ακόμη μηνύματα</string>
+    <string name="home_card_size_label">Μέγεθος καρτών · %1$s%%</string>
+</resources>

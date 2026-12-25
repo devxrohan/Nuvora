@@ -38,7 +38,7 @@
     <string name="setup_previous">前へ</string>
     <string name="setup_provider_languages">拡張機能の言語</string>
     <string name="setup_provider_languages_hint">これらの言語でビデオを視聴</string>
-    <string name="setup_skip">セットアップをスキップ</string>
+    <string name="setup_skip">スキップ</string>
     <string name="setup_system_default">デフォルト</string>
     <string name="setup_tv">テレビでのレイアウト</string>
     <string name="nuvora_download_destination">ダウンロード</string>

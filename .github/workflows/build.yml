@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Validate localization resources
+        run: python3 scripts/localization.py check
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

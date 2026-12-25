@@ -31,7 +31,7 @@
     <string name="setup_previous">Precedente</string>
     <string name="setup_provider_languages">Lingue estensione</string>
     <string name="setup_provider_languages_hint">Guarda video in queste lingue</string>
-    <string name="setup_skip">Salta configurazione</string>
+    <string name="setup_skip">Salta</string>
     <string name="setup_tv">Layout TV</string>
     <string name="nuvora_download_destination">Scaricati</string>
     <string name="nuvora_extensions">Estensioni</string>

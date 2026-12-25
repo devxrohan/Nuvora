@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">الغرفة</string>
+    <string name="party_tab_chat">الدردشة</string>
+    <string name="party_copy_room_code">نسخ رمز الغرفة</string>
+    <string name="party_empty_chat">لا توجد رسائل بعد</string>
+    <string name="home_card_size_label">حجم البطاقة · %1$s%%</string>
+</resources>

@@ -1,0 +1,31 @@
+name: Localization
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/res/values*/**'
+      - 'app/src/main/java/com/devxrohan/nuvora/AppLanguage.kt'
+      - 'scripts/localization.py'
+      - '.github/workflows/localization.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/src/main/res/values*/**'
+      - 'app/src/main/java/com/devxrohan/nuvora/AppLanguage.kt'
+      - 'scripts/localization.py'
+      - '.github/workflows/localization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate localization resources
+        run: python3 scripts/localization.py check
+      - name: Publish language coverage
+        if: always()
+        run: python3 scripts/localization.py report >> "$GITHUB_STEP_SUMMARY"

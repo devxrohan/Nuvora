@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">কোঠা</string>
+    <string name="party_tab_chat">চেট</string>
+    <string name="party_copy_room_code">কোঠাৰ ক’ড কপি কৰক</string>
+    <string name="party_empty_chat">এতিয়ালৈকে কোনো বাৰ্তা নাই</string>
+    <string name="home_card_size_label">কাৰ্ডৰ আকাৰ · %1$s%%</string>
+</resources>

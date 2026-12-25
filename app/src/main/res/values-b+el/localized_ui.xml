@@ -33,10 +33,10 @@
     <string name="setup_media_hint">Τι θα θέλατε να δείτε</string>
     <string name="setup_mobile">Διάταξη τηλεφώνου</string>
     <string name="setup_next">Επόμενο</string>
-    <string name="setup_previous">Προηγούμενο</string>
+    <string name="setup_previous">Πίσω</string>
     <string name="setup_provider_languages">Γλώσσες παρόχων</string>
     <string name="setup_provider_languages_hint">Παρακολούθηση βίντεο σε αυτή την γλώσσα</string>
-    <string name="setup_skip">Παράλειψη διαμόρφωσης της εφαρμογής</string>
+    <string name="setup_skip">Παράλειψη</string>
     <string name="setup_system_default">Προεπιλεγμένοι υπότιτλοι</string>
     <string name="setup_tv">Διάταξη TV</string>
     <string name="nuvora_download_destination">Λήψεις</string>

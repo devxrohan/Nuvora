@@ -41,7 +41,7 @@
     <string name="setup_provider_languages">এক্সটেনশন ভাষা</string>
     <string name="setup_provider_languages_hint">ভিডিওর জন্য পছন্দের ভাষা বেছে নিন।</string>
     <string name="setup_retry">আবার চেষ্টা করুন</string>
-    <string name="setup_skip">সেটআপ এড়িয়ে যান</string>
+    <string name="setup_skip">এড়িয়ে যান</string>
     <string name="setup_system_default">ডিফল্ট</string>
     <string name="setup_tv">টিভি লেআউট</string>
     <string name="nuvora_download_destination">ডাউনলোডসমূহ</string>

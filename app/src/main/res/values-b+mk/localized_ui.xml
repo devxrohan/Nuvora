@@ -39,7 +39,7 @@
     <string name="setup_previous">Претходно</string>
     <string name="setup_provider_languages">Јазици на екстензиите</string>
     <string name="setup_provider_languages_hint">Гледај видеа на овие јазици</string>
-    <string name="setup_skip">Прескокни го поставувањето</string>
+    <string name="setup_skip">Прескокни</string>
     <string name="setup_system_default">Стандардно</string>
     <string name="setup_tv">Изглед за гледање на телевизор</string>
     <string name="nuvora_download_destination">Преземања</string>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">రూమ్</string>
+    <string name="party_tab_chat">చాట్</string>
+    <string name="party_copy_room_code">రూమ్ కోడ్‌ను కాపీ చేయండి</string>
+    <string name="party_empty_chat">ఇంకా సందేశాలు లేవు</string>
+    <string name="home_card_size_label">కార్డ్ పరిమాణం · %1$s%%</string>
+</resources>
