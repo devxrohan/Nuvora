@@ -61,7 +61,7 @@ internal fun ExploreFilterOptions(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterTab.entries.forEach { option ->
-                CatalogChoiceChip(tab == option.name, { tab = option.name }, label = { Text(option.label) },
+                CatalogChoiceChip(tab == option.name, { tab = option.name }, label = { ActionLabel(option.label) },
                     modifier = Modifier
                         .then(if (option == FilterTab.Language) LocalCatalogFilterEntry.current else Modifier)
                         .then(if (remote && tab == option.name) Modifier.focusRequester(activeTabFocus) else Modifier)
@@ -104,7 +104,7 @@ internal fun ExploreFilterOptions(
                 LazyColumn(Modifier.heightIn(max = 320.dp).focusGroup(), state = list) {
                     if (option == FilterTab.Genre && genres == null) item {
                         val error = genreError
-                        if (error != null) TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { genreRetry++ }) { Text("$error Retry") }
+                        if (error != null) TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { genreRetry++ }) { ActionLabel(appTranslatedFormat("%1\$s Retry", error)) }
                         else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLoadingIndicator() }
                     }
                     items(choices.size, key = { choices[it].first }) { index ->
@@ -127,7 +127,7 @@ internal fun ExploreFilterOptions(
                 }
             }
         }
-        TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { change(ExploreFilters()); setLanguage("en-US") }) { Text(appStringResource(R.string.app_text_clear_all)) }
+        TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { change(ExploreFilters()); setLanguage("en-US") }) { ActionLabel(appStringResource(R.string.app_text_clear_all)) }
     }
 }
 

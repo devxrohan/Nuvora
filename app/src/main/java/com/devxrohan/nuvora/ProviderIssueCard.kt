@@ -29,7 +29,7 @@ internal fun ProviderIssueCard(message: String, retry: () -> Unit, context: Stri
         ) {
             if (context != null) Text(context, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-            androidx.compose.material3.OutlinedButton(onClick = retry, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_retry)) }
+            androidx.compose.material3.OutlinedButton(onClick = retry, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.setup_retry)) }
         }
         return
     }
@@ -44,7 +44,7 @@ internal fun ProviderIssueCard(message: String, retry: () -> Unit, context: Stri
                 if (context != null) Text(context, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                TextButton(onClick = retry, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(R.string.setup_retry)) }
+                TextButton(onClick = retry, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.setup_retry)) }
             }
         }
     }

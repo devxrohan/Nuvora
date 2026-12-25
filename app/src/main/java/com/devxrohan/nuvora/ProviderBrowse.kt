@@ -71,6 +71,8 @@ internal fun ProviderBrowseScreen(
     onWatchInfo: (HistoryItem) -> Unit,
     openProviders: () -> Unit,
     openDownloads: () -> Unit,
+    rowOrder: List<String> = emptyList(),
+    hiddenRows: Set<String> = emptySet(),
     addons: AddonRepository?,
     nuvioKey: String?,
     nuvioBadge: Pair<String, String?>? = null,
@@ -78,6 +80,7 @@ internal fun ProviderBrowseScreen(
     openNuvio: (TmdbTitle) -> Unit,
     openTitle: (ProviderTitle) -> Unit,
 ) {
+    val preferCover = LocalContinueWatchingCover.current
     val previewPicker = LocalPreviewCatalogPicker.current
     val installed by store.installed.collectAsState()
     val repositories by store.repositories.collectAsState()
@@ -115,6 +118,8 @@ internal fun ProviderBrowseScreen(
     var homeOwner by remember { mutableStateOf<String?>(null) }
     var lastRefresh by remember { mutableIntStateOf(0) }
     var retry by remember { mutableIntStateOf(0) }
+    val browserRetry by store.manualBrowserRetry.collectAsState()
+    var handledBrowserRetry by remember { mutableLongStateOf(browserRetry?.request ?: 0L) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
     val active = providers.firstOrNull { it.key == selected } ?: if (search) null else providers.maxByOrNull { provider ->
@@ -165,11 +170,16 @@ internal fun ProviderBrowseScreen(
     val activeRevision = remember(installed, active?.key) {
         installed.firstOrNull { it.file == active?.file && it.error == null }?.file?.lastModified()
     }
-    LaunchedEffect(catalog, active, search, retry, activeRevision, ready && activeRevision == null) {
+    val matchingBrowserRetry = browserRetry?.takeIf { pending ->
+        !search && activeRevision != null && active?.file?.absolutePath?.toPluginPathKey() ==
+            pending.pluginPath?.toPluginPathKey()
+    }
+    LaunchedEffect(catalog, active, search, retry, activeRevision, ready && activeRevision == null, matchingBrowserRetry) {
         if (search) return@LaunchedEffect
         expanded = null
-        val refresh = lastRefresh != retry
         val provider = active
+        val verification = matchingBrowserRetry?.takeIf { it.request != handledBrowserRetry }
+        val refresh = lastRefresh != retry || verification != null
         homeOwner = provider?.key
         if (provider == null) {
             home = ProviderHomeState.NoProvider
@@ -184,9 +194,10 @@ internal fun ProviderBrowseScreen(
             }
             return@LaunchedEffect
         }
+        if (verification != null) handledBrowserRetry = verification.request
         var latest = cached
         home = loadProviderHome(provider, cached, lastPublished = { latest }) {
-            catalog.home(it, refresh = refresh) { sections ->
+            catalog.home(it, refresh = refresh, allowVerificationPage = foreground && verification == null) { sections ->
                 if (refresh || cached.isEmpty()) {
                     latest = sections
                     home = ProviderHomeState.Loading(sections)
@@ -337,16 +348,16 @@ internal fun ProviderBrowseScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(if (installed.isEmpty()) "No providers installed" else "No providers available for this screen",
+                Text(if (installed.isEmpty()) appTranslatedText("No providers installed") else appTranslatedText("No providers available for this screen"),
                     style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 OutlinedButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = openProviders) {
-                    Text(appStringResource(R.string.app_text_manage_extensions))
+                    ActionLabel(appStringResource(R.string.app_text_manage_extensions))
                 }
                 if (!search && BuildConfig.CATALOG_PREVIEW == "shelf" && previewPicker != null) {
                     PreviewCatalogChips(pick = previewPicker)
                 }
                 if (!search && !remote) OutlinedButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = openDownloads) {
-                    Text(appStringResource(R.string.ui_go_to_downloads))
+                    ActionLabel(appStringResource(R.string.ui_go_to_downloads))
                 }
             }
         }
@@ -363,12 +374,12 @@ internal fun ProviderBrowseScreen(
                     emptyProviders()
                 }
             } else LazyColumn(Modifier.fillMaxSize(), state = listState,
-                contentPadding = PaddingValues(top = topPadding, bottom = 22.dp),
+                contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(22.dp)),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (!search && BuildConfig.CATALOG_PREVIEW == "shelf" && previewPicker != null) {
                     item(key = "catalog-shortcuts") {
                         Column {
-                            Text("Browse catalogs", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+                            Text(appTranslatedText("Browse catalogs"), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
                             PreviewCatalogChips(pick = previewPicker)
                         }
                     }
@@ -376,7 +387,7 @@ internal fun ProviderBrowseScreen(
                 if (search && (loading || !ready)) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
                     if (hero.isNotEmpty()) item(key = "home-hero") { ProviderHero(hero, artwork, catalog, remote, heroActions) }
                     else if (initialLoading) item(key = "home-hero") { HomeHeroPlaceholder(remote) }
-                    if (!search && watchHistory.isNotEmpty()) item {
+                    if (!search && active != null && watchHistory.isNotEmpty()) item {
                         ContinueWatchingShelf(watchHistory, artwork, onResume, onRemove, onWatchInfo, onClearHistory,
                             actionsFor = watchActionsFor, showActions = ::showWatchActions,
                             onActionCardBounds = { watchCardBounds = it },
@@ -397,7 +408,7 @@ internal fun ProviderBrowseScreen(
                                         item.posterUrl.takeIf(String::isNotBlank), item.kind, item.year, posterHeaders = item.headers)
                                     val refreshed = catalog.details(title).item
                                     val episode = entry.resumeEpisode(refreshed.episodes)
-                                    continueWatchingArtwork(refreshed, episode?.posterUrl, episode?.headers.orEmpty())
+                                    continueWatchingArtwork(refreshed, episode?.posterUrl, episode?.headers.orEmpty(), preferCover)
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
@@ -417,12 +428,14 @@ internal fun ProviderBrowseScreen(
                     else retry++
                 }, context = if (search) null else active?.name)
                         if (!search && !remote) OutlinedButton(onClick = openDownloads, modifier = Modifier.padding(horizontal = 16.dp)) {
-                            Text(appStringResource(R.string.ui_go_to_downloads))
+                            ActionLabel(appStringResource(R.string.ui_go_to_downloads))
                         }
                     } else if (noProviders) item {
                         emptyProviders()
                     } else if (!loading && rows.isEmpty() && extraRows.isEmpty() && (!search || term.length > 1)) item {
-                        Text(appStringResource(R.string.app_text_no_results), Modifier.padding(horizontal = 16.dp))
+                        if (!search && active != null) {
+                            ProviderIssueCard(appStringResource(R.string.app_text_no_results), { retry++ }, context = active.name)
+                        } else Text(appStringResource(R.string.app_text_no_results), Modifier.padding(horizontal = 16.dp))
                     }
                     if (search && bestMatches.isNotEmpty()) item(key = "search-best-matches") {
                         val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -462,16 +475,23 @@ internal fun ProviderBrowseScreen(
                             }
                         }
                     } else {
-                        items(shelves, key = { "provider-row:${it.id}" }) { section ->
+                        fun keyFor(section: ProviderSection) = active?.let { provider ->
+                            providerHomeRowKey(provider, section.name.takeIf { provider.homeSections.isNotEmpty() })
+                        }.orEmpty()
+                        val ownRows = shelves.filterNot { keyFor(it) in hiddenRows }.sortedBy { rowOrder.searchOrder(keyFor(it)) }
+                        items(ownRows, key = { "provider-row:${it.id}" }) { section ->
                             val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
                             val viewAll = remember { FocusRequester() }
-                            ProviderBrowseSection(section.name, expand = { expanded = section.name }, shelfState = rowState,
-                                viewAllFocus = viewAll.takeIf { remote }) {
-                                LazyRow(Modifier.focusGroup(), state = rowState, contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    items(section.titles.distinctBy(ProviderTitle::key), key = ProviderTitle::key, contentType = { "poster" }) { title ->
-                                        val focus = if (remote) Modifier.focusProperties { up = viewAll } else Modifier
-                                        ProviderPoster(title, artwork, catalog, focus, catalogCard = true, tmdbKey = tmdbKey) { openTitle(title) }
+                            val rowKey = keyFor(section)
+                            HomeCardRow(rowKey, "cloud", active?.let { "provider:${it.key}" }) {
+                                ProviderBrowseSection(section.name, expand = { expanded = section.name }, shelfState = rowState,
+                                    viewAllFocus = viewAll.takeIf { remote }) {
+                                    LazyRow(Modifier.focusGroup(), state = rowState, contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        items(section.titles.distinctBy(ProviderTitle::key), key = ProviderTitle::key, contentType = { "poster" }) { title ->
+                                            val focus = if (remote) Modifier.focusProperties { up = viewAll } else Modifier
+                                            ProviderPoster(title, artwork, catalog, focus, catalogCard = true, tmdbKey = tmdbKey) { openTitle(title) }
+                                        }
                                     }
                                 }
                             }
@@ -577,7 +597,7 @@ private fun ProviderPicker(
         onDismissRequest = close,
         title = { Text(appStringResource(R.string.app_text_select_provider)) },
         text = content,
-        confirmButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.nuvora_close)) } },
+        confirmButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
     ) else if (remote) {
         content()
     } else ModalBottomSheet(onDismissRequest = close,
@@ -622,7 +642,7 @@ private fun ProviderPickerContent(
                             Modifier.padding(start = 10.dp).size(21.dp))
                     }
                     owners[provider.file]?.let { plugin ->
-                        ManagerIcon(R.drawable.ic_nav_settings, "Extension settings for " + provider.name) {
+                        ManagerIcon(R.drawable.ic_nav_settings, appStringResource(R.string.ui_named_extension_settings, provider.name)) {
                             openSettings(plugin)
                         }
                     }
@@ -637,7 +657,7 @@ private fun ProviderPickerContent(
             .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CatalogSearchFilter.entries.forEach { kind ->
-                CatalogChoiceChip(category == kind, { category = kind }, label = { Text(kind.displayLabel()) },
+                CatalogChoiceChip(category == kind, { category = kind }, label = { ActionLabel(kind.displayLabel()) },
                     modifier = if (kind == CatalogSearchFilter.All) Modifier.focusRequester(initialFocus) else Modifier)
             }
         }

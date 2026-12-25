@@ -19,6 +19,6 @@ internal fun HomeSearchAction(requester: FocusRequester, restoreFocus: Boolean, 
         }
     }
     IconButton(open, modifier = Modifier.focusRequester(requester).tvIconFocus()) {
-        DestinationIcon(Destination.Search, "Search")
+        DestinationIcon(Destination.Search, appStringResource(R.string.nuvora_search))
     }
 }

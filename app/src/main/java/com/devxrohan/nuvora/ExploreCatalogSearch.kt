@@ -32,7 +32,6 @@ internal fun <T> ExploreCatalogSearch(
     itemKey: (T) -> String,
     titleOf: (T) -> TmdbTitle,
     search: suspend (String, Int) -> ExplorePage<T>,
-    useTmdbSuggestions: Boolean = true,
     searchProviders: List<SearchProviderOption> = emptyList(),
     scopedProvider: SearchProviderOption? = null,
     supportedTypes: Set<CatalogSearchFilter>? = null,
@@ -83,7 +82,7 @@ internal fun <T> ExploreCatalogSearch(
         }
 
         val recents = if (submitted == null) matchingSearchHistory(historyItems, term, 6) else emptyList()
-        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term, submitted == null && useTmdbSuggestions,
+        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term, submitted == null,
             allowFallback = scopedProvider == null)
         CatalogSearchBox(query, label, field, autoFocus = submitted == null, change = {
             query = it
@@ -116,7 +115,7 @@ internal fun <T> ExploreCatalogSearch(
                     }, close = null, firstSearchFocus = firstMatch) { item, modifier ->
                     val title = titleOf(item)
                     MultimediaCard(title.title, title.poster, artwork, overlay = false, modifier.fillMaxWidth(),
-                        catalogCard = true) { open(item) }
+                        catalogCard = true, backdrop = title.backdrop) { open(item) }
                 }
             }
         }

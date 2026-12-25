@@ -73,8 +73,9 @@ internal fun catalogTitleSuggestions(
             return@produceState
         }
         delay(160)
-        value = artwork.titleSuggestions(term, apiKey, allowAddonFallback = allowFallback).ifEmpty {
-            if (allowFallback) withContext(Dispatchers.Default) { artwork.browsedTitleSuggestions(term) } else emptyList()
+        val useFallback = allowFallback && apiKey.isBlank()
+        value = artwork.titleSuggestions(term, apiKey, allowAddonFallback = useFallback).ifEmpty {
+            if (useFallback) withContext(Dispatchers.Default) { artwork.browsedTitleSuggestions(term) } else emptyList()
         }
     }
     suggestions
@@ -198,17 +199,18 @@ internal fun CatalogSearchBox(
                             TextButton(onClick = { submitTerm(title) }, modifier = Modifier.weight(1f).then(focus).tvFocusHighlight(verticalInset = 4.dp)) {
                                 Icon(painterResource(if (recent) R.drawable.ic_action_history else R.drawable.ic_nav_search), null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(12.dp))
-                                Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                             }
                             if (recent && removeRecent != null) TextButton(onClick = { removeRecent(title) }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                                Text(appStringResource(R.string.ui_action_remove))
+                                ActionLabel(appStringResource(R.string.ui_action_remove))
                             }
                         }
                     }
                 }
                 if (recents.isNotEmpty()) TextButton(onClick = clearHistory,
                     modifier = Modifier.align(Alignment.End).padding(end = 6.dp).tvFocusHighlight()) {
-                    Text(appStringResource(R.string.app_text_clear_recent_searches))
+                    ActionLabel(appStringResource(R.string.app_text_clear_recent_searches))
                 }
             }
         }
@@ -237,7 +239,7 @@ internal fun SearchFilterSheet(
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 filters.forEach { option ->
-                    CatalogChoiceChip(filter == option, { setFilter(option) }, label = { Text(option.displayLabel()) })
+                    CatalogChoiceChip(filter == option, { setFilter(option) }, label = { ActionLabel(option.displayLabel()) })
                 }
             }
             if (scopedProvider != null) Row(
@@ -261,16 +263,16 @@ internal fun SearchFilterSheet(
         }
     }
     if (remote) AlertDialog(onDismissRequest = close, title = { Text(appStringResource(R.string.app_text_search_filters)) }, text = content,
-        confirmButton = { DialogActionButton(onClick = close) { Text(appStringResource(R.string.ui_setup_done)) } })
+        confirmButton = { DialogActionButton(onClick = close) { ActionLabel(appStringResource(R.string.ui_setup_done)) } })
     else ModalBottomSheet(onDismissRequest = close) {
         Text(appStringResource(R.string.app_text_search_filters), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
         content()
-        DialogActionButton(onClick = close, modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp)) { Text(appStringResource(R.string.ui_setup_done)) }
+        DialogActionButton(onClick = close, modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp)) { ActionLabel(appStringResource(R.string.ui_setup_done)) }
     }
 }
 
 @Composable
-private fun SearchProviderOptions(
+internal fun SearchProviderOptions(
     providers: List<SearchProviderOption>,
     providerOrder: List<String>,
     saveOrder: ((List<String>) -> Unit)?,
@@ -278,7 +280,11 @@ private fun SearchProviderOptions(
     setProviders: (Set<String>?) -> Unit,
     artwork: TmdbService?,
     remote: Boolean,
+    haptics: Boolean = true,
+    decoratedRows: Boolean = false,
+    listModifier: Modifier = Modifier.heightIn(max = if (remote) 175.dp else 300.dp),
 ) {
+    val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
     val list = rememberLazyListState()
     val base = remember(providers, providerOrder) { providers.sortedBy { providerOrder.searchOrder(it.key) } }
     val providerKeys = remember(providers) { providers.map(SearchProviderOption::key).toSet() }
@@ -298,6 +304,13 @@ private fun SearchProviderOptions(
     }
 
     val density = LocalDensity.current
+    fun tickDragMove(delta: Float) {
+        val before = drag.order
+        drag.move(delta)
+        if (haptics && drag.order != before) {
+            feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        }
+    }
     LaunchedEffect(drag.key, density) {
         while (drag.key != null) {
             withFrameNanos { }
@@ -309,26 +322,57 @@ private fun SearchProviderOptions(
                 drag.center > info.viewportEndOffset - threshold -> step
                 else -> 0f
             }
-            if (speed != 0f && list.scrollBy(speed) != 0f) drag.move(0f)
+            if (speed != 0f && list.scrollBy(speed) != 0f) tickDragMove(0f)
         }
     }
 
-    LazyColumn(Modifier.heightIn(max = if (remote) 175.dp else 300.dp), state = list) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val reorderInput = if (!remote && canReorder) Modifier.pointerInput(drag, rtl) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = { point ->
+                val handleWidth = 48.dp.toPx()
+                val onHandle = if (rtl) point.x <= handleWidth else point.x >= size.width - handleWidth
+                if (onHandle) {
+                    val layout = list.layoutInfo
+                    val rowY = point.y + layout.viewportStartOffset
+                    val row = layout.visibleItemsInfo.firstOrNull { rowY >= it.offset && rowY < it.offset + it.size }
+                    (row?.key as? String)?.let { key ->
+                        drag.start(key, currentBase)
+                        if (haptics) feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    }
+                }
+            },
+            onDrag = { change, amount ->
+                if (drag.key != null) { change.consume(); tickDragMove(amount.y) }
+            },
+            onDragEnd = { drag.finish()?.takeIf { it != currentBase }?.let(::persist) },
+            onDragCancel = { drag.finish() },
+        )
+    } else Modifier
+    LazyColumn(listModifier.then(reorderInput), state = list, verticalArrangement = Arrangement.spacedBy(if (decoratedRows) 6.dp else 0.dp)) {
         itemsIndexed(displayed, key = { _, provider -> provider.key }, contentType = { _, _ -> "provider" }) { index, provider ->
             val selected = provider.key in enabled
             val lifted = drag.key == provider.key
             val colors = MaterialTheme.colorScheme
             Row(Modifier.fillMaxWidth().zIndex(if (lifted) 1f else 0f).graphicsLayer {
                 translationY = if (lifted) drag.translation(provider.key) else 0f
-            }.then(if (lifted) Modifier.background(colors.surfaceContainerHigh, MaterialTheme.shapes.small) else Modifier),
+            }.then(if (lifted || decoratedRows) Modifier.background(if (lifted || selected) colors.surfaceContainerHigh else colors.surfaceContainerLow, MaterialTheme.shapes.medium) else Modifier),
                 verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).heightIn(min = 46.dp).tvFocusHighlight(MaterialTheme.shapes.small)
+                Row(Modifier.weight(1f).heightIn(min = if (decoratedRows) 62.dp else 46.dp).tvFocusHighlight(if (decoratedRows) MaterialTheme.shapes.medium else MaterialTheme.shapes.small)
                     .toggleable(selected, role = Role.Checkbox) { checked ->
                         setProviders((if (checked) enabled + provider.key else enabled - provider.key).takeUnless { it == providerKeys })
                     }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(selected, onCheckedChange = null)
-                    if (artwork != null) ProviderBadge(provider.name, provider.iconUrl, artwork)
-                    Text(provider.name, Modifier.padding(horizontal = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (decoratedRows) {
+                        Spacer(Modifier.width(12.dp))
+                        if (artwork != null && !provider.iconUrl.isNullOrBlank()) ProviderBadge(provider.name, provider.iconUrl, artwork)
+                        Text(provider.name, Modifier.weight(1f).padding(horizontal = 10.dp),
+                            style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Switch(selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 8.dp))
+                    } else {
+                        Checkbox(selected, onCheckedChange = null)
+                        if (artwork != null) ProviderBadge(provider.name, provider.iconUrl, artwork)
+                        Text(provider.name, Modifier.padding(horizontal = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 if (canReorder) {
                     if (remote) {
@@ -344,16 +388,6 @@ private fun SearchProviderOptions(
                                 if (index > 0) add(CustomAccessibilityAction(up) { step(index, index - 1); true })
                                 if (index < base.lastIndex) add(CustomAccessibilityAction(down) { step(index, index + 1); true })
                             }
-                        }.pointerInput(provider.key, drag) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { drag.start(provider.key, currentBase) },
-                                onDrag = { change, amount -> change.consume(); drag.move(amount.y) },
-                                onDragEnd = {
-                                    val order = drag.finish()
-                                    if (order != null && order != currentBase) persist(order)
-                                },
-                                onDragCancel = { drag.finish() },
-                            )
                         }, contentAlignment = Alignment.Center) {
                             Canvas(Modifier.size(20.dp)) {
                                 for (row in 1..3) {

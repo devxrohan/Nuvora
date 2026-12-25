@@ -31,6 +31,7 @@ internal fun TmdbTitle.toMediaItem() = MediaItem(
         if (anilist) put("anilist", id.toString())
         malId?.takeIf { it > 0 }?.let { put("mal", it.toString()) }
         searchContentType?.let { put("providerContentType", it) }
+        quality?.let { put("catalogQuality", it) }
     },
     source = if (anilist) "anilist" else "tmdb",
 )
@@ -45,7 +46,7 @@ internal fun MediaItem.toTmdbTitle(): TmdbTitle? {
     }
     return TmdbTitle(id, type, title, posterUrl.takeIf(String::isNotBlank),
         bannerUrl, year?.toString().orEmpty(), description.orEmpty(), imdbId, fromAnime, tmdbId.takeIf { fromAnime },
-        syncData["mal"]?.toIntOrNull())
+        syncData["mal"]?.toIntOrNull(), quality = syncData["catalogQuality"])
 }
 
 internal data class TmdbSeason(val number: Int, val name: String)
@@ -101,7 +102,7 @@ internal class TmdbService(
         @Volatile private var sharedArtworkCache: okhttp3.Cache? = null
         private fun artworkCache(context: android.content.Context): okhttp3.Cache =
             sharedArtworkCache ?: synchronized(this) {
-                sharedArtworkCache ?: okhttp3.Cache(java.io.File(context.cacheDir, "catalog-artwork"), 64L * 1024 * 1024)
+                sharedArtworkCache ?: okhttp3.Cache(java.io.File(context.cacheDir, "catalog-artwork"), AppCacheLimits.inUse(context).image * CacheMiB)
                     .also { sharedArtworkCache = it }
             }
     }
@@ -115,9 +116,9 @@ internal class TmdbService(
             ?.takeIf { android.os.SystemClock.elapsedRealtime() - it.loadedAt < 120_000L }?.page
 
     suspend fun homePage(shelf: ExploreShelf, apiKey: String, language: String, filters: ExploreFilters, refresh: Boolean = false): ExplorePage<TmdbTitle> {
-        if (BuildConfig.CATALOG_PREVIEW != "picker") return shelf.load(this, apiKey, language, filters, 1)
+        if (BuildConfig.CATALOG_PREVIEW != "picker") return shelf.load(this, apiKey, language, filters, 1, refresh)
         return cachedHomePage(shelf, apiKey, language, filters).takeUnless { refresh }
-            ?: shelf.load(this, apiKey, language, filters, 1).also {
+            ?: shelf.load(this, apiKey, language, filters, 1, refresh).also {
                 homePages.put(HomePageKey(shelf, apiKey, language, filters), HomePage(it, android.os.SystemClock.elapsedRealtime()))
             }
     }
@@ -190,7 +191,7 @@ internal class TmdbService(
         return TmdbTitle(id, kind, entry.title, null, null, "", "", entry.imdbId)
     }
 
-    private suspend fun tmdbIdForImdb(imdb: String, kind: String, apiKey: String): Int? {
+    suspend fun tmdbIdForImdb(imdb: String, kind: String, apiKey: String): Int? {
         val lookup = ImdbLookup(apiKey, imdb, kind)
         return imdbMappings.get(lookup) ?: get("find/$imdb", apiKey, "en-US", extra = mapOf("external_source" to "imdb_id"))
             .objects("${kind}_results").firstNotNullOfOrNull { it.number("id")?.takeIf { id -> id > 0 } }
@@ -399,8 +400,9 @@ internal class TmdbService(
         language: String,
         page: Int = 1,
         extra: Map<String, String> = emptyMap(),
+        refresh: Boolean = false,
     ): ExplorePage<TmdbTitle> {
-        val data = get(path, apiKey, language, extra = extra + ("page" to page.toString()))
+        val data = get(path, apiKey, language, extra = extra + ("page" to page.toString()), refresh = refresh)
         val titles = data.objects("results").mapNotNull { item ->
             val kind = when {
                 path.startsWith("movie/") || path.endsWith("/movie") || path.endsWith("/movie/week") -> "movie"
@@ -436,6 +438,40 @@ internal class TmdbService(
         return ExplorePage(titles, titles.isNotEmpty() && page < data.optInt("total_pages", page).coerceAtMost(500))
     }
 
+    suspend fun studioKeyword(query: String, apiKey: String): String? {
+        val canonical = foldForSearch(query).trim()
+        return get("search/keyword", apiKey, "en-US", query).objects("results")
+            .firstOrNull { it.text("name")?.let { name -> foldForSearch(name).trim() == canonical } == true }
+            ?.number("id")?.toString()
+    }
+
+    suspend fun studioPersonTitles(name: String, apiKey: String): List<TmdbTitle> {
+        val folded = foldForSearch(name).trim()
+        val person = get("search/person", apiKey, "en-US", name).objects("results")
+            .firstOrNull { it.text("name")?.let { value -> foldForSearch(value).trim() == folded } == true }
+            ?: error("Couldn't find that person. Enter their full name.")
+        val id = person.number("id") ?: return emptyList()
+        val credits = get("person/$id/combined_credits", apiKey, "en-US")
+        val distinct = (credits.objects("cast") + credits.objects("crew").filter {
+            it.text("department") in setOf("Directing", "Writing", "Production")
+        }).sortedByDescending { it.optDouble("popularity", 0.0) }
+        return distinct.mapNotNull { parseTmdbTitle(it, it.optString("media_type")) }.distinctBy(TmdbTitle::key)
+    }
+
+    suspend fun findStudioTitle(name: String, kind: String, year: Int, apiKey: String): TmdbTitle? {
+        val yearFilter = if (kind == "movie") "year" else "first_air_date_year"
+        val dateField = if (kind == "movie") "release_date" else "first_air_date"
+        val titleField = if (kind == "movie") "title" else "name"
+        val originalField = if (kind == "movie") "original_title" else "original_name"
+        val canonical = foldForSearch(name).trim()
+        return get("search/$kind", apiKey, "en-US", name, mapOf(yearFilter to year.toString()))
+            .objects("results").filter { result ->
+                result.text(dateField)?.take(4)?.toIntOrNull() == year &&
+                    listOfNotNull(result.text(titleField), result.text(originalField))
+                        .any { foldForSearch(it).trim() == canonical }
+            }.mapNotNull { toTitle(it, kind) }.distinctBy(TmdbTitle::key).singleOrNull()
+    }
+
     suspend fun genres(kind: String, apiKey: String, language: String): List<TmdbGenre> {
         val path = "genre/$kind/list"
         val localized = get(path, apiKey, language).objects("genres")
@@ -465,6 +501,62 @@ internal class TmdbService(
         return parseDetails(title, get("tv/${title.id}", apiKey, language), language).also {
             detailSnapshots.put(Triple(title.key, apiKey, language), it)
         }
+    }
+
+    suspend fun cloudImdbMetadata(imdb: String, type: String): MediaItem? = addons.cloudImdbMetadata(imdb, type)
+
+    suspend fun cloudCatalogTitle(id: Int, kind: String, apiKey: String): TmdbTitle? =
+        toTitle(get("$kind/$id", apiKey, "en-US"), kind)
+
+    suspend fun followedRelease(follow: FollowedRelease, apiKey: String): ReleaseEvent? {
+        val item = follow.item
+        val kind = if (item.kind == MediaKind.movie) "movie" else "tv"
+        val id = item.tmdbId?.takeIf { it > 0 }
+            ?: item.imdbId?.takeIf { it.matches(Regex("tt[0-9]+")) }?.let { tmdbIdForImdb(it, kind, apiKey) }
+            ?: resolveProviderIdentity(item, apiKey, "en-US").tmdbId ?: return null
+        val data = get("$kind/$id", apiKey, "en-US")
+        val title = toTitle(data, kind) ?: return null
+        val today = LocalDate.now()
+        fun JSONObject.date(key: String) = text(key)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        fun eligible(date: LocalDate?) = date != null && date.isAfter(follow.since) && !date.isAfter(today)
+        return when (follow.type) {
+            ReleaseAlertType.Episode -> {
+                val last = data.optJSONObject("last_episode_to_air") ?: return null
+                if (!eligible(last.date("air_date"))) return null
+                val season = last.optInt("season_number")
+                val episode = last.optInt("episode_number")
+                if (episode <= 0) return null
+                ReleaseEvent("S${season}E$episode", "${title.title}: New episode",
+                    "Season $season, episode $episode is out" + (last.text("name")?.let { " — $it" } ?: "."),
+                    title.poster, title)
+            }
+            ReleaseAlertType.Season -> {
+                val next = data.objects("seasons").filter { it.optInt("season_number") > 0 && eligible(it.date("air_date")) }
+                    .maxByOrNull { it.optInt("season_number") } ?: return null
+                val season = next.optInt("season_number")
+                ReleaseEvent("S$season", "${title.title}: Season $season is out", "The new season has premiered.",
+                    next.text("poster_path") ?: title.poster, title)
+            }
+            ReleaseAlertType.Sequel -> {
+                val collection = data.optJSONObject("belongs_to_collection")?.number("id") ?: return null
+                val originalDate = data.date("release_date") ?: return null
+                val next = get("collection/$collection", apiKey, "en-US").objects("parts")
+                    .filter { part -> part.optInt("id") != id && eligible(part.date("release_date")) &&
+                        part.date("release_date")?.isAfter(originalDate) == true }
+                    .maxByOrNull { it.date("release_date") ?: LocalDate.MIN } ?: return null
+                val movie = toTitle(next, "movie") ?: return null
+                ReleaseEvent(movie.key, "${movie.title} is out", "A new movie in the ${title.title} collection has been released.",
+                    movie.poster ?: title.poster, movie)
+            }
+        }
+    }
+
+    suspend fun upcomingEpisode(title: TmdbTitle, apiKey: String, language: String): UpcomingEpisode? {
+        if (title.kind != "tv") return null
+        val episode = get("tv/${title.id}", apiKey, language).optJSONObject("next_episode_to_air") ?: return null
+        val date = episode.text("air_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        if (date.isBefore(LocalDate.now())) return null
+        return UpcomingEpisode(title, date, episode.optInt("season_number"), episode.optInt("episode_number"), episode.text("name").orEmpty())
     }
 
     suspend fun recommendations(title: TmdbTitle, apiKey: String, language: String): List<TmdbTitle> =
@@ -549,6 +641,11 @@ internal class TmdbService(
         seasonEpisodes.get(EpisodeKey(title.id, season, apiKey, language))
             ?.takeIf { android.os.SystemClock.elapsedRealtime() < it.until }?.episodes
 
+    suspend fun episodeImdbRatings(title: TmdbTitle, season: Int, apiKey: String, language: String): Map<Int, Double> {
+        val imdb = catalogImdbId(title, apiKey, language) ?: return emptyMap()
+        return addons.episodeImdbRatings(imdb, season)
+    }
+
     suspend fun episodes(title: TmdbTitle, season: Int, apiKey: String, language: String): List<TmdbEpisode> =
         episodeRequests.await(EpisodeKey(title.id, season, apiKey, language)) {
             cachedEpisodes(title, season, apiKey, language) ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -575,6 +672,7 @@ internal class TmdbService(
         language: String,
         query: String = "",
         extra: Map<String, String> = emptyMap(),
+        refresh: Boolean = false,
     ): JSONObject {
         val fallback = BuildConfig.TMDB_FALLBACK_URL
         if (!hasTmdbCatalog(apiKey)) throw IOException("TMDB is not configured")
@@ -597,8 +695,8 @@ internal class TmdbService(
                 response.body.string()
             }
 
-        val json = catalogRequests.await(key) {
-            catalogResponses.get(key)?.takeIf { android.os.SystemClock.elapsedRealtime() < it.until }?.json
+        val json = catalogRequests.await(if (refresh) "refresh:$key" else key) {
+            catalogResponses.get(key)?.takeIf { !refresh && android.os.SystemClock.elapsedRealtime() < it.until }?.json
                 ?: run {
                     var json: String? = null
                     var lastFailure: IOException? = null
