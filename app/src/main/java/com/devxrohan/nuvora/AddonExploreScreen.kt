@@ -45,6 +45,10 @@ internal fun AddonExploreScreen(
     pickMode: (ExploreMode) -> Unit,
     heroActions: HeroActions<AddonMedia>,
     catalogOverride: String? = null,
+    extraRowKeys: List<String> = emptyList(),
+    extraHomeRow: @Composable (String) -> Unit = {},
+    rowOrder: List<String> = emptyList(),
+    hiddenRows: Set<String> = emptySet(),
     open: (AddonMedia) -> Unit,
 ) {
     val continueWatching = LocalCatalogContinueWatching.current
@@ -69,14 +73,15 @@ internal fun AddonExploreScreen(
     var filter by rememberSaveable(catalogOverride) { mutableStateOf(if (picker && catalogOverride == null) "Catalog" else "Genre") }
     val years = remember(activeCatalogs) { activeCatalogs.flatMap { it.catalog.years }.distinct().sortedDescending() }
     val genres = remember(activeCatalogs) { activeCatalogs.flatMap { it.catalog.genres }.distinct().sorted() }
-    val rows = remember(activeCatalogs, genre, year) {
+    fun rowKey(row: CatalogRow) = if (catalogOverride != null) "catalog-home:${row.key}" else row.key
+    val rows = remember(activeCatalogs, genre, year, rowOrder, hiddenRows, catalogOverride) {
         activeCatalogs.filter { row ->
             val catalog = row.catalog
-            catalog.requiredOptions.all { option ->
+            rowKey(row) !in hiddenRows && catalog.requiredOptions.all { option ->
                 (option == "genre" && (genre in catalog.genres || year in catalog.genreYears)) ||
                     (option == "year" && year in catalog.years && year !in catalog.genreYears)
             } && (year == null || year in catalog.years) && (genre == null || genre in catalog.genres)
-        }
+        }.sortedBy { rowOrder.searchOrder(rowKey(it)) }
     }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     val active = rows.firstOrNull { it.key == expanded }
@@ -105,7 +110,7 @@ internal fun AddonExploreScreen(
     }
 
     ExploreCatalogSearch(if (main == null) "Search add-ons" else "Search ${main.name}", installed to mainKey,
-        history, artwork, tmdbKey = tmdbKey, useTmdbSuggestions = !scopedToCatalog,
+        history, artwork, tmdbKey = tmdbKey,
         itemKey = AddonMedia::key, titleOf = AddonMedia::posterTitle,
         search = { term, _ ->
             val results = if (main != null) store.search(term, setOf(main.address), honorMainCatalog = false)
@@ -151,14 +156,14 @@ internal fun AddonExploreScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (picker && catalogOverride == null) item {
                         CatalogChoiceChip(filter == "Catalog", { filter = "Catalog" },
-                            label = { Text(main?.name ?: appStringResource(R.string.stremio_main_catalog)) }, modifier = LocalCatalogFilterEntry.current)
+                            label = { ActionLabel(main?.name ?: appStringResource(R.string.stremio_main_catalog)) }, modifier = LocalCatalogFilterEntry.current)
                     }
                     if (picker || genres.isNotEmpty()) item {
-                        CatalogChoiceChip(filter == "Genre", { filter = "Genre" }, label = { Text(genre ?: "All genres") },
+                        CatalogChoiceChip(filter == "Genre", { filter = "Genre" }, label = { ActionLabel(genre ?: "All genres") },
                             modifier = if (picker && catalogOverride == null) Modifier else LocalCatalogFilterEntry.current)
                     }
                     if (picker || years.isNotEmpty()) item {
-                        CatalogChoiceChip(filter == "Year", { filter = "Year" }, label = { Text(year ?: "Year") })
+                        CatalogChoiceChip(filter == "Year", { filter = "Year" }, label = { ActionLabel(year ?: "Year") })
                     }
                 }
                 if (picker && catalogOverride == null && filter == "Catalog") {
@@ -183,7 +188,7 @@ internal fun AddonExploreScreen(
             }
             CatalogSearchIcon(openSearch)
         }) { topPadding ->
-            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = 24.dp),
+            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (rows.isNotEmpty()) item(key = "stremio-hero") {
                     val hero = featured
@@ -199,9 +204,14 @@ internal fun AddonExploreScreen(
                 if (rows.isEmpty()) item {
                     Text(appStringResource(R.string.app_text_no_titles_in_these_catalogs), Modifier.padding(horizontal = 16.dp))
                 }
-                if (continueWatching != null) item(key = "continue-watching") { continueWatching() }
+                if (continueWatching != null && activeCatalogs.isNotEmpty()) item(key = "continue-watching") { continueWatching() }
+                if (catalogOverride != null) {
+                    items(extraRowKeys, key = { "custom-row:$it" }, contentType = { "custom-shelf" }) { extraHomeRow(it) }
+                }
                 items(rows, key = CatalogRow::key) { row ->
-                    AddonCatalogShelf(store, artwork, row, genre, year, open, refresh) { expanded = row.key }
+                    HomeCardRow(rowKey(row), if (catalogOverride != null) "catalog" else "stremio", "catalog:${row.addon.streamOrigin}") {
+                        AddonCatalogShelf(store, artwork, row, genre, year, open, refresh) { expanded = row.key }
+                    }
                 }
             }
         }
@@ -242,23 +252,24 @@ private fun AddonCatalogShelf(
             if (!titles.isNullOrEmpty()) ShelfViewAll(expand)
         }
         when {
-            failed -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) { Text(appStringResource(R.string.app_text_couldn_t_load_catalog_retry)) }
+            failed -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) { ActionLabel(appStringResource(R.string.app_text_couldn_t_load_catalog_retry)) }
             titles == null -> CatalogShelfPlaceholder()
             else -> MediaHorizontalList(titles.orEmpty(), AddonMedia::key) { item ->
-                AddonPoster(item, artwork, Modifier.width(122.dp), catalogCard = true) { open(item) }
+                AddonPoster(item, artwork, Modifier, catalogCard = true) { open(item) }
             }
         }
     }
 }
 
 @Composable
-private fun AddonPoster(title: AddonMedia, catalog: TmdbService, modifier: Modifier, catalogCard: Boolean = false, open: () -> Unit) {
+internal fun AddonPoster(title: AddonMedia, catalog: TmdbService, modifier: Modifier, catalogCard: Boolean = false, open: () -> Unit) {
     PosterCard(title.posterTitle(), catalog, overlay = false, modifier = modifier, catalogCard = catalogCard, open = open)
 }
 
 
 private fun AddonMedia.posterTitle() = TmdbTitle(
     0, type, item.title, item.posterUrl, item.bannerUrl, item.year?.toString().orEmpty(), item.description.orEmpty(),
+    quality = item.syncData["catalogQuality"],
 )
 
 @Composable
@@ -283,6 +294,8 @@ internal fun AddonExploreDetails(
     discoveryContent: (@Composable (AddonMedia, MediaItem, Int?) -> Unit)? = null,
 ) {
     val downloaded = rememberDownloadEntries(downloads)
+    val seasonDownloads = rememberSeasonDownload()
+    seasonDownloads.status.value?.let { SeasonDownloadProgress(it, seasonDownloads::close) }
     var issue by remember(preview.key) { mutableStateOf<String?>(null) }
     var retry by remember(preview.key) { mutableIntStateOf(0) }
     val loaded by produceState<Pair<AddonMedia, List<AddonEpisode>>?>(null, preview.key, retry) {
@@ -350,8 +363,9 @@ internal fun AddonExploreDetails(
         val target = episode?.let { episodeMediaItem(item, it.toMediaEpisode()) } ?: item
         if (downloadOptions != null) return
         downloadOptions = DownloadSourceRequest(target.title) { publish ->
-            store.allSources(media, episode?.id ?: media.id, episode?.season, episode?.episode,
-                onProgress = { _, _, sources -> publish(target, orderSources(sources, preference, filter)) })
+            val sources = store.allSources(media, episode?.id ?: media.id, episode?.season, episode?.episode,
+                onProgress = { _, _, rows -> publish(target, orderDownloadSources(rows, preference, filter)) })
+            publish(target, orderDownloadSources(sources, preference, filter))
         }
     }
 
@@ -368,7 +382,7 @@ internal fun AddonExploreDetails(
         val wide = usesTelevisionLayout() || maxWidth >= tabletLayoutWidth
         val inset = if (wide) 32.dp else 16.dp
         Column(Modifier.fillMaxSize()) {
-            DetailNavigationBar(close, bookmarked) { bookmark?.invoke(item, !bookmarked) }
+            DetailNavigationBar(close, bookmarked, item) { bookmark?.invoke(item, !bookmarked) }
             val visible = groups[season].orEmpty()
             val television = usesTelevisionLayout()
             val movieOrLive = item.kind == MediaKind.movie || item.kind == MediaKind.livestream
@@ -384,7 +398,7 @@ internal fun AddonExploreDetails(
                         else -> visible.firstOrNull()?.let { episode -> { playVideo(episode) } }
                     }
                     if (television) TelevisionDetailActions(bookmarked, { bookmark?.invoke(item, !bookmarked) },
-                        play = playAction, resume = resumePlayback)
+                        play = playAction, resume = resumePlayback, releaseItem = item)
                     else if (playAction != null) DetailPlayButton(resumePlayback, play = playAction)
                     if (item.kind == MediaKind.movie) {
                         DetailWatchProgress(resumePlayback)
@@ -415,7 +429,7 @@ internal fun AddonExploreDetails(
                         if (item.tags.isNotEmpty()) Text(item.tags.distinct().take(5).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         issue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         if (loaded == null && issue == null) DetailMetadataPlaceholder()
-                        if (loaded == null && issue != null) TextButton(onClick = { issue = null; retry++ }) { Text(appStringResource(R.string.setup_retry)) }
+                        if (loaded == null && issue != null) TextButton(onClick = { issue = null; retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
                     }
                 }
                 if (discoveryContent != null) item(key = "catalog-source-discovery") {
@@ -426,12 +440,21 @@ internal fun AddonExploreDetails(
                 if (!television && showActions) item(key = "primary-actions", contentType = "actions") { primaryActions() }
             }, episodes = {
                 if (visible.isNotEmpty()) {
+                    item(key = "season-download") {
+                        SeasonDownloadAction(visible.map(AddonEpisode::toMediaEpisode), downloads,
+                            Modifier.padding(horizontal = inset), seasonDownloads) { episode, publish ->
+                                val target = episodeMediaItem(item, episode)
+                                val sources = store.allSources(media, episode.url, episode.season, episode.episode,
+                                    onProgress = { _, _, found -> publish(target, orderDownloadSources(found, preference, filter)) })
+                                publish(target, orderDownloadSources(sources, preference, filter))
+                        }
+                    }
                     item {
-                        Row(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionFlow(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { seasonPicker = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                                Text(if (season != null && season > 0) appStringResource(R.string.ui_season_number, season) else "Specials")
+                                ActionLabel(if (season != null && season > 0) appStringResource(R.string.ui_season_number, season) else appStringResource(R.string.ui_extra_special_episodes))
                             }
-                            OutlinedButton(onClick = reverseOrder, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { Text(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first)) }
+                            OutlinedButton(onClick = reverseOrder, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(if (ascending) R.string.ui_oldest_first else R.string.ui_newest_first)) }
                         }
                     }
                     items(if (ascending) visible else visible.asReversed(), key = AddonEpisode::id) { video ->
@@ -450,7 +473,7 @@ internal fun AddonExploreDetails(
             })
         }
     }
-    if (seasonPicker) SeasonPicker(groups.keys.sorted().map { TmdbSeason(it, if (it > 0) "Season $it" else "Specials") }, season,
+    if (seasonPicker) SeasonPicker(groups.keys.sorted().map { TmdbSeason(it, if (it > 0) "Season $it" else appStringResource(R.string.ui_extra_special_episodes)) }, season,
         close = { seasonPicker = false }) { customSeason = it.number; selectSeason(it.number) }
     downloadOptions?.let { request ->
         DownloadSourcePickerDialog(request, close = { downloadOptions = null }) { target, chosen ->
