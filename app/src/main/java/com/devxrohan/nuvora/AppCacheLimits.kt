@@ -19,7 +19,10 @@ internal data class CacheStorageCapacity(val totalBytes: Long, val availableByte
     }
 }
 
-internal data class AppCacheLimits(val image: Int = 64, val video: Int = 304, val other: Int = 128) {
+private const val DefaultImageCacheMiB = 96
+private const val DefaultVideoCacheMiB = 416
+
+internal data class AppCacheLimits(val image: Int = DefaultImageCacheMiB, val video: Int = DefaultVideoCacheMiB, val other: Int = 128) {
     val media3Bytes get() = video * CacheMiB * 5 / 9
     val relayBytes get() = video * CacheMiB - media3Bytes
     val repositoryBytes get() = other * CacheMiB / 8
@@ -41,7 +44,7 @@ internal data class AppCacheLimits(val image: Int = 64, val video: Int = 304, va
         fun inUse(context: Context): AppCacheLimits = active ?: saved(context).also { active = it }
 
         fun saved(context: Context): AppCacheLimits = preferences(context).let { prefs ->
-            capacity(context).clamp(AppCacheLimits(prefs.getInt("image", 64), prefs.getInt("video", 304), prefs.getInt("other", 128)))
+            capacity(context).clamp(AppCacheLimits(prefs.getInt("image", DefaultImageCacheMiB), prefs.getInt("video", DefaultVideoCacheMiB), prefs.getInt("other", 128)))
         }
 
         fun save(context: Context, image: Int, video: Int, other: Int) {

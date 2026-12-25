@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -93,8 +92,8 @@ internal fun ExtensionPagePrompt(dialogs: ExtensionPageDialogs) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(prompt.message, Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()))
                     if (prompt.default != null) {
-                        OutlinedTextField(answer, { answer = it },
-                            Modifier.fillMaxWidth().focusRequester(initial).remoteTextField(),
+                        AppTextField(answer, { answer = it },
+                            Modifier.fillMaxWidth().focusRequester(initial),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { accept() }),

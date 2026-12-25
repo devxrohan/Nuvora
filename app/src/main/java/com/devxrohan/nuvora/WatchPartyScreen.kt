@@ -62,12 +62,16 @@ internal fun WatchPartyLobby(room: WatchPartyRoom, artwork: TmdbService, watch: 
         }
     }
     Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
-        val panel = if (roomId == null) Modifier.heightIn(max = 360.dp) else Modifier.fillMaxHeight()
-        Surface(Modifier.widthIn(max = 660.dp).fillMaxWidth().then(panel).padding(vertical = 6.dp),
+        val floating = LocalFloatingNavEndSpace.current > 0.dp
+        val panel = when {
+            roomId == null -> Modifier.heightIn(max = if (floating) 280.dp else 320.dp)
+            floating -> Modifier.heightIn(max = 520.dp).fillMaxHeight()
+            else -> Modifier.fillMaxHeight()
+        }
+        Surface(Modifier.widthIn(max = if (roomId == null) 420.dp else 660.dp).fillMaxWidth()
+            .padding(bottom = LocalFloatingNavEndSpace.current).then(panel).padding(vertical = 6.dp),
             shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-            val endSpace = if (roomId == null) 0.dp else LocalFloatingNavEndSpace.current
-            PartyRoomContent(room, artwork, modifier = Modifier.padding(bottom = endSpace),
-                watch = watch, openAccount = openAccount)
+            PartyRoomContent(room, artwork, watch = watch, openAccount = openAccount)
         }
     }
 }
@@ -93,7 +97,7 @@ internal fun WatchPartyPanel(
             val drawerFocus = if (remote && visible) Modifier
                 .focusProperties { onExit = { cancelFocusChange() } }.focusGroup() else Modifier
             Surface(Modifier.fillMaxSize().then(drawerFocus), color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = androidx.compose.ui.graphics.RectangleShape) {
+                shape = PlayerDrawerShape) {
                 PartyRoomContent(room, artwork, create = { room.create(identify(item), episode, player) },
                     playerPanel = true, workScope = scope)
             }
@@ -171,15 +175,16 @@ private fun PartyRoomContent(
     }
 
     val fullHeight = playerPanel || roomId != null
+    val compactLobby = !fullHeight && LocalFloatingNavEndSpace.current > 0.dp
     val sizing = if (fullHeight) Modifier.fillMaxHeight() else Modifier
     Column(modifier.fillMaxWidth().then(sizing).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (playerPanel) Text(appTranslatedText("Watch Party"), style = MaterialTheme.typography.titleLarge)
         if (roomId == null) {
             Column(Modifier.weight(1f, fill = fullHeight).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compactLobby) 8.dp else 12.dp)) {
                 if (!playerPanel) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                    Icon(painterResource(R.drawable.ic_watch_party), null, Modifier.padding(16.dp).size(28.dp),
+                    Icon(painterResource(R.drawable.ic_watch_party), null, Modifier.padding(if (compactLobby) 10.dp else 16.dp).size(if (compactLobby) 22.dp else 28.dp),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
                 if (playerPanel && localProfile != null) {
@@ -204,10 +209,9 @@ private fun PartyRoomContent(
                     Text(appTranslatedText("Enter the room code from your host."), textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val joinEnabled = !busy && PartyCodeFormat.matches(code.trim())
-                    OutlinedTextField(code, { raw ->
+                    AppTextField(code, { raw ->
                         code = partyInviteCode(raw) ?: raw.filter { it.isLetterOrDigit() || it == '-' }.take(20)
-                    }, modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().focusRequester(codeFocus)
-                        .tvFocusHighlight(RoundedCornerShape(16.dp)).remoteTextField(),
+                    }, modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().focusRequester(codeFocus),
                         enabled = !busy, singleLine = true, shape = RoundedCornerShape(16.dp),
                         textStyle = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = FontFamily.Monospace, letterSpacing = 3.sp, textAlign = TextAlign.Center),

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,7 +30,7 @@ internal fun List<StreamResult>.filterSourceRows(query: String, hdOnly: Boolean)
 @Composable
 internal fun SourceSheetFilters(query: String, onQueryChange: (String) -> Unit, hdOnly: Boolean, toggleHd: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(query, onQueryChange, Modifier.fillMaxWidth().remoteTextField(),
+        AppTextField(query, onQueryChange, Modifier.fillMaxWidth(),
             label = { Text(appStringResource(R.string.app_text_filter_sources)) }, singleLine = true)
         CatalogChoiceChip(hdOnly, toggleHd, label = { ActionLabel(appStringResource(R.string.app_text_1080p_and_above)) })
     }

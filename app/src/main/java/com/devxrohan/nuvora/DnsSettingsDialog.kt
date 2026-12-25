@@ -26,7 +26,7 @@ internal fun DnsSettingsDialog(initial: AppDnsSettings, close: () -> Unit, save:
                 if (enabled) {
                     SettingsTile(appStringResource(R.string.app_text_resolver), provider.label) { picking = true }
                     if (provider == DnsEndpoint.Custom) {
-                        OutlinedTextField(custom, { custom = it }, Modifier.fillMaxWidth().remoteTextField(),
+                        AppTextField(custom, { custom = it }, Modifier.fillMaxWidth(),
                             label = { Text(appStringResource(R.string.app_text_https_resolver_url)) }, singleLine = true, isError = invalid)
                     }
                 }

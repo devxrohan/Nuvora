@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -19,6 +20,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CacheStorageDialog(close: () -> Unit, openUpdates: () -> Unit) {
     val context = LocalContext.current
+    val remote = usesTelevisionLayout()
+    val cancelFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val scope = rememberCoroutineScope()
     val initial = remember(context) { AppCacheLimits.saved(context) }
     val active = remember(context) { AppCacheLimits.inUse(context) }
@@ -32,13 +35,11 @@ internal fun CacheStorageDialog(close: () -> Unit, openUpdates: () -> Unit) {
     val apkBytes by produceState(0L, context, revision) { value = AppUpdateInstaller.cachedUpdateBytes(context) }
     val chosen = AppCacheLimits(image.toIntOrNull() ?: 0, video.toIntOrNull() ?: 0, other.toIntOrNull() ?: 0)
     val valid = capacity.allows(chosen)
-    fun availableRange(range: IntRange, first: Int, second: Int): IntRange =
-        range.first..minOf(range.last, capacity.budgetMiB - first - second).coerceAtLeast(range.first)
-    val imageRange = availableRange(capacity.imageRange, chosen.video.coerceAtLeast(128), chosen.other.coerceAtLeast(64))
-    val videoRange = availableRange(capacity.videoRange, chosen.image.coerceAtLeast(32), chosen.other.coerceAtLeast(64))
-    val otherRange = availableRange(capacity.otherRange, chosen.image.coerceAtLeast(32), chosen.video.coerceAtLeast(128))
+    val imageRange = capacity.imageRange
+    val videoRange = capacity.videoRange
+    val otherRange = capacity.otherRange
     AlertDialog(onDismissRequest = close, title = { Text(appTranslatedText("Cache limits")) }, text = {
-        Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+        Column(Modifier.fillMaxWidth().heightIn(max = if (remote) 310.dp else 430.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(appTranslatedText("Limits apply after restarting Nuvora. Older cached files make room as new data is cached."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -83,7 +84,19 @@ internal fun CacheStorageDialog(close: () -> Unit, openUpdates: () -> Unit) {
             runCatching { AppCacheLimits.save(context, chosen.image, chosen.video, chosen.other) }
                 .onSuccess { close() }.onFailure { info = it.message }
         }) { ActionLabel(appTranslatedText("Save limits")) }
-    }, dismissButton = { DialogActionButton(onClick = close) { ActionLabel(appTranslatedText("Cancel")) } })
+    }, dismissButton = {
+        val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+        var initialFocusSet by remember { mutableStateOf(false) }
+        LaunchedEffect(remote, windowFocused) {
+            if (remote && windowFocused && !initialFocusSet) {
+                withFrameNanos { }
+                initialFocusSet = cancelFocus.requestFocus()
+            }
+        }
+        DialogActionButton(onClick = close, modifier = Modifier.focusRequester(cancelFocus)) {
+            ActionLabel(appTranslatedText("Cancel"))
+        }
+    })
 }
 
 @Composable
@@ -105,8 +118,8 @@ private fun CacheLimitSlider(label: String, description: String, value: String, 
                 Text(label, style = MaterialTheme.typography.titleSmall)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedTextField(value, { text -> change(text.filter(Char::isDigit).take(4)) },
-                modifier = Modifier.width(96.dp).tvFocusHighlight(MaterialTheme.shapes.medium),
+            AppTextField(value, { text -> change(text.filter(Char::isDigit).take(4)) },
+                modifier = Modifier.width(96.dp),
                 label = { Text("MiB") }, singleLine = true, shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = !valid)
         }

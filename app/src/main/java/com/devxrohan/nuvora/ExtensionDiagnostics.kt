@@ -171,18 +171,18 @@ private fun ExtensionDiagnosticsDialog(
             if (providerTest) Text(appTranslatedText("Tests each provider using its own Home, search results, details and links."),
                 style = MaterialTheme.typography.bodyMedium)
             else if (automaticTitle) Text(sampleTitle ?: "Uses a popular title from the catalog.", style = MaterialTheme.typography.bodyMedium)
-            else OutlinedTextField(query, { query = it }, enabled = !running, singleLine = true,
-                modifier = Modifier.fillMaxWidth().remoteTextField(),
+            else AppTextField(query, { query = it }, enabled = !running, singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
                 label = { Text(appTranslatedText("Title")) })
             if (!providerTest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!series, { series = false }, { ActionLabel(appTranslatedText("Movie")) }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                 FilterChip(series, { series = true }, { ActionLabel(appTranslatedText("Series")) }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
             }
             if (series && !automaticTitle && !providerTest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(season, { season = it.filter(Char::isDigit).take(4) }, singleLine = true,
-                    enabled = !running, modifier = Modifier.weight(1f).remoteTextField(), label = { Text(appTranslatedText("Season")) })
-                OutlinedTextField(episode, { episode = it.filter(Char::isDigit).take(4) }, singleLine = true,
-                    enabled = !running, modifier = Modifier.weight(1f).remoteTextField(), label = { Text(appTranslatedText("Episode")) })
+                AppTextField(season, { season = it.filter(Char::isDigit).take(4) }, singleLine = true,
+                    enabled = !running, modifier = Modifier.weight(1f), label = { Text(appTranslatedText("Season")) })
+                AppTextField(episode, { episode = it.filter(Char::isDigit).take(4) }, singleLine = true,
+                    enabled = !running, modifier = Modifier.weight(1f), label = { Text(appTranslatedText("Episode")) })
             }
             if (targets.isEmpty()) Text(appTranslatedText("No installed providers"))
             else {

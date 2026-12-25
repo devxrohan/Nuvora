@@ -77,10 +77,10 @@ internal fun accountSettingsContent(accounts: TrackingAccounts): LazyListScope.(
     editing?.let { service ->
         AlertDialog(onDismissRequest = { editing = null }, title = { Text(appStringResource(R.string.ui_connect_account, service.label)) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(id, { id = it }, modifier = Modifier.remoteTextField(),
+                AppTextField(id, { id = it }, modifier = Modifier,
                     label = { Text(appStringResource(R.string.app_text_client_id)) }, singleLine = true)
-                if (service == Tracker.Trakt) OutlinedTextField(secret, { secret = it }, label = { Text(appStringResource(R.string.app_text_client_secret)) },
-                    modifier = Modifier.remoteTextField(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                if (service == Tracker.Trakt) AppTextField(secret, { secret = it }, label = { Text(appStringResource(R.string.app_text_client_secret)) },
+                    modifier = Modifier, singleLine = true, visualTransformation = PasswordVisualTransformation())
             }
         }, confirmButton = {
             DialogActionButton(enabled = id.isNotBlank() && (service != Tracker.Trakt || secret.isNotBlank()), onClick = {

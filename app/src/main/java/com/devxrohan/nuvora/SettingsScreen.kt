@@ -610,7 +610,7 @@ internal fun SettingsScreen(
                     else -> error("Unknown settings key")
                 })
             }, text = {
-            OutlinedTextField(keyInput, { keyInput = it }, singleLine = true,
+            AppTextField(keyInput, { keyInput = it }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
         }, confirmButton = {

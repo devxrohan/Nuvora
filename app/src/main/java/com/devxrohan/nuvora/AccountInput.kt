@@ -18,7 +18,7 @@ internal fun AccountInput(
     focusBelow: (() -> Boolean)? = null,
 ) {
     val shape = RoundedCornerShape(20.dp)
-    OutlinedTextField(value, onChange, modifier.tvFocusHighlight(shape).remoteTextField(focusBelow = focusBelow), enabled = enabled,
+    AppTextField(value, onChange, modifier, focusBelow = focusBelow, enabled = enabled,
         label = if (alwaysShowHint) null else { { Text(appTranslatedText(label)) } },
         placeholder = if (alwaysShowHint) { { Text(appTranslatedText(label)) } } else null,
         singleLine = true, shape = shape, trailingIcon = trailingIcon,
@@ -32,7 +32,7 @@ internal fun AccountInput(
             focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            focusedBorderColor = if (usesTelevisionLayout()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         ))
 }

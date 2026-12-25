@@ -182,10 +182,10 @@ private fun PluginOptions(title: String, fields: List<JSONObject>, previous: JSO
                         val numeric = field.optString("type") == "number"
                         val password = field.optBoolean("isPassword")
                         val raw = values[key]?.toString().orEmpty()
-                        OutlinedTextField(values[key]?.toString().orEmpty(), { input ->
+                        AppTextField(values[key]?.toString().orEmpty(), { input ->
                             values[key] = input
                         }, label = { Text(label) }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().remoteTextField(),
+                            modifier = Modifier.fillMaxWidth(),
                             isError = numeric && raw.isNotBlank() && raw.toDoubleOrNull()?.isFinite() != true,
                             keyboardOptions = KeyboardOptions(keyboardType = when {
                                 numeric -> KeyboardType.Decimal

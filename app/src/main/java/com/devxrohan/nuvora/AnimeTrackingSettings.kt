@@ -56,11 +56,11 @@ internal fun animeTrackingSettings(accounts: AnimeTrackingAccounts): @Composable
             title = { Text(appStringResource(R.string.ui_connect_account, tracker.label)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(client, { client = it; requireLink = false }, Modifier.remoteTextField(),
+                    AppTextField(client, { client = it; requireLink = false }, Modifier,
                         label = { Text(appStringResource(R.string.app_text_client_id)) }, singleLine = true)
                     if (mal) {
                         Text(appStringResource(R.string.ui_extra_register_redirect, malRedirect))
-                        OutlinedTextField(secret, { secret = it }, Modifier.remoteTextField(),
+                        AppTextField(secret, { secret = it }, Modifier,
                             label = { Text(appStringResource(R.string.app_text_client_secret_optional)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     } else {
@@ -71,7 +71,7 @@ internal fun animeTrackingSettings(accounts: AnimeTrackingAccounts): @Composable
                             requireLink = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isFailure
                         }, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.app_text_open_anilist)) }
                         if (requireLink && validClient) SelectionContainer { Text(aniListPinUrl(client.trim())) }
-                        OutlinedTextField(pin, { pin = it }, Modifier.remoteTextField(),
+                        AppTextField(pin, { pin = it }, Modifier,
                             label = { Text(appStringResource(R.string.app_text_anilist_access_token)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     }

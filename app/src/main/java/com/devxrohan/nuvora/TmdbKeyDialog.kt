@@ -39,12 +39,12 @@ internal fun TmdbKeyDialog(initialKey: String, catalog: TmdbService, close: () -
         title = { Text(appStringResource(R.string.app_text_tmdb_api_key)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                AppTextField(
                     input, { input = it; error = null }, enabled = !checking, singleLine = true,
                     readOnly = remote && !editing,
                     modifier = Modifier.focusRequester(field)
-                        .onFocusChanged { if (!it.isFocused) editing = false }
-                        .remoteTextField(startEditing = { editing = true }),
+                        .onFocusChanged { if (!it.isFocused) editing = false },
+                    startEditing = { editing = true },
                     label = { Text(appStringResource(R.string.app_text_api_key)) },
                     visualTransformation = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = { CredentialVisibility(visible) { visible = !visible } },

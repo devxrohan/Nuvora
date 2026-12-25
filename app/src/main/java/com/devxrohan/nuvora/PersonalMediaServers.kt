@@ -98,8 +98,8 @@ internal fun PersonalMediaServerTile(play: (MediaItem, StreamResult) -> Unit) {
                             Text(option.name, Modifier.padding(top = 12.dp))
                         }
                     }
-                    OutlinedTextField(address, { address = it }, label = { Text(appTranslatedText("Server URL")) }, singleLine = true)
-                    OutlinedTextField(token, { token = it }, label = { Text(appTranslatedText("User access token")) }, singleLine = true,
+                    AppTextField(address, { address = it }, label = { Text(appTranslatedText("Server URL")) }, singleLine = true)
+                    AppTextField(token, { token = it }, label = { Text(appTranslatedText("User access token")) }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation())
                     Button(onClick = {
                         val url = address.trim().toHttpUrlOrNull()

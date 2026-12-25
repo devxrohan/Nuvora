@@ -447,12 +447,10 @@ private fun ExtensionField(node: JSONObject, id: Int, action: (Int, String, Any?
         "url" -> KeyboardType.Uri
         else -> KeyboardType.Text
     }
-    OutlinedTextField(
+    AppTextField(
         value = edited,
         onValueChange = { edited = it; action(id, "text", it) },
-        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.let {
-            if (multiline) it else it.remoteTextField()
-        },
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         label = { if (hint != null) Text(hint) },
         enabled = node.optBoolean("enabled", true),
         singleLine = !multiline,

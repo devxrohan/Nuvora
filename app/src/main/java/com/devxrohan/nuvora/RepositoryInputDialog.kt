@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,14 +57,14 @@ internal fun RepositoryInputDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                AppTextField(
                     value = value,
                     onValueChange = onChange,
                     enabled = !busy,
                     readOnly = remote && !editing,
                     modifier = Modifier.fillMaxWidth().focusRequester(field)
-                        .onFocusChanged { if (!it.isFocused) editing = false }
-                        .remoteTextField(startEditing = { editing = true }),
+                        .onFocusChanged { if (!it.isFocused) editing = false },
+                    startEditing = { editing = true },
                     label = { Text(label) },
                     isError = error != null,
                     supportingText = error?.let { message -> { Text(message) } },

@@ -45,7 +45,7 @@ internal fun debridAccountContent(service: DebridService): LazyListScope.() -> U
                         CatalogChoiceChip(selected = provider == option, onClick = { provider = option },
                             label = { ActionLabel(option.label) })
                     }
-                    OutlinedTextField(key, { key = it }, Modifier.remoteTextField(), label = { Text(appStringResource(R.string.app_text_api_key)) },
+                    AppTextField(key, { key = it }, Modifier, label = { Text(appStringResource(R.string.app_text_api_key)) },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     Text(appStringResource(R.string.app_text_playing_a_magnet_sends_it_to_your_selected_account))
