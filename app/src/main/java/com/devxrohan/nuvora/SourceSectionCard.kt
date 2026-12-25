@@ -89,7 +89,7 @@ internal fun SourceDiscoveryCard(title: String, count: Int, label: String, open:
     SourceSectionCard(title, count.toString()) {
         val width = if (usesTelevisionLayout()) Modifier.widthIn(max = 300.dp) else Modifier
         OutlinedButton(onClick = open, modifier = width.fillMaxWidth().tvFocusHighlight(verticalInset = 4.dp)) {
-            Text(label)
+            ActionLabel(label)
         }
     }
 }
@@ -120,7 +120,7 @@ internal fun DiscoveryActionButton(label: String, refresh: Boolean = false, load
                     color = colors.onSurfaceVariant)
                 else Icon(painterResource(if (refresh) R.drawable.ic_action_refresh else R.drawable.ic_nav_search), null,
                     Modifier.size(18.dp))
-                Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                ActionLabel(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

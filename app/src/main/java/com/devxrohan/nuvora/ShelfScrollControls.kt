@@ -2,7 +2,6 @@ package com.devxrohan.nuvora
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +42,7 @@ internal fun ShelfScrollControls(state: LazyListState) {
 private fun ShelfStep(glyph: String, label: String, action: () -> Unit) {
     TextButton(onClick = action, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp).semantics {
         contentDescription = label
-    }) { Text(glyph) }
+    }) { ActionLabel(glyph) }
 }
 
 internal fun shelfScrollTarget(first: Int, visible: Int, count: Int, direction: Int): Int =

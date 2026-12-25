@@ -51,7 +51,7 @@ internal fun AnimeExploreScreen(
     }
 
     ExploreCatalogSearch("Search anime", language, history, artwork,
-        tmdbKey = settings.tmdbKey, useTmdbSuggestions = false,
+        tmdbKey = settings.tmdbKey,
         scopedProvider = SearchProviderOption("anilist", "AniList", null),
         supportedTypes = setOf(CatalogSearchFilter.Anime, CatalogSearchFilter.AnimeMovies, CatalogSearchFilter.Ova), itemKey = TmdbTitle::key, titleOf = { it },
         search = { term, page -> catalog.search(term, page, language) }, open = open) { _, openSearch ->
@@ -64,16 +64,18 @@ internal fun AnimeExploreScreen(
             if (refresh == 0) return@LaunchedEffect
             refreshing = true
             try {
-                refreshedShelves = AnimeShelf.entries.associateWith { shelf -> fetchExplorePage { loadShelf(shelf, 1) } }
+                refreshedShelves = AnimeShelf.entries.associateWith { shelf ->
+                    fetchExplorePage { catalog.shelf(shelf, 1, language, genre, year, rating, refresh = true) }
+                }
             } finally { refreshing = false }
         }
         CatalogBrowseFrame(state, heroAtTop = true, refreshing = refreshing, refresh = { refresh++ }, actions = {
             ExploreCatalogSelector(ExploreMode.anime, pickMode) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { CatalogChoiceChip(choice == "Genre", { choice = "Genre" }, label = { Text(genre ?: "Genre") }, modifier = LocalCatalogFilterEntry.current) }
-                        item { CatalogChoiceChip(choice == "Year", { choice = "Year" }, label = { Text(year?.toString() ?: "Year") }) }
-                        item { CatalogChoiceChip(choice == "Rating", { choice = "Rating" }, label = { Text(rating?.let { "$it+" } ?: "Rating") }) }
-                        item { CatalogChoiceChip(choice == "Title language", { choice = "Title language" }, label = { Text(appStringResource(R.string.app_text_title_language)) }) }
+                        item { CatalogChoiceChip(choice == "Genre", { choice = "Genre" }, label = { ActionLabel(genre ?: "Genre") }, modifier = LocalCatalogFilterEntry.current) }
+                        item { CatalogChoiceChip(choice == "Year", { choice = "Year" }, label = { ActionLabel(year?.toString() ?: "Year") }) }
+                        item { CatalogChoiceChip(choice == "Rating", { choice = "Rating" }, label = { ActionLabel(rating?.let { "$it+" } ?: "Rating") }) }
+                        item { CatalogChoiceChip(choice == "Title language", { choice = "Title language" }, label = { ActionLabel(appStringResource(R.string.app_text_title_language)) }) }
                     }
                 val filter = choice
                 val choices = when (filter) {
@@ -103,7 +105,7 @@ internal fun AnimeExploreScreen(
             }
             CatalogSearchIcon(openSearch)
         }) { topPadding ->
-            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = 24.dp),
+            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(key = AnimeShelf.Trending.name) {
                     key(language, genre, year, rating) {
@@ -113,7 +115,8 @@ internal fun AnimeExploreScreen(
                     }
                 }
                 if (continueWatching != null) item(key = "continue-watching") { continueWatching() }
-                items(AnimeShelf.entries.filter { it != AnimeShelf.Trending }, key = AnimeShelf::name) { shelf ->
+                items(AnimeShelf.entries.filter { it != AnimeShelf.Trending && "anime:${it.name}" !in settings.hiddenHomeRows }
+                    .sortedBy { settings.homeRowOrder.searchOrder("anime:${it.name}") }, key = AnimeShelf::name) { shelf ->
                     key(language, genre, year, rating) {
                     AnimeShelfRow(shelf, catalog, artwork, loadShelf, open, heroActions, refreshedShelves[shelf]) { expanded = shelf.name }
                     }
@@ -143,33 +146,35 @@ private fun AnimeShelfRow(
     val page = refreshed?.takeIf { it.isSuccess } ?: loadedPage
     val result = page
     val titles = result?.getOrNull()?.titles.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (shelf == AnimeShelf.Trending) {
-            when {
-                result == null -> HomeHeroPlaceholder(usesTelevisionLayout())
-                titles.isEmpty() -> MissingCatalogHero()
-                else -> {
-                    val featured = remember(titles) { titles.take(5) }
-                    val images by produceState<List<CatalogHeroSlide>?>(null, featured) {
-                        value = coroutineScope { featured.map { title -> async { anime.hero(title) } }.map { it.await() } }
+    HomeCardRow("anime:${shelf.name}", "anime") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (shelf == AnimeShelf.Trending) {
+                when {
+                    result == null -> HomeHeroPlaceholder(usesTelevisionLayout())
+                    titles.isEmpty() -> MissingCatalogHero()
+                    else -> {
+                        val featured = remember(titles) { titles.take(5) }
+                        val images by produceState<List<CatalogHeroSlide>?>(null, featured) {
+                            value = coroutineScope { featured.map { title -> async { anime.hero(title) } }.map { it.await() } }
+                        }
+                        CatalogHero(images ?: featured.map { it.heroSlide() }, artwork, usesTelevisionLayout(),
+                            heroActions.forItems { index: Int -> featured[index] })
                     }
-                    CatalogHero(images ?: featured.map { it.heroSlide() }, artwork, usesTelevisionLayout(),
-                        heroActions.forItems { index: Int -> featured[index] })
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(shelf.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (titles.isNotEmpty()) ShelfViewAll(expand)
-        }
-        when {
-            result == null -> CatalogShelfPlaceholder()
-            result.isFailure -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) { Text(appStringResource(R.string.app_text_couldn_t_load_anime_retry)) }
-            titles.isEmpty() -> Text(appStringResource(R.string.app_text_no_titles_found), Modifier.padding(horizontal = 16.dp))
-            else -> MediaHorizontalList(titles, TmdbTitle::key) { item ->
-                PosterCard(item, artwork, false, catalogCard = true) { open(item) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(shelf.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (titles.isNotEmpty()) ShelfViewAll(expand)
+            }
+            when {
+                result == null -> CatalogShelfPlaceholder()
+                result.isFailure -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) { ActionLabel(appStringResource(R.string.app_text_couldn_t_load_anime_retry)) }
+                titles.isEmpty() -> Text(appStringResource(R.string.app_text_no_titles_found), Modifier.padding(horizontal = 16.dp))
+                else -> MediaHorizontalList(titles, TmdbTitle::key) { item ->
+                    PosterCard(item, artwork, false, catalogCard = true) { open(item) }
+                }
             }
         }
     }

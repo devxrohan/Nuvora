@@ -42,9 +42,20 @@ internal fun CatalogBrowseFrame(
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
     if (usesTelevisionLayout()) {
+        val refreshState = rememberPullToRefreshState()
         Column(Modifier.fillMaxSize()) {
-            CatalogToolbar(solid = true, title = title, actions = actions)
-            Box(Modifier.weight(1f)) { content(0.dp) }
+            CatalogToolbar(solid = true, title = title) {
+                actions()
+                if (refresh != null) IconButton(onClick = refresh, enabled = !refreshing, modifier = Modifier.tvIconFocus()) {
+                    Icon(painterResource(R.drawable.ic_action_refresh), appTranslatedText("Refresh"))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (refresh == null) Modifier else
+                Modifier.pullToRefresh(isRefreshing = refreshing, state = refreshState, onRefresh = { if (!refreshing) refresh() }))) {
+                content(0.dp)
+                if (refresh != null) PullToRefreshDefaults.LoadingIndicator(
+                    isRefreshing = refreshing, state = refreshState, modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
         return
     }
@@ -62,7 +73,7 @@ internal fun CatalogBrowseFrame(
     }
     val refreshState = rememberPullToRefreshState()
     Box(Modifier.fillMaxSize().then(if (refresh == null) Modifier else
-        Modifier.pullToRefresh(isRefreshing = refreshing, state = refreshState, onRefresh = refresh))) {
+        Modifier.pullToRefresh(isRefreshing = refreshing, state = refreshState, onRefresh = { if (!refreshing) refresh() }))) {
         content(if (heroAtTop) 0.dp else inset + 56.dp)
         CatalogToolbar(solid = !heroAtTop, scrollShade = scrollShade, title = title, actions = actions)
         if (refresh != null) PullToRefreshDefaults.LoadingIndicator(
@@ -128,7 +139,7 @@ internal fun NuvoraWordmark(height: Dp, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun CatalogSearchIcon(open: () -> Unit) {
-    IconButton(onClick = open, modifier = Modifier.tvIconFocus()) { DestinationIcon(Destination.Search, "Search") }
+    IconButton(onClick = open, modifier = Modifier.tvIconFocus()) { DestinationIcon(Destination.Search, appStringResource(R.string.nuvora_search)) }
 }
 
 @Composable
@@ -145,7 +156,7 @@ internal fun CatalogSelector(label: String, open: () -> Unit) {
         contentColor = LocalContentColor.current,
     ) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+            ActionLabel(label, maxLines = 1, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -175,11 +186,11 @@ internal fun ExploreCatalogSelector(
             if (sourcePicker != null) HomeSourceTabs(mode, sourcePicker.select, sourceFocus, filterFocus.takeIf { filters != null })
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (providers != null) CatalogChoiceChip(false, { choosing = false; providers() },
-                    label = { Text("Providers") })
+                    label = { ActionLabel(appTranslatedText("Providers")) })
                 choices.forEach { (option, name) ->
                     CatalogChoiceChip(option == mode, onClick = {
                         if (option != mode) { choosing = false; pick(option) }
-                    }, label = { Text(name) })
+                    }, label = { ActionLabel(name) })
                 }
             }
             if (filters != null) {
@@ -193,7 +204,7 @@ internal fun ExploreCatalogSelector(
     }
     val title = appStringResource(if (sourcePicker != null) R.string.app_text_select_provider else R.string.app_text_explore_catalog)
     if (remote) AlertDialog(onDismissRequest = { setChoosing(false) }, title = { Text(title) },
-        text = content, confirmButton = { DialogActionButton(onClick = { setChoosing(false) }) { Text(appStringResource(R.string.ui_setup_done)) } })
+        text = content, confirmButton = { DialogActionButton(onClick = { setChoosing(false) }) { ActionLabel(appStringResource(R.string.ui_setup_done)) } })
     else ModalBottomSheet(onDismissRequest = { setChoosing(false) },
         sheetState = sourcePicker?.sheetState ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)

@@ -47,6 +47,8 @@ internal fun ExploreScreen(
     heroActions: HeroActions<TmdbTitle>,
     mode: ExploreMode = ExploreMode.movies,
     catalogName: String? = null,
+    extraCatalogRow: (@Composable (String) -> Unit)? = null,
+    additionalHomeRows: Set<String> = emptySet(),
     openTitle: (TmdbTitle) -> Unit,
 ) {
     val continueWatching = LocalCatalogContinueWatching.current
@@ -57,7 +59,6 @@ internal fun ExploreScreen(
                 "picker" -> null
                 else -> "Home"
             }, actions = { ExploreCatalogSelector(mode, pickMode, catalogName) })
-            continueWatching?.invoke()
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier.widthIn(max = 360.dp),
@@ -67,7 +68,7 @@ internal fun ExploreScreen(
                     Text(appStringResource(R.string.app_text_set_up_tmdb), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                     Text(appStringResource(R.string.app_text_enter_your_tmdb_api_key_to_browse_and_search_the_catalog), textAlign = TextAlign.Center)
                     FilledTonalButton(onClick = openSettings, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                        Text(appStringResource(R.string.nuvora_settings))
+                        ActionLabel(appStringResource(R.string.nuvora_settings))
                     }
                 }
             }
@@ -82,7 +83,9 @@ internal fun ExploreScreen(
     val kind = "movie"
     val language = settings.exploreLanguage
     val filters = ExploreFilters(genre, year, rating)
-    val categories = ExploreShelf.entries.filter { it != ExploreShelf.Hero }
+    val rowPrefix = if (mode == ExploreMode.nuvio) "nuvio:" else ""
+    val categories = ExploreShelf.entries.filterNot { it == ExploreShelf.Hero || "$rowPrefix${it.name}" in settings.hiddenHomeRows }
+        .sortedBy { settings.homeRowOrder.searchOrder("$rowPrefix${it.name}") }
     val apiKey = settings.tmdbKey
     var retry by remember { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -144,30 +147,45 @@ internal fun ExploreScreen(
             }
             CatalogSearchIcon(openSearch)
         }) { topPadding ->
-            LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding, bottom = 24.dp),
+            LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(key = "explore-hero") {
                     TmdbExploreHero(catalog, apiKey, language, filters, heroActions, refresh)
                 }
                 if (continueWatching != null) item(key = "continue-watching") { continueWatching() }
-                items(categories, key = ExploreShelf::name) { shelf ->
-                    val result = rows[shelf]
-                    val titles = result?.getOrNull()?.titles.orEmpty()
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(shelf.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (titles.isNotEmpty()) ShelfViewAll { expanded = shelf.name }
-                        }
-                        when {
-                            result == null -> CatalogShelfPlaceholder()
-                            result.isFailure -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) {
-                                Text(catalogErrorMessage(result.exceptionOrNull(), "Couldn't load this row.") + " Retry")
+                if (mode == ExploreMode.movies && settings.personalizedHome) item(key = "for-you") {
+                    HomeCardRow("home:for-you", "catalog") { PersonalizedShelf(catalog, openTitle) }
+                }
+                val builtIn = categories.associateBy { "$rowPrefix${it.name}" }
+                val extra = if (mode == ExploreMode.movies && extraCatalogRow != null)
+                    additionalHomeRows + settings.extraHomeRows.filter { it.startsWith("cloud-row:") } else emptySet()
+                val rowKeys = (settings.homeRowOrder + extra + builtIn.keys).distinct().filter { it in extra || it in builtIn }
+                items(rowKeys, key = { it }) { rowKey ->
+                    val shelf = builtIn[rowKey]
+                    if (shelf == null) {
+                        extraCatalogRow?.invoke(rowKey)
+                        return@items
+                    }
+                    val service = if (mode == ExploreMode.nuvio) "nuvio" else "catalog"
+                    HomeCardRow(rowKey, service) {
+                        val result = rows[shelf]
+                        val titles = result?.getOrNull()?.titles.orEmpty()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(appTranslatedText(shelf.label), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (titles.isNotEmpty()) ShelfViewAll { expanded = shelf.name }
                             }
-                            titles.isEmpty() -> Text(appStringResource(R.string.app_text_no_titles_found), Modifier.padding(horizontal = 16.dp))
-                            else -> MediaHorizontalList(titles, TmdbTitle::key) { title ->
-                                PosterCard(title, catalog, false, catalogCard = true) { openTitle(title) }
+                            when {
+                                result == null -> CatalogShelfPlaceholder()
+                                result.isFailure -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) {
+                                    ActionLabel(catalogErrorMessage(result.exceptionOrNull(), "Couldn't load this row.") + " Retry")
+                                }
+                                titles.isEmpty() -> Text(appStringResource(R.string.app_text_no_titles_found), Modifier.padding(horizontal = 16.dp))
+                                else -> MediaHorizontalList(titles, TmdbTitle::key) { title ->
+                                    PosterCard(title, catalog, false, catalogCard = true) { openTitle(title) }
+                                }
                             }
                         }
                     }
@@ -199,13 +217,13 @@ private fun TmdbExploreHero(
         try {
             val loaded = catalog.homePage(ExploreShelf.Hero, apiKey, language, filters, refresh = refresh != 0).titles
             val featured = if (loaded.size < 3 && language != "en-US")
-                catalog.homePage(ExploreShelf.Hero, apiKey, "en-US", ExploreFilters()).titles else loaded
+                catalog.homePage(ExploreShelf.Hero, apiKey, "en-US", ExploreFilters(), refresh = refresh != 0).titles else loaded
             val titles = featured.take(5)
             value = titles.map { it to it.heroSlide() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            value = emptyList()
+            if (value == null) value = emptyList()
         }
     }
     Box(Modifier.fillMaxWidth()) {
@@ -303,7 +321,8 @@ internal fun <T> ExploreGrid(
         }
         LazyVerticalGrid(columns, state = grid,
             modifier = Modifier.fillMaxWidth().weight(1f).then(if (remote && searchResults) Modifier.focusRestorer() else Modifier),
-            contentPadding = PaddingValues(horizontal = if (expanded) 8.dp else 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = if (expanded) 8.dp else 16.dp, end = if (expanded) 8.dp else 16.dp,
+                top = 8.dp, bottom = navigationEndPadding(8.dp)),
             verticalArrangement = Arrangement.spacedBy(if (expanded) 14.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else 10.dp)) {
             itemsIndexed(titles, key = { _, title -> itemKey(title) }, contentType = { _, _ -> "poster" }) { index, title ->
@@ -313,7 +332,7 @@ internal fun <T> ExploreGrid(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     failure -> TextButton(onClick = { failure = false }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                        Text(appStringResource(R.string.app_text_couldn_t_load_titles_retry))
+                        ActionLabel(appStringResource(R.string.app_text_couldn_t_load_titles_retry))
                     }
                     loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     !hasResults && !more -> Text(appStringResource(if (searchResults) R.string.app_text_no_results else R.string.app_text_no_titles_found))
@@ -333,10 +352,10 @@ internal suspend fun <T> fetchExplorePage(load: suspend () -> ExplorePage<T>): R
 
 @Composable
 internal fun PosterCard(title: TmdbTitle, catalog: TmdbService, overlay: Boolean, modifier: Modifier = Modifier,
-    catalogCard: Boolean = false, posterHeaders: Map<String, String> = emptyMap(), open: () -> Unit) {
-    val width = if (usesTelevisionLayout()) televisionBrowseMetrics().posterWidth else 122.dp
+    catalogCard: Boolean = false, posterHeaders: Map<String, String> = emptyMap(), quality: String? = title.quality, open: () -> Unit) {
+    val width = catalogPosterWidth()
     MultimediaCard(title.title, title.poster, catalog, overlay, modifier.width(width), catalogCard = catalogCard,
-        posterHeaders = posterHeaders, open = open)
+        posterHeaders = posterHeaders, backdrop = title.backdrop, quality = quality, open = open)
 }
 
 @Composable
@@ -348,31 +367,49 @@ internal fun TmdbArtwork(
     alternatives: List<ArtworkCandidate> = emptyList(),
     refreshAlternatives: (suspend () -> List<ArtworkCandidate>)? = null,
     lastResort: (suspend () -> ArtworkCandidate?)? = null,
+    preferredAlternatives: (suspend () -> List<ArtworkCandidate>)? = null,
+    cropAlignment: Alignment = Alignment.Center,
+    fillFittedBackdrop: Boolean = false,
     fallback: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    var target by remember(fit) { mutableStateOf<ArtworkTarget?>(null) }
+    var bounds by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val target = artworkTarget(bounds.width, bounds.height, fit)
     val outcome = key(catalog, path, wide, hero, profile, target, providerIcon, headers, alternatives) {
-        val loaded by produceState<Pair<Boolean, android.graphics.Bitmap?>>(false to null) {
-            val size = target ?: return@produceState
+        val loaded by produceState(Triple(false, null as android.graphics.Bitmap?, fit)) {
+            if (target == null) return@produceState
             val candidates = (listOfNotNull(path?.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, headers) }) +
                 alternatives).distinct()
-            suspend fun loadArtwork(candidates: List<ArtworkCandidate>): android.graphics.Bitmap? =
-                candidates.firstNotNullOfOrNull { catalog.artwork(it.url, wide, hero, profile, size, providerIcon, it.headers) }
-            val bitmap = loadArtwork(candidates)
+            suspend fun loadArtwork(candidates: List<ArtworkCandidate>): Pair<android.graphics.Bitmap, Boolean>? =
+                candidates.firstNotNullOfOrNull { candidate ->
+                    val fitImage = candidate.fit ?: fit
+                    val size = artworkTarget(bounds.width, bounds.height, fitImage) ?: return@firstNotNullOfOrNull null
+                    catalog.artwork(candidate.url, wide && !fitImage, hero, profile, size, providerIcon, candidate.headers)
+                        ?.let { it to fitImage }
+                }
+            val bitmap = preferredAlternatives?.invoke()?.distinct()?.let { loadArtwork(it) }
+                ?: loadArtwork(candidates)
                 ?: refreshAlternatives?.invoke()?.distinct()?.filterNot(candidates::contains)?.let { loadArtwork(it) }
                 ?: lastResort?.invoke()?.let { loadArtwork(listOf(it)) }
-            value = true to bitmap
+            value = Triple(true, bitmap?.first, bitmap?.second ?: fit)
         }
         loaded
     }
     Box(
-        modifier.onSizeChanged { target = artworkTarget(it.width, it.height, fit) }
+        modifier.onSizeChanged { bounds = it }
             .then(if (flat) Modifier else Modifier.clip(RoundedCornerShape(10.dp)))
             .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        val (finished, bitmap) = outcome
-        if (bitmap != null) Image(bitmap.asImageBitmap(), contentDescription = null, Modifier.matchParentSize(),
-            contentScale = if (fit) ContentScale.Fit else ContentScale.Crop)
+        val (finished, bitmap, fitImage) = outcome
+        if (bitmap != null) {
+            val source = remember(bitmap) { bitmap.asImageBitmap() }
+            val portraitCover = fillFittedBackdrop && fitImage && bitmap.width < bitmap.height
+            if (portraitCover) {
+                Image(source, null, Modifier.matchParentSize(), alpha = .35f, contentScale = ContentScale.Crop)
+            }
+            Image(source, contentDescription = null, Modifier.matchParentSize(),
+                alignment = if (portraitCover) Alignment.CenterEnd else if (fitImage) Alignment.Center else cropAlignment,
+                contentScale = if (fitImage) ContentScale.Fit else ContentScale.Crop)
+        }
         else if (shimmer && !finished && (!path.isNullOrBlank() || alternatives.isNotEmpty() || refreshAlternatives != null)) {
             val phase = rememberShimmerPhase()
             Box(Modifier.matchParentSize().shimmerPlaceholder(phase))
@@ -382,4 +419,4 @@ internal fun TmdbArtwork(
     }
 }
 
-internal data class ArtworkCandidate(val url: String, val headers: Map<String, String>)
+internal data class ArtworkCandidate(val url: String, val headers: Map<String, String>, val fit: Boolean? = null)

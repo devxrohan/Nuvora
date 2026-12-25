@@ -85,6 +85,8 @@ internal fun ProviderDetailDialog(
     play: (PlaybackLaunch) -> Unit,
 ) {
     val downloadEntries = rememberDownloadEntries(downloads)
+    val seasonDownloads = rememberSeasonDownload()
+    seasonDownloads.status.value?.let { SeasonDownloadProgress(it, seasonDownloads::close) }
     var detail by remember(title) { mutableStateOf<ProviderTitleDetail?>(null) }
     var error by remember(title) { mutableStateOf<String?>(null) }
     var episode by remember(title) { mutableStateOf<MediaEpisode?>(null) }
@@ -108,7 +110,7 @@ internal fun ProviderDetailDialog(
     fun launchDownload(target: MediaItem, token: String) {
         if (downloadSourcePick != null) return
         downloadSourcePick = DownloadSourceRequest(target.title) { publish ->
-            publish(target, orderSources(catalog.sources(title, token), preference, filter))
+            publish(target, orderDownloadSources(catalog.sources(title, token), preference, filter))
         }
     }
 
@@ -191,7 +193,7 @@ internal fun ProviderDetailDialog(
         val wide = television || maxWidth >= tabletLayoutWidth
         val inset = if (wide) 32.dp else 16.dp
         Column(Modifier.fillMaxSize()) {
-            DetailNavigationBar(if (television) close else ::back, bookmarked) {
+            DetailNavigationBar(if (television) close else ::back, bookmarked, bookmarkItem ?: title.watchlistItem()) {
                 bookmark(bookmarkItem ?: title.watchlistItem(), !bookmarked)
             }
             val episodic = current != null && current.kind != MediaKind.movie && current.kind != MediaKind.livestream &&
@@ -220,7 +222,7 @@ internal fun ProviderDetailDialog(
                 if (television || playable) {
                     Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (television) TelevisionDetailActions(bookmarked, { bookmark(media, !bookmarked) },
-                            play = playAction.takeIf { playable }, resume = resumePlayback)
+                            play = playAction.takeIf { playable }, resume = resumePlayback, releaseItem = media)
                         else DetailPlayButton(resumePlayback, play = playAction)
                         if (media.kind == MediaKind.movie) DetailWatchProgress(resumePlayback)
                         if (token != null && media.kind != MediaKind.livestream &&
@@ -261,11 +263,11 @@ internal fun ProviderDetailDialog(
             }
             val issue = error
             if (issue != null) item(key = "issue") {
-                Text(issue, color = MaterialTheme.colorScheme.error)
+                Text(appTranslatedText(issue), color = MaterialTheme.colorScheme.error)
                 if (current == null || sourceToken != null) TextButton(onClick = {
                     error = null
                     if (sourceToken != null) sourceRevision++ else revision++
-                }, modifier = Modifier.tvFocusHighlight()) { Text(appStringResource(R.string.setup_retry)) }
+                }, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.setup_retry)) }
             }
             if (current == null) {
                 if (issue == null) item(key = "loading-details") { DetailMetadataPlaceholder() }
@@ -313,6 +315,13 @@ internal fun ProviderDetailDialog(
             }
             }, episodes = {
                 if (hasEpisodePane && current != null) {
+                    val choices = episodes.pages(selectedSeason, dub).flatten()
+                    if (choices.any { it.url.isNotBlank() }) item(key = "season-download") {
+                        SeasonDownloadAction(choices, downloads, Modifier.padding(horizontal = inset), seasonDownloads) { episode, publish ->
+                            publish(episodeMediaItem(current, episode), orderDownloadSources(
+                                catalog.sources(title, episode.url), preference, filter))
+                        }
+                    }
                     item(key = "episode-filters") {
                         val seasons = episodes.seasons.map { id ->
                             val name = current.seasonNames.firstOrNull { it.number("season") == id }?.text("name")

@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,10 +44,10 @@ internal fun CatalogChoiceButton(
     var focused by remember { mutableStateOf(false) }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.then(if (remote) Modifier.onFocusChanged { focused = it.isFocused } else Modifier),
+        modifier = modifier.widthIn(max = 208.dp).heightIn(min = 44.dp, max = 58.dp).then(if (remote) Modifier.onFocusChanged { focused = it.isFocused } else Modifier),
         enabled = enabled,
         interactionSource = interaction,
-        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (filled) colors.primary else colors.surfaceContainer,
             contentColor = if (filled) colors.onPrimary else colors.onSurface,

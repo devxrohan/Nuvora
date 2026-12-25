@@ -34,6 +34,7 @@ internal class AniListCatalog {
 
     suspend fun shelf(
         shelf: AnimeShelf, page: Int, language: AnimeTitleLanguage, genre: String?, year: Int?, rating: Int?,
+        refresh: Boolean = false,
     ): ExplorePage<TmdbTitle> {
         val args = JSONObject().put("page", page).put("perPage", 20)
             .put("genre", genre).put("seasonYear", year ?: shelf.initialYear).put("minScore", rating?.times(10))
@@ -47,7 +48,7 @@ internal class AniListCatalog {
                 }
             }
         """.trimIndent()
-        return parsePage(graphql(query, args), language)
+        return parsePage(graphql(query, args, refresh), language)
     }
 
     suspend fun search(term: String, page: Int, language: AnimeTitleLanguage): ExplorePage<TmdbTitle> {
@@ -196,9 +197,9 @@ internal class AniListCatalog {
             })
     }
 
-    private suspend fun graphql(query: String, vars: JSONObject): JSONObject {
+    private suspend fun graphql(query: String, vars: JSONObject, refresh: Boolean = false): JSONObject {
         val body = JSONObject().put("query", query).put("variables", vars).toString()
-        cache.get(body)?.takeIf { SystemClock.elapsedRealtime() - it.loadedAt < 300_000 }?.let { return it.data }
+        cache.get(body)?.takeIf { !refresh && SystemClock.elapsedRealtime() - it.loadedAt < 300_000 }?.let { return it.data }
         val request = Request.Builder().url("https://graphql.anilist.co").header("Accept", "application/json")
             .post(body.toRequestBody("application/json".toMediaType())).build()
         var retries = 0

@@ -210,7 +210,7 @@ private fun CatalogHeroActions(
         LightPlaybackButton(onClick = play, modifier = primary.heightIn(min = 48.dp)) {
             Icon(painterResource(R.drawable.ic_action_play), null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
-            Text(appStringResource(R.string.ui_home_play))
+            ActionLabel(appStringResource(R.string.ui_home_play))
         }
         FilledIconButton(onClick = open, modifier = focus.tvIconFocus(), colors = quiet) {
             Icon(painterResource(R.drawable.ic_action_info), appStringResource(R.string.app_text_details))
@@ -288,10 +288,13 @@ internal fun ProviderPoster(
     title: ProviderTitle, artwork: TmdbService, catalog: ProviderCatalog, modifier: Modifier = Modifier,
     catalogCard: Boolean = false, tmdbKey: String = "", open: () -> Unit,
 ) {
-    val width = if (usesTelevisionLayout()) televisionBrowseMetrics().posterWidth else 138.dp
+    val width = if (LocalHomeCardOrientation.current != null) catalogPosterWidth()
+        else if (usesTelevisionLayout()) televisionBrowseMetrics().posterWidth else 138.dp
     key(title.key, title.kind, title.year, tmdbKey) {
         MultimediaCard(title.name, title.poster, artwork, overlay = false, modifier = modifier.width(width), catalogCard = catalogCard,
-            posterHeaders = title.posterHeaders, refreshPoster = { catalog.posterAlternatives(title) },
+            loadBackdrop = { listOfNotNull(catalog.cardArtwork(title).backdrop) },
+            posterHeaders = title.posterHeaders, quality = title.quality,
+            refreshPoster = { listOfNotNull(catalog.cardArtwork(title).poster) },
             fallbackPoster = {
                 try { artwork.providerPoster(title.watchlistItem(), tmdbKey)?.let { ArtworkCandidate(it, emptyMap()) } }
                 catch (_: java.io.IOException) { null }
@@ -334,6 +337,8 @@ internal fun ContinueWatchingShelf(
     refreshArtwork: suspend (HistoryItem) -> List<ArtworkCandidate>,
 ) {
     val television = usesTelevisionLayout()
+    val settings = LocalDetailSettings.current
+    val preferences = settings?.settings?.collectAsState()?.value
     val clearFocus = remember { FocusRequester() }
     val firstCardFocus = remember { FocusRequester() }
     val rowState = rememberLazyListState()
@@ -348,12 +353,12 @@ internal fun ContinueWatchingShelf(
             text = { Text(entry.parentItem().title) },
             confirmButton = {
                 DialogActionButton(onClick = { dismiss(); remove(entry) }) {
-                    Text(appStringResource(R.string.ui_action_remove))
+                    ActionLabel(appStringResource(R.string.ui_action_remove))
                 }
             },
             dismissButton = {
                 DialogActionButton(onClick = ::dismiss, modifier = Modifier.focusRequester(cancelRemoveFocus)) {
-                    Text(appStringResource(R.string.nuvora_cancel))
+                    ActionLabel(appStringResource(R.string.nuvora_cancel))
                 }
             },
         )
@@ -373,15 +378,15 @@ internal fun ContinueWatchingShelf(
             TextButton(onClick = { confirmClear = true }, modifier = Modifier.focusRequester(clearFocus)
                 .then(if (television && history.isNotEmpty()) Modifier.focusProperties { down = firstCardFocus } else Modifier)
                 .tvFocusHighlight()) {
-                Text(appStringResource(R.string.app_text_clear_all))
+                ActionLabel(appStringResource(R.string.app_text_clear_all))
             }
         }
         if (confirmClear) androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(appStringResource(R.string.app_text_clear_continue_watching)) },
             text = { Text(appStringResource(R.string.app_text_saved_playback_positions_will_be_removed)) },
-            confirmButton = { DialogActionButton(onClick = { confirmClear = false; clear() }) { Text(appStringResource(R.string.app_text_clear_all)) } },
-            dismissButton = { DialogActionButton(onClick = { confirmClear = false }) { Text(appStringResource(R.string.nuvora_cancel)) } },
+            confirmButton = { DialogActionButton(onClick = { confirmClear = false; clear() }) { ActionLabel(appStringResource(R.string.app_text_clear_all)) } },
+            dismissButton = { DialogActionButton(onClick = { confirmClear = false }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
         )
         LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(history, key = { _, entry -> entry.item.parentPlaybackUrl }, contentType = { _, _ -> "resume" }) { index, entry ->
@@ -415,11 +420,36 @@ internal fun ContinueWatchingShelf(
                         },
                         onLongClickLabel = appStringResource(R.string.app_text_show_playback_actions),
                     )) {
-                        val candidates = remember(entry.episodePosterUrl, entry.episodePosterHeaders, item.bannerUrl, item.posterUrl, item.headers) {
-                            continueWatchingArtwork(item, entry.episodePosterUrl, entry.episodePosterHeaders)
+                        val preferCover = LocalContinueWatchingCover.current
+                        val parent = entry.parentItem()
+                        val candidates = remember(entry.episodePosterUrl, entry.episodePosterHeaders, item, parent.posterUrl, preferCover) {
+                            continueWatchingArtwork(item, entry.episodePosterUrl, entry.episodePosterHeaders, preferCover).let {
+                                if (!preferCover || parent.posterUrl.isBlank()) it
+                                else (listOf(ArtworkCandidate(parent.posterUrl, parent.headers, fit = true)) + it).distinctBy { image -> image.url }
+                            }
                         }
-                        TmdbArtwork(null, true, artwork, Modifier.matchParentSize(), alternatives = candidates,
-                            refreshAlternatives = if (item.source == "cloudstream") ({ refreshArtwork(entry) }) else null)
+                        val apiKey = preferences?.tmdbKey.orEmpty()
+                        val language = preferences?.exploreLanguage ?: "en-US"
+                        key(parent.url, parent.tmdbId, parent.imdbId, preferCover, apiKey, language) {
+                            TmdbArtwork(null, true, artwork, Modifier.matchParentSize(), alternatives = candidates,
+                                cropAlignment = Alignment.Center, fillFittedBackdrop = preferCover,
+                                preferredAlternatives = if (preferCover && hasTmdbCatalog(apiKey)) ({
+                                    val backdrop = kotlinx.coroutines.withTimeoutOrNull(2_500) {
+                                        tmdbLookup {
+                                            parent.bannerUrl?.takeIf { parent.source == "tmdb" &&
+                                                (it.startsWith("/") || it.startsWith("https://image.tmdb.org/")) }
+                                                ?: artwork.providerBackdrop(parent, apiKey, language)
+                                        }
+                                    }
+                                    backdrop?.let { listOf(ArtworkCandidate(it, emptyMap(), fit = false)) }.orEmpty()
+                                }) else null,
+                                refreshAlternatives = if (item.source == "cloudstream") ({ refreshArtwork(entry) }) else null)
+                        }
+                        if (LocalShowCatalogQuality.current) {
+                            catalogQualityLabel(item.syncData["catalogQuality"], item.title)?.let { quality ->
+                                CatalogCardQualityBadge(quality, Modifier.align(Alignment.TopStart).padding(6.dp))
+                            }
+                        }
                         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .94f))))
                             .padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -454,13 +484,17 @@ internal fun ContinueWatchingShelf(
     }
 }
 
-internal fun continueWatchingArtwork(item: MediaItem, episodePoster: String?, episodeHeaders: Map<String, String>): List<ArtworkCandidate> {
+internal val LocalContinueWatchingCover = staticCompositionLocalOf { false }
+
+internal fun continueWatchingArtwork(item: MediaItem, episodePoster: String?, episodeHeaders: Map<String, String>, preferCover: Boolean = false): List<ArtworkCandidate> {
     val providerHeaders = item.headers.takeIf { item.source == "cloudstream" }.orEmpty()
+    val cover = item.posterUrl.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, providerHeaders, fit = preferCover) }
     return listOfNotNull(
+        cover.takeIf { preferCover },
         episodePoster?.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, episodeHeaders.ifEmpty { providerHeaders }) },
         item.bannerUrl?.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, providerHeaders) },
-        item.posterUrl.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, providerHeaders) },
-    )
+        cover.takeUnless { preferCover },
+    ).distinctBy { it.url }
 }
 
 private fun watchClock(ms: Long): String {

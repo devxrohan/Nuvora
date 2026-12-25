@@ -28,9 +28,10 @@ internal enum class ExploreShelf(
     AiringToday("Airing today", "tv", "tv/airing_today", "first_air_date.desc"),
     ;
 
-    suspend fun load(service: TmdbService, key: String, language: String, filters: ExploreFilters, page: Int): ExplorePage<TmdbTitle> {
+    suspend fun load(service: TmdbService, key: String, language: String, filters: ExploreFilters, page: Int,
+                     refresh: Boolean = false): ExplorePage<TmdbTitle> {
         if (!alwaysDiscover && !filters.active && language == "en-US") {
-            return service.titles(path, key, language, page = page)
+            return service.titles(path, key, language, page = page, refresh = refresh)
         }
 
         val originalLanguage = language.substringBefore('-').lowercase(Locale.ROOT)
@@ -52,6 +53,6 @@ internal enum class ExploreShelf(
             filters.year?.let { put(if (movie) "primary_release_year" else "first_air_date_year", it.toString()) }
             filters.rating?.let { put("vote_average.gte", it.toString()) }
         }
-        return service.titles("discover/$kind", key, "en-US", page = page, extra = parameters)
+        return service.titles("discover/$kind", key, "en-US", page = page, extra = parameters, refresh = refresh)
     }
 }
