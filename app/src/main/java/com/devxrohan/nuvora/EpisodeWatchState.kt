@@ -4,7 +4,7 @@ import java.security.MessageDigest
 
 internal const val EPISODE_WATCHED_FRACTION = 0.90
 
-internal data class EpisodeWatchState(val watched: Boolean, val fraction: Float)
+internal data class EpisodeWatchState(val watched: Boolean, val fraction: Float, val durationMs: Long = 0L)
 
 internal fun episodeWatchKey(
     parent: String,

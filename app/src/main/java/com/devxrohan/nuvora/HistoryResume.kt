@@ -11,6 +11,13 @@ internal fun List<HistoryItem>.resumeEntry(parentUrls: List<String>): HistoryIte
                 entry.position == 0L && entry.episode != null && entry.resumeEpisodeToken != null)
     }
 
+internal fun HistoryItem.playbackDiscovery(): String? =
+    item.syncData["nuvoraDiscovery"] ?: when {
+        stream?.addonOrigin?.startsWith("nuvio:") == true -> "nuvio"
+        stream?.addonOrigin != null && item.source != "cloudstream" -> "stremio"
+        else -> null
+    }
+
 internal fun HistoryItem.catalogEpisodeSelection(): TmdbEpisodeSelection? {
     val number = episode ?: item.playbackEpisode ?: return null
     val seasonNumber = season ?: item.playbackSeason ?: return null
@@ -86,9 +93,9 @@ internal fun quickHistoryPlayback(
             ?: registered.firstOrNull { it.name == parent.provider } ?: return null
         return ProviderTitle(provider, parent.title, parent.url, parent.posterUrl.ifBlank { null }, parent.kind, parent.year)
     }
-    val sourceFamily = parent.syncData["nuvoraDiscovery"] ?: parent.source
+    val sourceFamily = entry.playbackDiscovery() ?: parent.source
     fun addonMedia(): AddonMedia? {
-        addons.bookmarkedMedia(parent)?.let { return it }
+        (addons.bookmarkedMedia(parent) ?: addons.savedDiscoveryMedia(parent))?.let { return it }
         val owner = addons.installed.value.firstOrNull { it.enabled && it.streamOrigin == saved.addonOrigin } ?: return null
         val id = parent.imdbId ?: parent.tmdbId?.let { "tmdb:$it" }
             ?: parent.syncData["anilist"]?.let { "anilist:$it" } ?: return null

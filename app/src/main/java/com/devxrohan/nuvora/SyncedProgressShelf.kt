@@ -20,7 +20,7 @@ internal fun SyncedProgressShelf(rows: List<SyncProgressItem>, failed: Boolean, 
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(appStringResource(R.string.app_text_continue_from_trakt), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = reload, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                Text(if (failed) "Retry" else "Refresh")
+                ActionLabel(if (failed) appTranslatedText("Retry") else appTranslatedText("Refresh"))
             }
         }
         if (failed) Text(appStringResource(R.string.app_text_could_not_refresh_trakt_progress), Modifier.padding(horizontal = 16.dp))
