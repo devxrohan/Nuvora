@@ -33,7 +33,7 @@ internal fun parseAppVersion(raw: String): AppVersion? {
     return AppVersion(values[1].toInt(), values[2].toInt(), values[3].toInt(), values[4].isNotBlank())
 }
 
-internal data class ReleaseApk(val name: String, val url: HttpUrl, val size: Long)
+internal data class ReleaseApk(val name: String, val url: HttpUrl, val size: Long, val sha256: String? = null)
 
 internal data class GithubRelease(
     val tag: String, val version: AppVersion, val notes: String, val page: HttpUrl, val apks: List<ReleaseApk>,
@@ -45,7 +45,7 @@ internal fun parseGithubRelease(json: JSONObject, repository: ReleaseRepository)
     val version = parseAppVersion(tag)?.takeUnless(AppVersion::prerelease) ?: return null
     val notes = if (json.isNull("body")) "" else json.optString("body").take(32_000)
     val apks = repository.assets(json, tag).filter { it.name.endsWith(".apk", ignoreCase = true) }
-        .map { ReleaseApk(it.name, it.url, it.size) }
+        .map { ReleaseApk(it.name, it.url, it.size, it.sha256) }
     return GithubRelease(tag, version, notes, repository.page(tag), apks)
 }
 

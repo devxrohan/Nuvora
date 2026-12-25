@@ -28,6 +28,8 @@
     <string name="update_package_mismatch">The downloaded APK belongs to a different app.</string>
     <string name="update_version_mismatch">The downloaded APK does not match the offered update version.</string>
     <string name="update_signature_mismatch">The update and the installed app were signed with different keys.</string>
+    <string name="update_storage_failure">Free up storage on this device and try again.</string>
+    <string name="update_install_conflict">Android reported a conflict with an installed app.</string>
     <string name="update_installer_unavailable">Android could not open the installer.</string>
     <string name="update_download_in_browser">Download in browser</string>
     <string name="update_browser_unavailable">No browser could open the APK download.</string>

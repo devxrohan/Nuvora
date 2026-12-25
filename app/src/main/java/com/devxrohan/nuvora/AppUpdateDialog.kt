@@ -81,41 +81,71 @@ internal fun AppUpdateDialog(
             operationError = R.string.update_download_failed
             return
         }
-        if (television) {
-            if (installing) return
-            installing = true
-            AppUpdateInstaller.markInstallStarted()
-            scope.launch {
-                try {
-                    when (val status = AppUpdateInstaller.installOnTelevision(context, file, context::startActivity)) {
-                        PackageInstaller.STATUS_SUCCESS -> Unit
-                        PackageInstaller.STATUS_FAILURE_ABORTED -> offerBrowser = true
-                        else -> {
-                            AppLogger.warn("Android TV update installation failed with status $status")
-                            operationError = R.string.update_installer_unavailable
-                            openBrowser()
-                        }
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    AppLogger.warn("Couldn't run the Android TV update installer", failure)
-                    operationError = R.string.update_installer_unavailable
-                    openBrowser()
-                } finally {
-                    AppUpdateInstaller.markInstallFinished()
-                    installing = false
-                }
+        fun openSystemInstaller() {
+            try {
+                AppUpdateInstaller.markInstallStarted()
+                installer.launch(AppUpdateInstaller.installIntent(context, file, television))
+            } catch (failure: Exception) {
+                AppUpdateInstaller.markInstallFinished()
+                AppLogger.warn("Could not open the Android installer", failure)
+                operationError = R.string.update_installer_unavailable
+                offerBrowser = television
             }
+        }
+        if (!television) {
+            openSystemInstaller()
             return
         }
+        if (installing) return
+        installing = true
+        AppUpdateInstaller.markInstallStarted()
+        scope.launch {
+            val status = try {
+                AppUpdateInstaller.installOnTelevision(context, file, context::startActivity)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                AppLogger.warn("Android TV installer could not start", failure)
+                PackageInstaller.STATUS_FAILURE
+            } finally {
+                AppUpdateInstaller.markInstallFinished()
+                installing = false
+            }
+            when (status) {
+                PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
+                PackageInstaller.STATUS_FAILURE_BLOCKED -> {
+                    needsPermission = true
+                    operationError = R.string.update_installer_unavailable
+                }
+                PackageInstaller.STATUS_FAILURE_STORAGE -> operationError = R.string.update_storage_failure
+                PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> operationError = R.string.update_no_compatible_apk
+                PackageInstaller.STATUS_FAILURE_CONFLICT -> operationError = R.string.update_install_conflict
+                PackageInstaller.STATUS_FAILURE_INVALID -> operationError = R.string.update_apk_unreadable
+                else -> openSystemInstaller()
+            }
+        }
+    }
+    val installPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (context.packageManager.canRequestPackageInstalls()) {
+            needsPermission = false
+            apk?.let(::install)
+        } else if (television) {
+            needsPermission = true
+            offerBrowser = true
+        }
+    }
+    fun requestInstall(file: File) {
+        if (context.packageManager.canRequestPackageInstalls()) {
+            install(file)
+            return
+        }
+        needsPermission = true
         try {
-            AppUpdateInstaller.markInstallStarted()
-            installer.launch(AppUpdateInstaller.installIntent(context, file))
+            installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
         } catch (failure: Exception) {
-            AppUpdateInstaller.markInstallFinished()
-            AppLogger.warn("Couldn't open the update installer", failure)
+            AppLogger.warn("Couldn't open app installation settings", failure)
             operationError = R.string.update_installer_unavailable
+            if (television) offerBrowser = true
         }
     }
     fun downloadUpdate() {
@@ -128,40 +158,16 @@ internal fun AppUpdateDialog(
             try {
                 val prepared = AppUpdateInstaller.prepare(context, available, file) { progress = it }
                 apk = prepared
-                install(prepared)
+                requestInstall(prepared)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 AppLogger.warn("Couldn't prepare app update", failure)
                 operationError = (failure as? UpdateApkException)?.messageResource ?: R.string.update_download_failed
-                if (television) openBrowser()
+                if (television && failure !is UpdateApkException) offerBrowser = true
             } finally {
                 downloading = false
             }
-        }
-    }
-    val installPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (context.packageManager.canRequestPackageInstalls()) {
-            needsPermission = false
-            val prepared = apk
-            if (prepared != null) install(prepared) else downloadUpdate()
-        } else if (television) {
-            needsPermission = false
-            openBrowser()
-        }
-    }
-    fun requestInstall(file: File?) {
-        if (context.packageManager.canRequestPackageInstalls()) {
-            if (file != null) install(file) else downloadUpdate()
-            return
-        }
-        needsPermission = true
-        try {
-            installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
-        } catch (failure: Exception) {
-            AppLogger.warn("Couldn't open app installation settings", failure)
-            operationError = R.string.update_installer_unavailable
-            if (television) openBrowser()
         }
     }
     val actionable = !downloading && !installing &&
@@ -223,7 +229,7 @@ internal fun AppUpdateDialog(
                     ActionLabel(appStringResource(if (needsPermission) R.string.update_allow_install else R.string.update_install))
                 }
                 release != null && asset != null -> DialogActionButton(enabled = !downloading, onClick = {
-                    requestInstall(null)
+                    downloadUpdate()
                 }, modifier = Modifier.focusRequester(primaryFocus)) { ActionLabel(appStringResource(R.string.update_download)) }
                 result is AppUpdateState.Failed || result == AppUpdateState.NoRelease ->
                     DialogActionButton(onClick = { attempt++ }, modifier = Modifier.focusRequester(primaryFocus)) { ActionLabel(appStringResource(R.string.setup_retry)) }

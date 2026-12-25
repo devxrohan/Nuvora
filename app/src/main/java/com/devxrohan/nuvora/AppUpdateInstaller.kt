@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
@@ -29,6 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
@@ -175,10 +175,13 @@ internal object AppUpdateInstaller {
         }
     }
 
-    fun installIntent(context: Context, apk: File): Intent {
+    @Suppress("DEPRECATION")
+    fun installIntent(context: Context, apk: File, television: Boolean): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
-        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // On Fire TV, ACTION_VIEW can open a file manager instead of the system installer.
+        val intent = if (television) Intent(Intent.ACTION_INSTALL_PACKAGE, uri)
+        else Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+        return intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     suspend fun installOnTelevision(context: Context, apk: File, confirm: (Intent) -> Unit): Int {
@@ -258,6 +261,20 @@ internal object AppUpdateInstaller {
         context: Context, file: File, release: GithubRelease, asset: ReleaseApk,
     ): UpdateApkException? {
         if (file.length() != asset.size) return UpdateApkException(R.string.update_download_failed, "APK size mismatch")
+        if (asset.sha256 != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            if (digest.digest().toHexString() != asset.sha256) {
+                return UpdateApkException(R.string.update_download_failed, "APK checksum mismatch")
+            }
+        }
         val declaredAbi = asset.abi()
         val supported = Build.SUPPORTED_ABIS.toSet()
         val compatible = try {
@@ -275,31 +292,32 @@ internal object AppUpdateInstaller {
             R.string.update_no_compatible_apk, "APK has no compatible native libraries for ${asset.name}",
         )
         val pm = context.packageManager
-        val legacy = Build.VERSION.SDK_INT < 28
-        val flags = if (legacy) PackageManager.GET_SIGNATURES else PackageManager.GET_SIGNING_CERTIFICATES
-        val archive = pm.getPackageArchiveInfo(file.absolutePath, flags)
-        // Older firmware can fail the archive signature lookup. Read the
-        // manifest separately in that case. The system installer still checks
-        // the APK signature against the installed app before replacing it.
-        val candidate = archive ?: (if (legacy) pm.getPackageArchiveInfo(file.absolutePath, 0) else null)
+        val modern = Build.VERSION.SDK_INT >= 28
+        fun archive(flags: Int) = runCatching { pm.getPackageArchiveInfo(file.absolutePath, flags) }.getOrNull()
+        fun installed(flags: Int) = runCatching { pm.getPackageInfo(context.packageName, flags) }.getOrNull()
+        val signedArchive = if (modern) archive(PackageManager.GET_SIGNING_CERTIFICATES) else null
+        val signedInstalled = if (modern) installed(PackageManager.GET_SIGNING_CERTIFICATES) else null
+        val candidate = signedArchive ?: archive(0)
             ?: return UpdateApkException(R.string.update_apk_unreadable, "Package manager couldn't parse the update APK")
-        val installed = pm.getPackageInfo(context.packageName, flags)
+        val installedPackage = signedInstalled ?: installed(0)
+            ?: return UpdateApkException(R.string.update_apk_unreadable, "Couldn't read the installed app")
         if (candidate.packageName != context.packageName) {
             return UpdateApkException(R.string.update_package_mismatch, "APK package name does not match")
         }
         if (parseAppVersion(candidate.versionName.orEmpty()) != release.version ||
-            PackageInfoCompat.getLongVersionCode(candidate) <= PackageInfoCompat.getLongVersionCode(installed)) {
+            PackageInfoCompat.getLongVersionCode(candidate) <= PackageInfoCompat.getLongVersionCode(installedPackage)) {
             return UpdateApkException(R.string.update_version_mismatch, "APK version does not match the update")
         }
-        fun signers(info: PackageInfo) = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners.orEmpty().toSet()
-            else info.signatures.orEmpty().toSet()
-        val installedSigners = signers(installed)
-        val candidateSigners = signers(candidate)
-        if (legacy && candidateSigners.isEmpty()) {
-            AppLogger.warn("Legacy package manager couldn't read APK signing certificates; using the system installer")
-            return null
+        val installedSigners = if (modern) signedInstalled?.signingInfo?.apkContentsSigners.orEmpty().toSet() else emptySet()
+        val candidateSigners = if (modern) signedArchive?.signingInfo?.apkContentsSigners.orEmpty().toSet() else emptySet()
+        // Some TV firmware returns an empty SigningInfo for an APK on disk.
+        val useLegacy = installedSigners.isEmpty() || candidateSigners.isEmpty()
+        val current = if (useLegacy) installed(PackageManager.GET_SIGNATURES)?.signatures.orEmpty().toSet() else installedSigners
+        val update = if (useLegacy) archive(PackageManager.GET_SIGNATURES)?.signatures.orEmpty().toSet() else candidateSigners
+        if (current.isEmpty() || update.isEmpty()) {
+            return UpdateApkException(R.string.update_apk_unreadable, "Android could not read signing certificates")
         }
-        if (installedSigners.isEmpty() || candidateSigners != installedSigners) {
+        if (current != update) {
             return UpdateApkException(R.string.update_signature_mismatch, "APK signing certificate does not match")
         }
         return null
