@@ -1,0 +1,7 @@
+<resources>
+    <string name="party_tab_room">Oda</string>
+    <string name="party_tab_chat">Sohbet</string>
+    <string name="party_copy_room_code">Oda kodunu kopyala</string>
+    <string name="party_empty_chat">Henüz mesaj yok</string>
+    <string name="home_card_size_label">Kart boyutu · %1$s%%</string>
+</resources>

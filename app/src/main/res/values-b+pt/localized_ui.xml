@@ -30,7 +30,7 @@
     <string name="setup_previous">Anterior</string>
     <string name="setup_provider_languages">Línguas de extensão</string>
     <string name="setup_provider_languages_hint">Ver vídeos nestas linguagens</string>
-    <string name="setup_skip">Saltar setup</string>
+    <string name="setup_skip">Saltar</string>
     <string name="setup_system_default">Padrão</string>
     <string name="setup_tv">Layout de TV</string>
     <string name="nuvora_extensions">Extensões</string>

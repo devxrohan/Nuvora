@@ -39,7 +39,7 @@
     <string name="setup_previous">이전</string>
     <string name="setup_provider_languages">확장프로그램 언어</string>
     <string name="setup_provider_languages_hint">이 언어로 된 동영상 보기</string>
-    <string name="setup_skip">설정 건너뛰기</string>
+    <string name="setup_skip">건너뛰기</string>
     <string name="setup_system_default">기본</string>
     <string name="setup_tv">TV 레이아웃</string>
     <string name="nuvora_download_destination">다운로드</string>

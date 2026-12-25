@@ -34,7 +34,7 @@
     <string name="setup_previous">Poprzedni</string>
     <string name="setup_provider_languages">Języki rozszerzeń</string>
     <string name="setup_provider_languages_hint">Wyświetlaj filmy w tych językach</string>
-    <string name="setup_skip">Pomiń konfigurację</string>
+    <string name="setup_skip">Pomiń</string>
     <string name="setup_system_default">Domyślne</string>
     <string name="setup_tv">Układ dla telewizorów</string>
     <string name="nuvora_download_destination">Pobrane</string>

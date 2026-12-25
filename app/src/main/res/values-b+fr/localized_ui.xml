@@ -16,7 +16,7 @@
     <string name="setup_all">Tous</string>
     <string name="setup_app_language">Language de l\'application</string>
     <string name="setup_back">Retour</string>
-    <string name="setup_done">Finir</string>
+    <string name="setup_done">Terminer</string>
     <string name="setup_download">Télécharger</string>
     <string name="setup_download_failed">Échec du téléchargement</string>
     <string name="setup_downloaded">Téléchargement terminé</string>
@@ -29,10 +29,10 @@
     <string name="setup_media_hint">Ce que vous voulez voir</string>
     <string name="setup_mobile">Disposition en mode téléphone</string>
     <string name="setup_next">Suivant</string>
-    <string name="setup_previous">Précédent</string>
+    <string name="setup_previous">Retour</string>
     <string name="setup_provider_languages">Langues des extensions</string>
     <string name="setup_provider_languages_hint">Regardez les vidéos dans ces langues</string>
-    <string name="setup_skip">Ignorer la configuration</string>
+    <string name="setup_skip">Passer</string>
     <string name="setup_system_default">Défault</string>
     <string name="setup_tv">Disposition TV</string>
     <string name="nuvora_download_destination">Téléchargements</string>

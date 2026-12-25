@@ -36,10 +36,10 @@
     <string name="setup_media_hint">Что вы хотите увидеть</string>
     <string name="setup_mobile">Телефон</string>
     <string name="setup_next">Далее</string>
-    <string name="setup_previous">Предыдущий</string>
+    <string name="setup_previous">Назад</string>
     <string name="setup_provider_languages">Языки дополнений</string>
     <string name="setup_provider_languages_hint">Смотрите видео на этих языках</string>
-    <string name="setup_skip">Пропустить настройку</string>
+    <string name="setup_skip">Пропустить</string>
     <string name="setup_system_default">По умолчанию</string>
     <string name="setup_tv">Телевизионное оформление</string>
     <string name="nuvora_download_destination">Скачанное</string>
