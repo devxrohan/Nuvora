@@ -80,15 +80,15 @@ internal fun RepositoryInputDialog(
                     val pasted = item?.text?.toString() ?: item?.uri?.toString()
                     if (!pasted.isNullOrBlank()) onChange(pasted.trim())
                     field.requestFocus()
-                }) { Text(appStringResource(R.string.app_text_paste)) }
+                }) { ActionLabel(appStringResource(R.string.app_text_paste)) }
             }
             LaunchedEffect(Unit) { field.requestFocus() }
         },
         confirmButton = {
-            DialogActionButton(onClick = ::submit, enabled = ready) { Text(appStringResource(R.string.ui_duplicate_add)) }
+            DialogActionButton(onClick = ::submit, enabled = ready) { ActionLabel(appStringResource(R.string.ui_duplicate_add)) }
         },
         dismissButton = {
-            DialogActionButton(onClick = dismiss, enabled = !busy) { Text(appStringResource(R.string.nuvora_cancel)) }
+            DialogActionButton(onClick = dismiss, enabled = !busy) { ActionLabel(appStringResource(R.string.nuvora_cancel)) }
         },
     )
 }

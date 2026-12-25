@@ -109,11 +109,11 @@ internal fun ExtensionPagePrompt(dialogs: ExtensionPageDialogs) {
             confirmButton = {
                 DialogActionButton(onClick = accept,
                     modifier = (if (prompt.default == null) Modifier.focusRequester(initial) else Modifier)) {
-                    Text(appStringResource(R.string.ui_ok))
+                    ActionLabel(appStringResource(R.string.ui_ok))
                 }
             },
             dismissButton = if (prompt.canCancel) {
-                { DialogActionButton(onClick = reject) { Text(appStringResource(R.string.nuvora_cancel)) } }
+                { DialogActionButton(onClick = reject) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } }
             } else null,
         )
     }

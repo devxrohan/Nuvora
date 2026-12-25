@@ -48,7 +48,10 @@ internal fun ExtensionManagerCard(
 }
 
 @Composable
-internal fun ProviderBadge(name: String, image: String?, artwork: TmdbService, modifier: Modifier = Modifier.size(34.dp)) {
+internal fun ProviderBadge(
+    name: String, image: String?, artwork: TmdbService, modifier: Modifier = Modifier.size(34.dp),
+    iconPadding: androidx.compose.ui.unit.Dp = 3.dp,
+) {
     val bitmap by androidx.compose.runtime.key(image, artwork) {
         androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null) {
             value = image?.let { artwork.artwork(it, wide = false, providerIcon = true) }
@@ -57,7 +60,7 @@ internal fun ProviderBadge(name: String, image: String?, artwork: TmdbService, m
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         val icon = bitmap
         if (icon != null) androidx.compose.foundation.Image(
-            icon.asImageBitmap(), null, Modifier.fillMaxSize().padding(3.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            icon.asImageBitmap(), null, Modifier.fillMaxSize().padding(iconPadding), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (name.equals("Cinemeta", ignoreCase = true)) {
                 Icon(painterResource(R.drawable.ic_action_play), null, Modifier.size(21.dp))

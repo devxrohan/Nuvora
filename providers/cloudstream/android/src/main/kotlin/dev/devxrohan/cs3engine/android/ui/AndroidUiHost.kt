@@ -1,6 +1,7 @@
 package dev.devxrohan.cs3engine.android.ui
 
 import android.content.res.Resources
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -8,6 +9,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.fragment.app.DialogFragment
@@ -67,7 +69,8 @@ internal class AndroidUiHost(
         val session: UiSession,
         resources: Resources?,
         val support: Boolean = false,
-        val native: Boolean = false,
+        var native: Boolean = false,
+        var fitNativePageInsets: Boolean = false,
     ) {
         val tree = UiTree(NodeIds()) { id -> resources?.getText(id) }
         val ids get() = tree.ids
@@ -251,6 +254,7 @@ internal class AndroidUiHost(
                 return
             }
             if (!screen.native) hide(root, params)
+            if (screen.fitNativePageInsets) fitVerificationInsets(params)
             take(root, params, screen.session, owner)
             return
         }
@@ -262,9 +266,11 @@ internal class AndroidUiHost(
         // Hidden before it exists, then sorted once added, off WindowManagerGlobal's lock (the spec's pop-up rules).
         // Whether the extension made it invisible is read first: hiding sets its alpha.
         val unseen = params.alpha <= 0f || params.width in 0..1 || params.height in 0..1
+        val presentation = Hiding.Presentation(params)
+        val accessibility = root.importantForAccessibility
         hide(root, params)
         sorting += root
-        main.post { sort(root, params, owner, popups, unseen) }
+        main.post { sort(root, params, owner, popups, unseen, presentation, accessibility) }
     }
 
     private fun hide(root: View, params: WindowManager.LayoutParams) {
@@ -284,6 +290,8 @@ internal class AndroidUiHost(
         owner: WindowOwners.Owner,
         popups: Popups,
         unseen: Boolean,
+        presentation: Hiding.Presentation,
+        accessibility: Int,
     ) {
         if (!sorting.remove(root)) return
         val plugin = owner.plugin
@@ -299,8 +307,13 @@ internal class AndroidUiHost(
         }
         when (val sorted = popups.sort(plugin, holdsPage, unseen)) {
             is Sorting.Show -> {
-                screens[plugin.absolutePath] = Screen(sorted.session, resourcesOf(plugin))
-                take(root, params, sorted.session, owner)
+                val screen = Screen(sorted.session, resourcesOf(plugin))
+                screens[plugin.absolutePath] = screen
+                val currentParams = root.layoutParams as? WindowManager.LayoutParams ?: params
+                take(root, currentParams, sorted.session, owner)
+                if (holdsPage && !unseen) {
+                    showNativePage(root, currentParams, screen, presentation, accessibility)
+                }
                 poll(sorted.session)
             }
             Sorting.Drop -> drop(root, owner, popups)
@@ -310,6 +323,42 @@ internal class AndroidUiHost(
                 parkedPages[root] = owner
                 main.postDelayed({ sortPage(root, params, owner, popups) }, sorted.afterMs)
             }
+        }
+    }
+
+    private fun showNativePage(
+        root: View,
+        params: WindowManager.LayoutParams,
+        screen: Screen,
+        presentation: Hiding.Presentation,
+        accessibility: Int,
+    ) {
+        screen.native = true
+        screen.fitNativePageInsets = true
+        presentation.restore(params)
+        fitVerificationInsets(params)
+        root.importantForAccessibility = accessibility
+        try {
+            root.context.getSystemService(WindowManager::class.java).updateViewLayout(root, params)
+        } catch (error: RuntimeException) {
+            screen.native = false
+            screen.fitNativePageInsets = false
+            hide(root, params)
+            Log.w("cs3", "Could not show the extension's native page window", error)
+        }
+    }
+
+    private fun fitVerificationInsets(params: WindowManager.LayoutParams) {
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
+        if (Build.VERSION.SDK_INT >= 30) {
+            params.setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            params.setFitInsetsSides(WindowInsets.Side.all())
+            params.setFitInsetsIgnoringVisibility(false)
+        } else {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
         }
     }
 
@@ -398,7 +447,9 @@ internal class AndroidUiHost(
         // An extension making its window visible or focusable again (for a field, say) would show it, or take
         // Nuvora's keyboard: hidden again, whether it's a screen's, waiting to be sorted, or kept.
         captured.firstOrNull { it.root === root }?.let { window ->
-            if (screenOf(window.session)?.native != true) Hiding.hide(params)
+            val screen = screenOf(window.session)
+            if (screen?.native != true) Hiding.hide(params)
+            if (screen?.fitNativePageInsets == true) fitVerificationInsets(params)
             window.params = params
             return
         }
@@ -477,9 +528,10 @@ internal class AndroidUiHost(
 
     /** Reads every [POLL_MS] while the screen is open: an extension changes it by itself too (loads, timers). */
     private fun poll(session: UiSession) {
-        if (session.ended || screenOf(session) == null) return
+        val screen = screenOf(session) ?: return
+        if (session.ended) return
         read(session)
-        main.postDelayed({ poll(session) }, POLL_MS)
+        if (!screen.native) main.postDelayed({ poll(session) }, POLL_MS)
     }
 
     private fun snapshot(session: UiSession) {

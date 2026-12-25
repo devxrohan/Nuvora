@@ -27,12 +27,10 @@ import com.lagradost.cloudstream3.utils.DrmExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import java.io.File
 
-/** The upstream host model objects → plain maps for the JSON protocol. */
+/** Converts extension models to maps for the JSON protocol. */
 internal object Mappers {
     /**
-     * Names the upstream host's id keys as its app does at start-up (mal, kitsu, anilist, simkl). The library's defaults are
-     * empty, so without this every addMalId/addAniListId/addImdbId/addTMDbId wrote the one key "" and each overwrote
-     * the last.
+     * Sets distinct ID keys before extensions load. Empty defaults cause tracking IDs to overwrite one another.
      */
     fun nameSyncKeys() {
         LoadResponse.malIdPrefix = "mal"
@@ -64,7 +62,7 @@ internal object Mappers {
             is AnimeSearchResponse -> item.year
             else -> null
         },
-        // The extension that answered: the upstream host lists a title's recommendations from that extension only.
+        // Keep recommendations scoped to the extension that returned the title.
         "apiName" to item.apiName,
         "score" to score(item.score),
         "quality" to item.quality?.name,
@@ -126,7 +124,7 @@ internal object Mappers {
         "score" to score(episode.score),
         // Epoch milliseconds (an Anichi episode: 1736002800000).
         "date" to episode.date,
-        // Minutes, as the upstream host shows it (its episode list multiplies by 60), though the library's docs say seconds.
+        // Episode runtimes are reported in minutes.
         "runTime" to episode.runTime,
     )
 
@@ -159,7 +157,7 @@ internal object Mappers {
         "headers" to subtitle.headers,
     )
 
-    /** A score out of ten; under 0.1 is none, as the upstream host hides it. Jackson would write a [Score] as {"data": …}. */
+    /** Normalizes ratings to a 10-point scale and omits empty scores. */
     private fun score(score: Score?): Double? = score?.toDouble(10)?.takeIf { it >= 0.1 }
 
     private fun actor(data: ActorData): Map<String, Any?> = mapOf(
@@ -179,9 +177,8 @@ internal object Mappers {
     )
 
     /**
-     * The title's ids elsewhere, under the keys Nuvora's trackers read. The upstream host keeps IMDb, TMDb and Simkl ids
-     * (and copies of MAL and AniList) as one JSON text under its Simkl key, which the library's getters read. A
-     * missing id can arrive as the text "null".
+     * Reads tracker IDs from dedicated fields or the bundled Simkl JSON.
+     * Missing IDs may be encoded as the string "null".
      */
     private fun syncIds(response: LoadResponse): Map<String, String> {
         val bundle = runCatching { LoadResponse.readIdFromString(response.syncData[LoadResponse.simklIdPrefix]) }

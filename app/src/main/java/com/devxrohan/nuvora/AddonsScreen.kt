@@ -80,15 +80,15 @@ internal fun AddonsScreen(
     }
 
     val route = activeCatalog?.id ?: activeUrl ?: if (installedView) "installed" else "addons"
-    LazyColumn(Modifier.fillMaxSize().pageEntrance(route), contentPadding = PaddingValues(16.dp),
+    LazyColumn(Modifier.fillMaxSize().pageEntrance(route), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = navigationEndPadding(16.dp)),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             ManagerHeading(activeCatalog?.name ?: addon?.name ?: if (installedView) "Installed add-ons" else "Stremio add-ons")
             if (addon == null && !installedView) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CatalogChoiceButton(onClick = { add = true }, enabled = !busy) { Text(appStringResource(R.string.app_text_add_manifest)) }
-                    CatalogChoiceButton(onClick = { installedView = true }, enabled = !busy) { Text(appStringResource(R.string.setup_installed)) }
-                    CatalogChoiceButton(onClick = { discover = true }, enabled = !busy) { Text(appStringResource(R.string.app_text_discover)) }
+                    CatalogChoiceButton(onClick = { add = true }, enabled = !busy) { ActionLabel(appStringResource(R.string.app_text_add_manifest)) }
+                    CatalogChoiceButton(onClick = { installedView = true }, enabled = !busy) { ActionLabel(appStringResource(R.string.setup_installed)) }
+                    CatalogChoiceButton(onClick = { discover = true }, enabled = !busy) { ActionLabel(appStringResource(R.string.app_text_discover)) }
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -116,9 +116,9 @@ internal fun AddonsScreen(
                     } else logo
                     ExtensionManagerCard(name, "", icon, artwork) {
                         if (installed == null) {
-                            ManagerIcon(R.drawable.ic_action_download, "Install $name", !busy) { task { store.install(url) } }
+                            ManagerIcon(R.drawable.ic_action_download, appStringResource(R.string.ui_label_fd6c3ebf7bef) + " · $name", !busy) { task { store.install(url) } }
                         } else {
-                            ManagerIcon(R.drawable.ic_action_trash, "Remove $name", !busy) { remove = installed }
+                            ManagerIcon(R.drawable.ic_action_trash, appStringResource(R.string.ui_action_remove) + " · $name", !busy) { remove = installed }
                         }
                     }
                 }
@@ -133,15 +133,15 @@ internal fun AddonsScreen(
                         Box {
                             ManagerIcon(R.drawable.ic_nav_settings, appStringResource(R.string.app_text_add_on_settings), !busy) { menu = true }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(if (entry.enabled) "Disable" else "Enable") }, onClick = {
+                                DropdownMenuItem(text = { ActionLabel(if (entry.enabled) appTranslatedText("Disable") else appTranslatedText("Enable")) }, onClick = {
                                     menu = false
                                     task { store.setEnabled(entry, !entry.enabled) }
                                 })
-                                DropdownMenuItem(text = { Text(appStringResource(R.string.app_text_move_up)) }, enabled = index > 0, onClick = {
+                                DropdownMenuItem(text = { ActionLabel(appStringResource(R.string.app_text_move_up)) }, enabled = index > 0, onClick = {
                                     menu = false
                                     task { store.move(entry, -1) }
                                 })
-                                DropdownMenuItem(text = { Text(appStringResource(R.string.app_text_move_down)) }, enabled = index < addons.lastIndex, onClick = {
+                                DropdownMenuItem(text = { ActionLabel(appStringResource(R.string.app_text_move_down)) }, enabled = index < addons.lastIndex, onClick = {
                                     menu = false
                                     task { store.move(entry, 1) }
                                 })
@@ -190,13 +190,13 @@ internal fun AddonsScreen(
     }
 
     remove?.let { entry ->
-        AlertDialog(onDismissRequest = { remove = null }, title = { Text("Remove ${entry.name}?") },
+        AlertDialog(onDismissRequest = { remove = null }, title = { Text(appTranslatedFormat("Remove %1\$s?", entry.name)) },
             confirmButton = {
                 DialogActionButton(onClick = {
                     remove = null
                     task { store.remove(entry); activeUrl = null }
-                }) { Text(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
-            }, dismissButton = { DialogActionButton(onClick = { remove = null }) { Text(appStringResource(R.string.nuvora_cancel)) } })
+                }) { ActionLabel(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
+            }, dismissButton = { DialogActionButton(onClick = { remove = null }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
 }
 
@@ -228,8 +228,8 @@ private fun CommunityAddonScreen(store: AddonRepository, artwork: TmdbService) {
             autoFocus = false, change = { query = it; submitted = false },
             submit = { query = it; submitted = true }, options = null,
             filtered = false, recents = emptyList(), suggestions = suggestions, clearHistory = {})
-        if (entries == null && error != null) TextButton(onClick = { reload++ }) { Text(appStringResource(R.string.setup_retry)) }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (entries == null && error != null) TextButton(onClick = { reload++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
+        error?.let { Text(appTranslatedText(it), color = MaterialTheme.colorScheme.error) }
         val directory = entries
         if (directory == null && error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         val term = query.trim()
@@ -250,7 +250,7 @@ private fun CommunityAddonScreen(store: AddonRepository, artwork: TmdbService) {
                                 val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(entry.setup))
                                 try { context.startActivity(intent) }
                                 catch (_: android.content.ActivityNotFoundException) { error = "No app available to open setup" }
-                            }) { Text(appStringResource(R.string.app_text_set_up)) }
+                            }) { ActionLabel(appStringResource(R.string.app_text_set_up)) }
                             else -> TextButton(enabled = installing == null, onClick = {
                                 error = null
                                 installing = entry.id
@@ -260,7 +260,7 @@ private fun CommunityAddonScreen(store: AddonRepository, artwork: TmdbService) {
                                     catch (failure: Exception) { error = failure.message ?: "Couldn't install the add-on" }
                                     finally { installing = null }
                                 }
-                            }) { Text(if (installing == entry.id) "Installing…" else "Install") }
+                            }) { ActionLabel(if (installing == entry.id) appTranslatedText("Installing…") else appTranslatedText("Install")) }
                         }
                     })
                 HorizontalDivider()

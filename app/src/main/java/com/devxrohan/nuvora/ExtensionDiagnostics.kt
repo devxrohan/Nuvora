@@ -168,25 +168,25 @@ private fun ExtensionDiagnosticsDialog(
 
     AlertDialog(onDismissRequest = close, title = { Text(title) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (providerTest) Text("Tests each provider using its own Home, search results, details and links.",
+            if (providerTest) Text(appTranslatedText("Tests each provider using its own Home, search results, details and links."),
                 style = MaterialTheme.typography.bodyMedium)
             else if (automaticTitle) Text(sampleTitle ?: "Uses a popular title from the catalog.", style = MaterialTheme.typography.bodyMedium)
             else OutlinedTextField(query, { query = it }, enabled = !running, singleLine = true,
                 modifier = Modifier.fillMaxWidth().remoteTextField(),
-                label = { Text("Title") })
+                label = { Text(appTranslatedText("Title")) })
             if (!providerTest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!series, { series = false }, { Text("Movie") }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
-                FilterChip(series, { series = true }, { Text("Series") }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
+                FilterChip(!series, { series = false }, { ActionLabel(appTranslatedText("Movie")) }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
+                FilterChip(series, { series = true }, { ActionLabel(appTranslatedText("Series")) }, enabled = !running, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
             }
             if (series && !automaticTitle && !providerTest) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(season, { season = it.filter(Char::isDigit).take(4) }, singleLine = true,
-                    enabled = !running, modifier = Modifier.weight(1f).remoteTextField(), label = { Text("Season") })
+                    enabled = !running, modifier = Modifier.weight(1f).remoteTextField(), label = { Text(appTranslatedText("Season")) })
                 OutlinedTextField(episode, { episode = it.filter(Char::isDigit).take(4) }, singleLine = true,
-                    enabled = !running, modifier = Modifier.weight(1f).remoteTextField(), label = { Text("Episode") })
+                    enabled = !running, modifier = Modifier.weight(1f).remoteTextField(), label = { Text(appTranslatedText("Episode")) })
             }
-            if (targets.isEmpty()) Text("No installed providers")
+            if (targets.isEmpty()) Text(appTranslatedText("No installed providers"))
             else {
-                Text("Checked $completed of ${targets.size}", style = MaterialTheme.typography.labelLarge)
+                Text(appTranslatedFormat("Checked %1\$s of %2\$s", completed, targets.size), style = MaterialTheme.typography.labelLarge)
                 LinearProgressIndicator(progress = { completed.toFloat() / targets.size }, modifier = Modifier.fillMaxWidth())
             }
             notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -204,8 +204,8 @@ private fun ExtensionDiagnosticsDialog(
     }, confirmButton = {
         DialogActionButton(enabled = !running && targets.isNotEmpty() && (automaticTitle || providerTest || query.isNotBlank()) &&
             (!series || (season.toIntOrNull() ?: -1) >= 0 && (episode.toIntOrNull() ?: 0) > 0),
-            onClick = { run = DiagnosticInput(query.trim(), series, season.toIntOrNull() ?: 1, episode.toIntOrNull() ?: 1) }) { Text("Start test") }
+            onClick = { run = DiagnosticInput(query.trim(), series, season.toIntOrNull() ?: 1, episode.toIntOrNull() ?: 1) }) { ActionLabel(appTranslatedText("Start test")) }
     }, dismissButton = {
-        DialogActionButton(onClick = close) { Text(if (running) "Cancel" else "Close") }
+        DialogActionButton(onClick = close) { ActionLabel(if (running) appTranslatedText("Cancel") else appTranslatedText("Close")) }
     })
 }

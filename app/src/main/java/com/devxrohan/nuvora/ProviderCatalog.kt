@@ -28,10 +28,10 @@ internal data class ProviderRef(
     fun params() = JSONObject().put("provider", name).put("plugin", file.absolutePath)
 }
 
-internal data class ProviderTitle(val provider: ProviderRef, val name: String, val url: String, val poster: String?, val kind: MediaKind, val year: Int? = null, val contentType: String? = null, val posterHeaders: Map<String, String> = emptyMap()) {
+internal data class ProviderTitle(val provider: ProviderRef, val name: String, val url: String, val poster: String?, val kind: MediaKind, val year: Int? = null, val contentType: String? = null, val posterHeaders: Map<String, String> = emptyMap(), val quality: String? = null) {
     val key get() = "${provider.key}:$url"
     fun watchlistItem() = MediaItem(name.ifBlank { provider.name }, url, poster.orEmpty(), kind = kind, provider = provider.name,
-        year = year, source = "cloudstream", headers = posterHeaders, syncData = mapOf("providerKey" to provider.key) + contentTypeMetadata())
+        year = year, source = "cloudstream", headers = posterHeaders, syncData = mapOf("providerKey" to provider.key) + contentTypeMetadata() + listOfNotNull(quality?.let { "catalogQuality" to it }).toMap())
     fun contentTypeMetadata() = contentType?.let { mapOf("providerContentType" to it) }.orEmpty()
 }
 
@@ -50,6 +50,8 @@ private fun JSONObject.providerReleaseYear(): Int? =
         .firstOrNull()
 
 internal data class ProviderSection(val name: String, val titles: List<ProviderTitle>, val id: String = name)
+internal data class ProviderCardArtwork(val poster: ArtworkCandidate?, val backdrop: ArtworkCandidate?)
+
 internal data class ProviderTitleDetail(val title: ProviderTitle, val item: MediaItem, val movieData: String?)
 
 internal class ProviderCatalog(
@@ -67,8 +69,8 @@ internal class ProviderCatalog(
     )
     private data class Timed<T>(val until: Long, val result: T)
     private val detailRequests = RequestCoalescer<ProviderRequest, ProviderTitleDetail>()
-    private val posterRequests = RequestCoalescer<ProviderRequest, List<ArtworkCandidate>>()
-    private val posterFallbacks = android.util.LruCache<ProviderRequest, Timed<List<ArtworkCandidate>>>(120)
+    private val posterRequests = RequestCoalescer<ProviderRequest, ProviderCardArtwork>()
+    private val posterFallbacks = android.util.LruCache<ProviderRequest, Timed<ProviderCardArtwork>>(120)
     private val posterSlots = Semaphore(2)
     private val searches = RequestCoalescer<ProviderRequest, List<ProviderTitle>>()
     private val searchCache = android.util.LruCache<ProviderRequest, Timed<List<ProviderTitle>>>(120)
@@ -120,6 +122,7 @@ internal class ProviderCatalog(
     suspend fun home(
         provider: ProviderRef,
         refresh: Boolean = false,
+        allowVerificationPage: Boolean = false,
         onSections: (List<ProviderSection>) -> Unit = {},
     ): List<ProviderSection> {
         if (!provider.hasHome) return emptyList()
@@ -130,7 +133,7 @@ internal class ProviderCatalog(
         val sections = collectProviderHome(provider.homeSections, onSections, provider.sequentialHomeDelayMs) { section ->
             val replies = objectCall("mainPage", provider.params().apply {
                 if (section != null) put("section", section)
-                put("allowVerificationPage", refresh)
+                put("allowVerificationPage", allowVerificationPage)
             })
                 .objects("sections")
             val rows = replies.mapNotNull { row ->
@@ -215,7 +218,7 @@ internal class ProviderCatalog(
         }
     }
 
-    suspend fun posterAlternatives(title: ProviderTitle): List<ArtworkCandidate> {
+    suspend fun cardArtwork(title: ProviderTitle): ProviderCardArtwork {
         val key = ProviderRequest(title.provider.key, versionOf(title.provider), title.url, backgroundArtwork = true)
         return posterRequests.await(key) {
             val now = android.os.SystemClock.elapsedRealtime()
@@ -227,12 +230,13 @@ internal class ProviderCatalog(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) { null }
-            val candidates = listOfNotNull(
-                item?.posterUrl?.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, item.headers) },
+            val artwork = ProviderCardArtwork(
+                poster = item?.posterUrl?.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, item.headers) },
+                backdrop = item?.bannerUrl?.takeIf(String::isNotBlank)?.let { ArtworkCandidate(it, item.headers) },
             )
-            val ttl = if (candidates.isEmpty()) 60_000L else 600_000L
-            posterFallbacks.put(key, Timed(android.os.SystemClock.elapsedRealtime() + ttl, candidates))
-            candidates
+            val ttl = if (item == null) 60_000L else 600_000L
+            posterFallbacks.put(key, Timed(android.os.SystemClock.elapsedRealtime() + ttl, artwork))
+            artwork
         }
     }
 
@@ -343,6 +347,6 @@ internal class ProviderCatalog(
         val name = data.text("name") ?: data.text("title") ?: if (allowMissingName) "" else return null
         val type = data.text("type") ?: data.text("contentType")
         return ProviderTitle(provider, name, address, providerImageAddress(data.text("posterUrl"), address), MediaKind.from(type), data.providerReleaseYear(), type,
-            data.stringMap("posterHeaders"))
+            data.stringMap("posterHeaders"), catalogQualityLabel(data.text("quality"), name))
     }
 }

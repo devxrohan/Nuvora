@@ -35,6 +35,10 @@ internal fun addonMetadata(base: MediaItem, row: JSONObject, id: String): MediaI
         }?.let { "Ongoing" } ?: base.status,
         imdbId = imdbId, tmdbId = tmdbId,
         contentRating = row.text("certification") ?: row.text("contentRating") ?: base.contentRating,
+        syncData = base.syncData + listOfNotNull(
+            catalogQualityLabel(row.text("quality") ?: row.text("videoQuality") ?: row.text("resolution"),
+                row.text("name") ?: base.title)?.let { "catalogQuality" to it }
+        ).toMap(),
     )
 }
 
@@ -51,10 +55,11 @@ internal data class AddonEpisode(
     val released: String?,
     val thumbnail: String?,
     val overview: String?,
+    val runtime: Int? = null,
 ) {
     fun toMediaEpisode() = MediaEpisode(
         name = name, url = id, season = season ?: 0, episode = episode ?: 0, description = overview,
-        posterUrl = thumbnail, headers = emptyMap(), rating = null, runtime = null, airDate = released,
+        posterUrl = thumbnail, headers = emptyMap(), rating = null, runtime = runtime, airDate = released,
         airedAt = null, dubStatus = DubStatus.none, playbackPolicy = null, streams = emptyList(),
     )
 
@@ -67,6 +72,7 @@ internal data class AddonEpisode(
                 row.number("season")?.takeIf { it >= 0 }, number,
                 row.text("released") ?: row.text("firstAired"), row.text("thumbnail"),
                 row.text("overview") ?: row.text("description"),
+                (row.number("runtime") ?: row.text("runtime")?.substringBefore(' ')?.toIntOrNull())?.takeIf { it in 1..600 },
             )
         }
     }

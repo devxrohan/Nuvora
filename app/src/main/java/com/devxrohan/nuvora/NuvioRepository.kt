@@ -49,7 +49,7 @@ internal class NuvioRepository(context: Context) {
     private val refreshes = Mutex()
     private val autoUpdateState = MutableStateFlow(preferences.getBoolean("nuvio_auto_update_v1", true))
     val autoUpdateEnabled = autoUpdateState.asStateFlow()
-    private val scripts = NuvioCodeStore(appTempDirectory(context, AppTempBucket.NuvioScripts))
+    private val scripts = NuvioCodeStore(appTempDirectory(context, AppTempBucket.NuvioScripts), AppCacheLimits.inUse(context).scriptBytes)
     private val autoBackoff = AutomaticRepositoryBackoff()
     private val client = AppNetwork.repositoryClient(context, 20)
     val repositories = state.asStateFlow()

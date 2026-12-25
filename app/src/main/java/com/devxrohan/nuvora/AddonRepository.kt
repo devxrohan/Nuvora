@@ -272,6 +272,25 @@ internal class AddonRepository(context: Context) {
             ?.mapNotNull { row -> media(addon, catalog.type, row) }.orEmpty().distinctBy { it.type to it.id }
     }
 
+    suspend fun episodeImdbRatings(imdbId: String, season: Int): Map<Int, Double> {
+        if (!imdbId.matches(Regex("tt[0-9]+"))) return emptyMap()
+        val meta = request(endpoint(cinemeta, "meta", "series", imdbId), ttl = 86_400_000, metadata = true)
+            ?.optJSONObject("meta") ?: return emptyMap()
+        return meta.objects("videos").mapNotNull { video ->
+            if (video.number("season") != season) return@mapNotNull null
+            val number = video.number("episode") ?: return@mapNotNull null
+            val rating = (video.text("imdbRating") ?: video.text("rating"))?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 && it <= 10.0 }
+                ?: return@mapNotNull null
+            number to rating
+        }.toMap()
+    }
+
+    suspend fun cloudImdbMetadata(imdb: String, type: String): MediaItem? {
+        val row = request(endpoint(cinemeta, "meta", type, imdb), ttl = 86_400_000, metadata = true)
+            ?.optJSONObject("meta") ?: return null
+        return media(cinemeta, type, row)?.item
+    }
+
     suspend fun imdbRating(item: MediaItem): Double? {
         item.imdbRating?.let { return it }
         val type = if (item.kind == MediaKind.movie) "movie" else if (item.kind in setOf(MediaKind.series, MediaKind.anime)) "series" else return null
@@ -360,6 +379,24 @@ internal class AddonRepository(context: Context) {
         }
         val ranked = if (onResults == null) rankAddonResults(results.values.toList(), term) else results.values.toList()
         ranked.sortedBy { providerOrder.searchOrder(it.owner.address) }
+    }
+
+    fun savedDiscoveryMedia(item: MediaItem): AddonMedia? {
+        val id = item.syncData["stremioContentId"] ?: return null
+        val enabled = installed.value.filter { it.enabled && it.hasResource("stream") }
+        val owner = enabled.firstOrNull { it.streamOrigin == item.syncData["stremioOrigin"] }
+            ?: enabled.firstOrNull() ?: return null
+        val type = item.syncData["stremioContentType"] ?: if (item.kind == MediaKind.movie) "movie" else "series"
+        return AddonMedia(owner, type, id, item)
+    }
+
+    fun mediaFromImdb(item: MediaItem): AddonMedia? {
+        val imdb = item.imdbId?.takeIf { it.matches(Regex("tt[0-9]+")) } ?: return null
+        val type = if (item.kind == MediaKind.movie) "movie" else "series"
+        if (installed.value.none { it.enabled && it.hasResource("stream") }) return null
+        return AddonMedia(cinemeta, type, imdb, item.copy(
+            url = "stremio:$type:$imdb", source = "stremio", addonType = type,
+        ))
     }
 
     suspend fun describe(media: AddonMedia): Pair<AddonMedia, List<AddonEpisode>> {
@@ -637,7 +674,7 @@ internal class AddonRepository(context: Context) {
     }
 
     private suspend fun request(url: HttpUrl, ttl: Long, metadata: Boolean = false, refresh: Boolean = false): JSONObject? =
-        jsonRequests.await(if (metadata) "manifest:$url" else url.toString()) {
+        jsonRequests.await(if (refresh) "refresh:$url" else if (metadata) "manifest:$url" else url.toString()) {
             if (refresh) cache.remove(url.toString())
             fetchJson(url, ttl, metadata)
         }

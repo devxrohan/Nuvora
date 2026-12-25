@@ -62,7 +62,7 @@ private fun ShelfViewAll(open: () -> Unit, requester: FocusRequester?) {
     if (usesTelevisionLayout()) {
         TvPlayerAction(R.drawable.ic_action_next, appStringResource(R.string.ui_view_all),
             modifier = requester?.let { Modifier.focusRequester(it) } ?: Modifier, onClick = open)
-    } else TextButton(onClick = open) { Text(appStringResource(R.string.ui_view_all)) }
+    } else TextButton(onClick = open) { ActionLabel(appStringResource(R.string.ui_view_all)) }
 }
 
 @Composable
@@ -160,9 +160,11 @@ internal fun HomeHeroPlaceholder(remote: Boolean) {
 @Composable
 internal fun CatalogShelfPlaceholder(
     showHeading: Boolean = false,
-    posterWidth: androidx.compose.ui.unit.Dp = if (usesTelevisionLayout()) televisionBrowseMetrics().posterWidth else 122.dp,
+    posterWidth: androidx.compose.ui.unit.Dp = catalogPosterWidth(),
 ) {
     val phase = rememberShimmerPhase()
+    val landscape = LocalHomeCardOrientation.current == HomeCardOrientation.Landscape
+    val shape = homeCardShape(LocalHomeCards.current.radius)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showHeading) Box(Modifier.padding(start = 16.dp).width(154.dp).height(24.dp)
             .clip(RoundedCornerShape(4.dp)).shimmerPlaceholder(phase))
@@ -170,7 +172,7 @@ internal fun CatalogShelfPlaceholder(
             userScrollEnabled = false) {
             items(7) {
                 Column(Modifier.width(posterWidth)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(PosterAspectRatio).clip(RoundedCornerShape(12.dp)).shimmerPlaceholder(phase))
+                    Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) BackdropAspectRatio else PosterAspectRatio).clip(shape).shimmerPlaceholder(phase))
                     if (LocalCatalogTitlePlacement.current == CatalogTitlePlacement.Below) {
                         Box(Modifier.fillMaxWidth().height(posterTitleSlotHeight(lines = 1)).padding(6.dp)) {
                             Box(Modifier.fillMaxWidth(.72f).height(12.dp).clip(RoundedCornerShape(4.dp)).shimmerPlaceholder(phase))

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -25,6 +26,9 @@ import org.json.JSONTokener
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+
+internal data class ExtensionBrowserPage(val address: HttpUrl, val pluginPath: String?)
+internal data class ExtensionBrowserRetry(val pluginPath: String?, val request: Long)
 
 internal class ProviderRepository(private val context: Context, private val engine: ProviderEngine) {
     private val prefs = context.getSharedPreferences("extension_repositories", Context.MODE_PRIVATE)
@@ -45,8 +49,17 @@ internal class ProviderRepository(private val context: Context, private val engi
     val homePins = savedHomePins.asStateFlow()
     val extensionEvents = engine.events
     val extensionScreens = CloudStreamExtensionEvents()
-    private val requestedPage = MutableStateFlow<okhttp3.HttpUrl?>(null)
+    private val requestedPage = MutableStateFlow<ExtensionBrowserPage?>(null)
     val manualExtensionPage = requestedPage.asStateFlow()
+
+    private val browserRetries = MutableStateFlow<ExtensionBrowserRetry?>(null)
+    val manualBrowserRetry = browserRetries.asStateFlow()
+
+    fun retryAfterManualExtensionPage(page: ExtensionBrowserPage) {
+        if (requestedPage.compareAndSet(page, null)) {
+            browserRetries.value = ExtensionBrowserRetry(page.pluginPath, android.os.SystemClock.elapsedRealtimeNanos())
+        }
+    }
 
     fun closeManualExtensionPage() {
         requestedPage.value = null
@@ -65,7 +78,9 @@ internal class ProviderRepository(private val context: Context, private val engi
                 return@collect
             }
             if (event.text("event") == "manualBrowser") {
-                publicExtensionPage(event.text("url"))?.let { requestedPage.compareAndSet(null, it) }
+                publicExtensionPage(event.text("url"))?.let { address ->
+                    requestedPage.compareAndSet(null, ExtensionBrowserPage(address, event.text("plugin")))
+                }
                 return@collect
             }
             extensionScreens.receive(event) { path ->
@@ -357,7 +372,12 @@ internal class ProviderRepository(private val context: Context, private val engi
         }
         val staged = File.createTempFile("provider-", ".cs3", directory)
         try {
-            downloadPlugin(entry, staged)
+            try {
+                downloadPlugin(entry, staged)
+            } catch (_: ExtensionChecksumMismatch) {
+                currentCoroutineContext().ensureActive()
+                downloadPlugin(entry, staged, forceNetwork = true)
+            }
             currentCoroutineContext().ensureActive()
             restore()
             commands.withLock {
@@ -397,10 +417,19 @@ internal class ProviderRepository(private val context: Context, private val engi
         return digest.digest()
     }
 
-    private fun downloadPlugin(entry: PluginEntry, staged: File) {
+    private class ExtensionChecksumMismatch : IOException(
+        "Extension checksum mismatch. Refresh the repository and try again."
+    )
+
+    private fun downloadPlugin(entry: PluginEntry, staged: File, forceNetwork: Boolean = false) {
         val expectedHash = entry.fileHash?.trim()?.lowercase()?.removePrefix("sha256-")
+        if (expectedHash != null && (expectedHash.length != 64 || expectedHash.any { it !in '0'..'9' && it !in 'a'..'f' })) {
+            throw IOException("Repository entry has an invalid SHA-256 checksum")
+        }
         val digest = expectedHash?.let { MessageDigest.getInstance("SHA-256") }
-        client.newCall(Request.Builder().url(requireHttps(entry.url)).build()).execute().use { response ->
+        val request = Request.Builder().url(requireHttps(entry.url))
+        if (forceNetwork) request.cacheControl(CacheControl.FORCE_NETWORK)
+        client.newCall(request.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Plugin HTTP ${response.code}")
             staged.outputStream().use { output ->
                 response.body.byteStream().use { input ->
@@ -418,7 +447,7 @@ internal class ProviderRepository(private val context: Context, private val engi
             }
         }
         if (digest != null && digest.digest().joinToString("") { "%02x".format(it) } != expectedHash) {
-            throw IOException("The extension's SHA-256 checksum does not match its repository entry")
+            throw ExtensionChecksumMismatch()
         }
         java.util.zip.ZipFile(staged).use { archive ->
             if (archive.getEntry("classes.dex") == null) throw IOException("Plugin archive contains no classes.dex")
@@ -602,7 +631,7 @@ internal class ProviderRepository(private val context: Context, private val engi
 
     private suspend fun json(url: HttpUrl, revalidate: Boolean = false): Any {
         val request = Request.Builder().url(url)
-        if (revalidate) request.cacheControl(okhttp3.CacheControl.Builder().maxAge(0, java.util.concurrent.TimeUnit.SECONDS).build())
+        if (revalidate) request.cacheControl(CacheControl.FORCE_NETWORK)
         return client.read(request.build()) {
             if (!it.isSuccessful) throw IOException("Repository HTTP ${it.code}")
             val source = it.body.source()

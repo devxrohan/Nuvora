@@ -103,11 +103,11 @@ internal fun ExtensionInstallDialog(
                         installing = false
                     }
                 }
-            }) { Text(appStringResource(if (failed) R.string.setup_retry else R.string.ui_duplicate_add)) }
+            }) { ActionLabel(appStringResource(if (failed) R.string.setup_retry else R.string.ui_duplicate_add)) }
         },
         dismissButton = {
             DialogActionButton(onClick = close, modifier = Modifier.focusRequester(cancelFocus), enabled = !installing) {
-                Text(appStringResource(R.string.nuvora_cancel))
+                ActionLabel(appStringResource(R.string.nuvora_cancel))
             }
         },
     )

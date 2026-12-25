@@ -56,7 +56,7 @@ internal class ProviderHomeCache(
             val titles = JSONArray()
             row.titles.take(30).forEach { title ->
                 titles.put(JSONObject().put("name", title.name).put("url", title.url)
-                    .put("poster", title.poster).put("posterHeaders", JSONObject(title.posterHeaders)).put("kind", title.kind.name).put("year", title.year).put("contentType", title.contentType))
+                    .put("poster", title.poster).put("posterHeaders", JSONObject(title.posterHeaders)).put("kind", title.kind.name).put("year", title.year).put("contentType", title.contentType).put("quality", title.quality))
             }
             limited.put(JSONObject().put("id", row.id).put("name", row.name).put("titles", titles))
         }
@@ -83,7 +83,7 @@ internal class ProviderHomeCache(
             ProviderSection(row.getString("name"), row.objects("titles").map { title ->
                 ProviderTitle(provider, title.getString("name"), title.getString("url"), title.text("poster"),
                     MediaKind.from(title.text("kind")), title.optInt("year").takeIf { it > 0 }, title.text("contentType"),
-                    title.stringMap("posterHeaders"))
+                    title.stringMap("posterHeaders"), title.text("quality"))
             }, row.getString("id"))
         }
         Entry(modified, written, rows).takeIf { rows.isNotEmpty() }

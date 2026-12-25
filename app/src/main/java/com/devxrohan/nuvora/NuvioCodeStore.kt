@@ -20,7 +20,7 @@ internal data class NuvioCodeKey(val repo: String, val id: String, val address: 
 
 private fun nuvioHash(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()).toHexString()
 
-internal class NuvioCodeStore(private val directory: File) {
+internal class NuvioCodeStore(private val directory: File, private val maxBytes: Long) {
     private val memory = LruCache<NuvioCodeKey, String>(8)
     private val files = Mutex()
 
@@ -31,7 +31,10 @@ internal class NuvioCodeStore(private val directory: File) {
             try {
                 AtomicFile(target).openRead().source().buffer().use { input ->
                     if (input.request(NuvioScriptLimit.toLong() + 1)) return@withLock null
-                    input.readUtf8().takeIf(String::isNotBlank)?.also { memory.put(key, it) }
+                    input.readUtf8().takeIf(String::isNotBlank)?.also {
+                        memory.put(key, it)
+                        target.setLastModified(System.currentTimeMillis())
+                    }
                 }
             } catch (_: IOException) { null }
         }
@@ -69,7 +72,7 @@ internal class NuvioCodeStore(private val directory: File) {
     }
 
     private fun prune() {
-        var remaining = 96L * 1024 * 1024
+        var remaining = maxBytes
         directory.listFiles().orEmpty().filter { it.extension == "js" }.sortedByDescending(File::lastModified).forEach {
             remaining -= it.length()
             if (remaining < 0) it.delete()

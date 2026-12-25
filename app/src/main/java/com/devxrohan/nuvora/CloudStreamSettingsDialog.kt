@@ -19,6 +19,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -176,7 +178,8 @@ internal fun CloudStreamExtensionDialog(
     }
 
     val top = windows.lastOrNull()
-    if (request is CloudStreamScreen.Settings && error == null) return
+    if (error == null && (request is CloudStreamScreen.Settings ||
+            top?.optBoolean("native") == true || waitingId != null && top == null)) return
     val topRoot = top?.optJSONObject("root")
     val topKey = top?.text("id")
     val full = windows.lastOrNull { it.optBoolean("fullScreen") }
@@ -215,7 +218,10 @@ internal fun CloudStreamExtensionDialog(
                 val keepAwake = if (full.optBoolean("keepScreenOn")) Modifier.keepScreenOn() else Modifier
                 Surface(Modifier.fillMaxSize().then(keepAwake)) {
                     full.optJSONObject("root")?.let { root ->
-                        ExtensionControl(root, store, id, true, ::act, Modifier.fillMaxSize(), showPage = full === top)
+                        val page = root.containsExtensionPage()
+                        val layout = if (page) Modifier.fillMaxSize()
+                            else Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+                        ExtensionControl(root, store, id, page, ::act, layout, showPage = full === top)
                     }
                 }
             }
@@ -224,21 +230,29 @@ internal fun CloudStreamExtensionDialog(
     if (full == null || full !== top) {
         val canClose = full != null || (top?.optBoolean("cancelable", true) ?: true)
         val content: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(top?.text("title") ?: request.title, Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge)
-                    if (canClose) DialogActionButton(onClick = ::close) {
-                        Text(if (embeddedInPicker) "Back" else "Close")
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val bodyHeight = (maxHeight - 88.dp).coerceAtLeast(64.dp)
+                    .coerceAtMost(if (embeddedInPicker) 420.dp else 520.dp)
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(top?.text("title") ?: request.title, Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (canClose) DialogActionButton(onClick = ::close) {
+                            ActionLabel(if (embeddedInPicker) appTranslatedText("Back") else appTranslatedText("Close"))
+                        }
                     }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (topRoot != null && id != null) {
+                        if (topRoot.containsExtensionPage()) {
+                            ExtensionControl(topRoot, store, id, false, ::act,
+                                Modifier.fillMaxWidth().height(bodyHeight), fillPageViewport = true)
+                        } else {
+                            Column(Modifier.heightIn(max = bodyHeight).verticalScroll(rememberScrollState())) {
+                                ExtensionControl(topRoot, store, id, false, ::act, Modifier.fillMaxWidth())
+                            }
+                        }
+                    } else if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (topRoot != null && id != null) {
-                    Column(Modifier.heightIn(max = if (embeddedInPicker) 420.dp else 520.dp)
-                        .verticalScroll(rememberScrollState())) {
-                        ExtensionControl(topRoot, store, id, false, ::act, Modifier.fillMaxWidth())
-                    }
-                } else if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
         key(topKey, "sheet") {
@@ -246,9 +260,12 @@ internal fun CloudStreamExtensionDialog(
                 BackHandler(enabled = canClose, onBack = ::close)
                 content()
             } else Dialog(onDismissRequest = ::close, properties = DialogProperties(
-                dismissOnBackPress = canClose, dismissOnClickOutside = canClose,
+                dismissOnBackPress = canClose, dismissOnClickOutside = canClose, usePlatformDefaultWidth = false,
             )) {
-                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, content = content)
+                Box(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+                    Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large, content = content)
+                }
             }
         }
     }
@@ -266,6 +283,14 @@ private fun ExtensionWindowInsets() {
     }
 }
 
+private fun JSONObject.containsExtensionPage(): Boolean =
+    text("kind") == "page" || objects("children").any { it.containsExtensionPage() }
+
+private fun JSONObject.isCompactExtensionText(): Boolean =
+    text("kind") == "text" && (text("text") ?: text("label"))?.trim()?.let {
+        it.codePointCount(0, it.length) in 1..2
+    } == true
+
 @Composable
 private fun ExtensionControl(
     node: JSONObject,
@@ -275,27 +300,41 @@ private fun ExtensionControl(
     action: (Int, String, Any?) -> Unit,
     modifier: Modifier = Modifier,
     showPage: Boolean = true,
+    fillPageViewport: Boolean = fullScreen,
 ) {
     val id = node.number("id") ?: return
     val words = node.text("text") ?: node.text("label")
     val enabled = node.optBoolean("enabled", true)
     val interactive = if (node.optBoolean("tappable")) modifier.tvFocusHighlight(MaterialTheme.shapes.small).clickable(enabled = enabled) { action(id, "click", null) } else modifier
 
-    when (node.text("kind")) {
-        "column", "list" -> Column(interactive.padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            node.objects("children").forEach { child ->
-                key(child.number("id")) { ExtensionControl(child, store, session, fullScreen, action, showPage = showPage) }
+    val kind = node.text("kind")
+    val children = node.objects("children")
+    val layoutKind = if (kind == "row" && children.any { it.containsExtensionPage() }) "column" else kind
+    when (layoutKind) {
+        "column", "list" -> Column(interactive.fillMaxWidth().padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            children.forEach { child ->
+                val layout = if (fillPageViewport && child.containsExtensionPage()) Modifier.weight(1f) else Modifier
+                key(child.number("id")) {
+                    ExtensionControl(child, store, session, fullScreen, action, layout, showPage, fillPageViewport)
+                }
             }
         }
-        "row" -> Row(interactive, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            node.objects("children").forEach { child ->
-                val weight = child.optDouble("weight").toFloat().takeIf { it.isFinite() && it > 0 }
+        "row" -> Row(interactive.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            children.forEach { child ->
+                val weight = if (child.isCompactExtensionText()) null else {
+                    child.optDouble("weight").toFloat().takeIf { it.isFinite() && it > 0 }
+                        ?: 1f.takeIf { child.text("kind") in setOf("text", "field", "row", "column", "list") }
+                }
                 val layout = if (weight == null) Modifier else Modifier.weight(weight)
-                key(child.number("id")) { ExtensionControl(child, store, session, fullScreen, action, layout, showPage) }
+                key(child.number("id")) {
+                    ExtensionControl(child, store, session, fullScreen, action, layout, showPage, fillPageViewport)
+                }
             }
         }
         "button", "iconButton" -> FilledTonalButton(modifier = modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { action(id, "click", null) }, enabled = enabled) {
-            Text(words ?: "Open")
+            ActionLabel(words ?: "Open")
         }
         "switch", "checkbox", "radio" -> {
             val checked = node.optBoolean("checked")
@@ -316,11 +355,11 @@ private fun ExtensionControl(
             val options = (0 until (values?.length() ?: 0)).map { values?.optString(it).orEmpty() }
             Box(modifier) {
                 OutlinedButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { showing = true }, enabled = enabled && options.isNotEmpty()) {
-                    Text(options.getOrNull(node.optInt("selected", -1)) ?: words ?: "Select")
+                    ActionLabel(options.getOrNull(node.optInt("selected", -1)) ?: words ?: "Select")
                 }
                 DropdownMenu(showing, { showing = false }) {
                     options.forEachIndexed { index, option ->
-                        DropdownMenuItem(text = { Text(option) }, onClick = {
+                        DropdownMenuItem(text = { ActionLabel(option) }, onClick = {
                             showing = false
                             action(id, "select", index)
                         })
@@ -371,7 +410,7 @@ private fun ExtensionControl(
                 factory = { context ->
                     store.createExtensionPage(context, session, id, fullScreen) { exited(it) }.also(dialogs::attach)
                 },
-                modifier = if (fullScreen) modifier.fillMaxSize() else modifier.fillMaxWidth().height(340.dp),
+                modifier = if (fillPageViewport) modifier.fillMaxSize() else modifier.fillMaxWidth().height(340.dp),
                 onReset = null,
                 onRelease = { view ->
                     dialogs.release()
@@ -380,8 +419,15 @@ private fun ExtensionControl(
             )
             ExtensionPagePrompt(dialogs)
         }
-        else -> if (words != null) Text(words, modifier = interactive.padding(vertical = 3.dp),
-            style = if (node.optBoolean("heading")) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
+        else -> if (words != null) {
+            val style = if (node.optBoolean("heading")) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+            if (node.isCompactExtensionText() && node.optBoolean("tappable")) {
+                Box(interactive.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentAlignment = Alignment.Center) {
+                    Text(words, style = style)
+                }
+            } else Text(words, modifier = interactive.padding(vertical = 3.dp), style = style,
+                textAlign = TextAlign.Start)
+        }
     }
 }
 

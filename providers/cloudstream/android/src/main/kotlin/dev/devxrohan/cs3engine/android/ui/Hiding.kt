@@ -4,6 +4,23 @@ import android.view.WindowManager.LayoutParams
 
 /** How an extension's window is kept out of sight while its views stay live: Nuvora's sheet shows them. */
 internal object Hiding {
+    private const val visibilityFlags = LayoutParams.FLAG_NOT_TOUCHABLE or
+        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_DIM_BEHIND
+
+    class Presentation(params: LayoutParams) {
+        private val alpha = params.alpha
+        private val dimAmount = params.dimAmount
+        private val flags = params.flags and visibilityFlags
+        private val animations = params.windowAnimations
+
+        fun restore(params: LayoutParams) {
+            params.alpha = alpha
+            params.dimAmount = dimAmount
+            params.flags = (params.flags and visibilityFlags.inv()) or flags
+            params.windowAnimations = animations
+        }
+    }
+
     fun hide(params: LayoutParams) {
         params.alpha = 0f
         params.dimAmount = 0f
