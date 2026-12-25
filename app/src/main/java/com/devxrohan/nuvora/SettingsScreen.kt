@@ -35,7 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-internal enum class SettingsPage { General, Player, Accounts }
+internal enum class SettingsPage { General, Player, Accounts, Misc }
 
 @Composable
 internal fun SettingsScreen(
@@ -49,6 +49,10 @@ internal fun SettingsScreen(
     openNuvio: () -> Unit,
     openAccounts: () -> Unit,
     openPlayer: () -> Unit,
+    openMisc: () -> Unit,
+    openAiSettings: () -> Unit,
+    openParty: () -> Unit,
+    openHomeRows: () -> Unit,
     page: SettingsPage = SettingsPage.General,
     addonCatalogOptions: List<InstalledAddon> = emptyList(),
     selectCatalog: suspend (InstalledAddon) -> Unit = {},
@@ -56,10 +60,15 @@ internal fun SettingsScreen(
     openTmdbKeyOnEntry: Boolean = false,
     consumeTmdbKeyRequest: () -> Unit = {},
     accountsContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {},
+    openNuvioAccount: () -> Unit = {},
+    playPersonalMedia: (MediaItem, StreamResult) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val remote = usesTelevisionLayout()
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val cloudAccount = remember(context.applicationContext) { NuvioCloudAccount(context.applicationContext) }
+    val accountRevision by NuvioCloudAccount.sessionChanges.collectAsState()
+    val cloudEmail = remember(cloudAccount, accountRevision) { cloudAccount.email() }
     LaunchedEffect(page, openTmdbKeyOnEntry) {
         if (page == SettingsPage.Accounts && openTmdbKeyOnEntry) {
             sheet = "tmdb"
@@ -101,9 +110,9 @@ internal fun SettingsScreen(
             DialogActionButton(onClick = {
                 clearHistory()
                 clearingHistory = false
-            }) { Text(appStringResource(R.string.ui_clear_history)) }
+            }) { ActionLabel(appStringResource(R.string.ui_clear_history)) }
         },
-        dismissButton = { DialogActionButton(onClick = { clearingHistory = false }) { Text(appStringResource(R.string.nuvora_cancel)) } },
+        dismissButton = { DialogActionButton(onClick = { clearingHistory = false }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
     )
     val system = appStringResource(R.string.nuvora_system)
     val languages = remember { appLanguageOptions() }
@@ -133,10 +142,20 @@ internal fun SettingsScreen(
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = if (remote) 960.dp else 720.dp).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        LazyColumn(Modifier.widthIn(max = if (remote) 960.dp else 720.dp).fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = navigationEndPadding(10.dp)),
             verticalArrangement = Arrangement.spacedBy(17.dp)) {
             if (page == SettingsPage.General) {
                 item {
+                    SettingsGroup("Home") {
+                        SettingsTile("Customize Home rows", "Choose rows from catalogs and installed providers", openHomeRows)
+                        HorizontalDivider()
+                        SettingsTile("Watch Party", "Join a room and watch together", openParty)
+                        HorizontalDivider()
+                        SettingsTile("Misc", "Continue Watching artwork and smart downloads", openMisc)
+                        HorizontalDivider()
+                        SettingsTile("AI Studio settings", "AI provider, model and personalization", openAiSettings)
+                    }
+                    Spacer(Modifier.height(16.dp))
                     SettingsGroup(appStringResource(R.string.nuvora_general)) {
                         SettingsTile(appStringResource(R.string.nuvora_language),
                             languages.firstOrNull { it.first == selectedLanguage }?.second ?: system) { sheet = "language" }
@@ -150,7 +169,11 @@ internal fun SettingsScreen(
                             sheet = "catalogHomeSource"
                         }
                         HorizontalDivider()
-                        SettingsSwitchRow(appStringResource(R.string.nuvora_recordwatchhistory), settings.recordHistory, repository::setRecordHistory)
+                        SettingsSwitchRow("For You", settings.personalizedHome, repository::setPersonalizedHome,
+                            "Show recommendations from your viewing history and watchlist on the catalog Home screen.")
+                        HorizontalDivider()
+                        SettingsSwitchRow(appStringResource(R.string.nuvora_recordwatchhistory), settings.recordHistory, repository::setRecordHistory,
+                            "Save playback progress and show unfinished titles in Continue Watching.")
                         HorizontalDivider()
                         SettingsTile(appStringResource(R.string.ui_app_layout), appStringResource(settings.browseLayout.labelResource)) { sheet = "browseLayout" }
                         HorizontalDivider()
@@ -172,6 +195,8 @@ internal fun SettingsScreen(
                 }
                 item {
                     SettingsGroup(appStringResource(R.string.nuvora_appdata)) {
+                        SettingsTile("Cache limits", "Image, video, temporary files and update APKs") { sheet = "cacheStorage" }
+                        HorizontalDivider()
                         SettingsTile(appStringResource(R.string.app_text_clear_image_and_video_cache), android.text.format.Formatter.formatShortFileSize(context, cacheBytes.toLong())) {
                             sheet = "clearArtwork"
                         }
@@ -200,7 +225,8 @@ internal fun SettingsScreen(
                 accountsContent()
                 item {
                     SettingsGroup(appStringResource(R.string.app_text_network_downloads)) {
-                        SettingsSwitchRow(appStringResource(R.string.ui_automatic_plugin_updates), settings.autoUpdateExtensions, repository::setAutoUpdateExtensions)
+                        SettingsSwitchRow(appStringResource(R.string.ui_automatic_plugin_updates), settings.autoUpdateExtensions, repository::setAutoUpdateExtensions,
+                            "Check installed extensions for updates when you open the app.")
                         HorizontalDivider()
                         SettingsTile(appStringResource(R.string.ui_dns_pref), if (settings.dns.enabled) settings.dns.provider.label else "Use Android DNS") {
                             sheet = "dns"
@@ -230,8 +256,37 @@ internal fun SettingsScreen(
                     }
                 }
             }
+            if (page == SettingsPage.Accounts) item {
+                SettingsGroup("Cloud account") {
+                    SettingsTile("Nuvio account", cloudEmail ?: "Sign in or create an account", openNuvioAccount)
+                }
+                SettingsGroup("Media servers") { PersonalMediaServerTile(playPersonalMedia) }
+            }
+            if (page == SettingsPage.Misc) item {
+                SettingsGroup("Misc") {
+                    SettingsSwitchRow("Use title posters in Continue Watching", settings.continueWatchingCover,
+                        repository::setContinueWatchingCover, "Use wide title artwork from TMDB when available")
+                    HorizontalDivider()
+                    SettingsSwitchRow("Smart downloads", settings.smartDownloads, repository::setSmartDownloads,
+                        "Download the next episode on an unmetered connection")
+                    HorizontalDivider()
+                    SettingsSwitchRow("Show quality badges", settings.showCatalogQuality, repository::setShowCatalogQuality,
+                        "Show HD, 4K, CAM and other labels when the provider supplies quality")
+                    HorizontalDivider()
+                    SettingsSwitchRow("Floating navigation bar", settings.floatingNavigation == true, repository::setFloatingNavigation,
+                        "Show the bottom bar or TV side rail as a floating panel.")
+                }
+            }
             if (page == SettingsPage.Player) item {
                 SettingsGroup(appStringResource(R.string.nuvora_player)) {
+                    SettingsSwitchRow("Match display refresh rate", settings.matchFrameRate, repository::setMatchFrameRate,
+                        "Use a compatible display mode during playback")
+                    HorizontalDivider()
+                    SettingsSwitchRow("Subtitles on rewind", settings.rewindSubtitles, repository::setRewindSubtitles,
+                        "Temporarily show embedded subtitles after seeking backward")
+                    HorizontalDivider()
+                    SettingsSwitchRow("Automatic subtitle alignment", settings.autoSubtitleSync, repository::setAutoSubtitleSync, "Align external subtitles with matching embedded text in downloaded videos")
+                    HorizontalDivider()
                     val externalPlayer = ExternalPlayer.fromId(settings.preferredPlayerId)
                     val playerLabel = externalPlayer?.label ?: settings.preferredPlayerId ?: "Built-in player (VLC)"
                     SettingsTile(appStringResource(R.string.app_text_default_player), playerLabel) { sheet = "defaultPlayer" }
@@ -243,11 +298,11 @@ internal fun SettingsScreen(
                         HorizontalDivider()
                         SettingsTile(appStringResource(R.string.app_text_right_gesture), settings.rightGesture.displayLabel()) { sheet = "rightGesture" }
                         HorizontalDivider()
-                        ListItem(headlineContent = { Text(appStringResource(R.string.app_text_double_tap_to_seek)) },
-                            trailingContent = { Switch(settings.doubleTap, repository::setDoubleTap) })
+                        SettingsSwitchRow(appStringResource(R.string.app_text_double_tap_to_seek), settings.doubleTap, repository::setDoubleTap,
+                            "Double-tap the left or right side of the video to jump backward or forward.")
                         HorizontalDivider()
-                        ListItem(headlineContent = { Text(appStringResource(R.string.ui_swipe_to_seek_settings)) },
-                            trailingContent = { Switch(settings.swipeSeek, repository::setSwipeSeek) })
+                        SettingsSwitchRow(appStringResource(R.string.ui_swipe_to_seek_settings), settings.swipeSeek, repository::setSwipeSeek,
+                            "Swipe left or right across the video to change your playback position.")
                         HorizontalDivider()
                     }
                     SettingsTile(appStringResource(R.string.app_text_seek_duration), appStringResource(R.string.ui_seconds_count, settings.seekSeconds)) { sheet = "seekDuration" }
@@ -306,10 +361,14 @@ internal fun SettingsScreen(
             }
             if (page == SettingsPage.General) item {
                 SettingsGroup(appStringResource(R.string.nuvora_about)) {
+                    SettingsTile(appStringResource(R.string.community_translate_nuvora), "") {
+                        if (!openTranslationIssue(context)) sheet = "translationHelp"
+                    }
+                    HorizontalDivider()
                     SettingsTile(appStringResource(R.string.update_check), appStringResource(R.string.app_text_check_the_release_feed)) { sheet = "appUpdate" }
                     HorizontalDivider()
                     SettingsSwitchRow(appStringResource(R.string.update_notify_automatically), settings.notifyAppUpdates,
-                        repository::setNotifyAppUpdates)
+                        repository::setNotifyAppUpdates, "Check for a new Nuvora version when you open the app and show an update prompt if available.")
                     HorizontalDivider()
                     SettingsTile(appStringResource(R.string.update_notifications_settings), "") {
                         try {
@@ -337,6 +396,7 @@ internal fun SettingsScreen(
     }
     fun close() { sheet = null }
     when (sheet) {
+        "translationHelp" -> TranslationHelpDialog(::close)
         "catalogHomeSource" -> CatalogSettingsDialog(
             catalogs = visibleCatalogs, cinemeta = cinemeta, selected = selectedCatalog?.streamOrigin,
             tmdbKeyStatus = tmdbKeyStatus, busy = catalogInstalling, error = catalogError, close = ::close,
@@ -386,13 +446,14 @@ internal fun SettingsScreen(
             },
             confirmButton = {
                 DialogActionButton(onClick = ::close) {
-                    Text(appStringResource(R.string.nuvora_close))
+                    ActionLabel(appStringResource(R.string.nuvora_close))
                 }
             },
         )
         "browseLayout" -> ChoiceDialog(appStringResource(R.string.ui_app_layout), BrowseLayout.entries.map { it.name to appStringResource(it.labelResource) },
             settings.browseLayout.name, ::close) { repository.setBrowseLayout(BrowseLayout.valueOf(it)) }
         "appUpdate" -> AppUpdateDialog(AppUpdates.repository, close = ::close)
+        "cacheStorage" -> CacheStorageDialog(close = ::close, openUpdates = { sheet = "appUpdate" })
         "dns" -> DnsSettingsDialog(settings.dns, ::close, repository::setDns)
         "clearArtwork" -> AlertDialog(
             onDismissRequest = ::close,
@@ -414,9 +475,9 @@ internal fun SettingsScreen(
                             close()
                         }
                     }
-                }) { Text(appStringResource(R.string.app_text_clear_cache)) }
+                }) { ActionLabel(appStringResource(R.string.app_text_clear_cache)) }
             },
-            dismissButton = { DialogActionButton(onClick = ::close) { Text(appStringResource(R.string.nuvora_cancel)) } },
+            dismissButton = { DialogActionButton(onClick = ::close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
         )
         "downloadDirectory" -> AlertDialog(
             onDismissRequest = ::close,
@@ -429,19 +490,19 @@ internal fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActionFlow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { pickDownloadFolder.launch(null) }) {
-                            Text(appStringResource(R.string.app_text_choose_folder))
+                            ActionLabel(appStringResource(R.string.app_text_choose_folder))
                         }
                         if (settings.downloadDirectory != null) {
                             DialogActionButton(onClick = { repository.setDownloadDirectory(null) }) {
-                                Text(appStringResource(R.string.app_text_reset_to_default))
+                                ActionLabel(appStringResource(R.string.app_text_reset_to_default))
                             }
                         }
                     }
                 }
             },
-            confirmButton = { DialogActionButton(onClick = ::close) { Text(appStringResource(R.string.nuvora_close)) } },
+            confirmButton = { DialogActionButton(onClick = ::close) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
         )
         "downloadConcurrency" -> ChoiceDialog(appStringResource(R.string.app_text_concurrent_downloads), (1..10).map { it.toString() to it.toString() },
             settings.downloadConcurrency.toString(), close = { sheet = null }) { repository.setDownloadConcurrency(it.toInt()) }
@@ -507,7 +568,7 @@ internal fun SettingsScreen(
             onDismissRequest = ::close,
             title = { Text(appStringResource(R.string.ui_player_subtitles_settings)) },
             text = { SubtitleStylePanel(settings, repository, Modifier.heightIn(max = 420.dp), preview = true) },
-            confirmButton = { DialogActionButton(onClick = ::close) { Text(appStringResource(R.string.nuvora_close)) } },
+            confirmButton = { DialogActionButton(onClick = ::close) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
         )
         "maxVolume" -> {
             var maximum by rememberSaveable { mutableIntStateOf(settings.maxVolumePercent) }
@@ -527,12 +588,12 @@ internal fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall)
                     }
                 },
-                dismissButton = { DialogActionButton(onClick = ::close) { Text(appStringResource(R.string.nuvora_cancel)) } },
+                dismissButton = { DialogActionButton(onClick = ::close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } },
                 confirmButton = {
                     Button(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = {
                         repository.setMaxVolumePercent(maximum)
                         close()
-                    }) { Text(appStringResource(R.string.nuvora_save)) }
+                    }) { ActionLabel(appStringResource(R.string.nuvora_save)) }
                 },
             )
         }
@@ -542,10 +603,10 @@ internal fun SettingsScreen(
         "animeSkip", "openSubtitlesKey", "subdlKey", "subsourceKey" -> AlertDialog(onDismissRequest = ::close,
             title = {
                 Text(when (sheet) {
-                    "animeSkip" -> "AnimeSkip client ID"
-                    "openSubtitlesKey" -> "OpenSubtitles API key"
-                    "subdlKey" -> "SubDL API key"
-                    "subsourceKey" -> "SubSource API key"
+                    "animeSkip" -> "AnimeSkip · " + appStringResource(R.string.app_text_client_id)
+                    "openSubtitlesKey" -> appStringResource(R.string.app_text_opensubtitles_api_key)
+                    "subdlKey" -> appStringResource(R.string.app_text_subdl_api_key)
+                    "subsourceKey" -> appStringResource(R.string.app_text_subsource_api_key)
                     else -> error("Unknown settings key")
                 })
             }, text = {
@@ -561,8 +622,8 @@ internal fun SettingsScreen(
                     "subsourceKey" -> repository.setSubsourceKey(keyInput)
                 }
                 close()
-            }) { Text(appStringResource(R.string.nuvora_save)) }
-        }, dismissButton = { DialogActionButton(onClick = ::close) { Text(appStringResource(R.string.nuvora_cancel)) } })
+            }) { ActionLabel(appStringResource(R.string.nuvora_save)) }
+        }, dismissButton = { DialogActionButton(onClick = ::close) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
     }
 }
 
@@ -581,7 +642,7 @@ internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() ->
 
 @Composable
 internal fun SettingsGroupHeading(title: String) {
-    Text(title, Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Text(appTranslatedText(title), Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.titleMedium)
 }
 
@@ -596,8 +657,10 @@ internal fun SettingsActionTile(
 ) {
     val remote = usesTelevisionLayout()
     ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        supportingContent = value.takeIf(String::isNotBlank)?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        headlineContent = { Text(appTranslatedText(title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        supportingContent = value.takeIf(String::isNotBlank)?.let { {
+            Text(appTranslatedText(it), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        } },
         trailingContent = trailing ?: {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_action_next), null,
                 Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -612,8 +675,8 @@ internal fun SettingsActionTile(
 internal fun SettingsSwitchRow(title: String, checked: Boolean, change: (Boolean) -> Unit, description: String? = null, enabled: Boolean = true) {
     val remote = usesTelevisionLayout()
     ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = description?.let { { Text(it) } },
+        headlineContent = { Text(appTranslatedText(title), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        supportingContent = description?.let { { Text(appTranslatedText(it), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
         modifier = if (remote) Modifier.fillMaxWidth().heightIn(min = 68.dp).tvFocusHighlight(RoundedCornerShape(12.dp), verticalInset = 2.dp, horizontalInset = 2.dp)
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = change) else Modifier,
         trailingContent = { Switch(checked, onCheckedChange = if (remote) null else change, enabled = enabled) },
@@ -698,8 +761,8 @@ private fun CatalogSettingsDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { DialogActionButton(onClick = add, enabled = !busy) { Text(appStringResource(R.string.catalog_add)) } },
-        dismissButton = { DialogActionButton(onClick = close, enabled = !busy) { Text(appStringResource(R.string.nuvora_close)) } },
+        confirmButton = { DialogActionButton(onClick = add, enabled = !busy) { ActionLabel(appStringResource(R.string.catalog_add)) } },
+        dismissButton = { DialogActionButton(onClick = close, enabled = !busy) { ActionLabel(appStringResource(R.string.nuvora_close)) } },
     )
     LaunchedEffect(remote, initialIndex, busy, catalogs.size) {
         if (remote && !busy) {
