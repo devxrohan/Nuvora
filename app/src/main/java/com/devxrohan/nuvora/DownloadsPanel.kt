@@ -101,22 +101,21 @@ internal fun DownloadsPanel(repository: DownloadRepository, artwork: TmdbService
     val remote = usesTelevisionLayout()
     val sidePadding = if (remote) 28.dp else 16.dp
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = if (remote) 12.dp else 5.dp, bottom = 16.dp),
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = if (remote) 12.dp else 5.dp, bottom = navigationEndPadding(16.dp)),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+            ActionFlow(Modifier.fillMaxWidth()) {
                 if (selecting) {
-                    Text(appStringResource(R.string.ui_selected_count, selected.size), Modifier.weight(1f))
-                    TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { selected = visible.map(DownloadEntry::id).toSet() }) { Text(appStringResource(R.string.setup_all)) }
-                    TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { deleting = selected }, enabled = selected.isNotEmpty()) { Text(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
-                    TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = ::doneSelecting) { Text(appStringResource(R.string.ui_setup_done)) }
+                    Text(appStringResource(R.string.ui_selected_count, selected.size),
+                        Modifier.widthIn(max = 132.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { selected = visible.map(DownloadEntry::id).toSet() }) { ActionLabel(appStringResource(R.string.setup_all)) }
+                    TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { deleting = selected }, enabled = selected.isNotEmpty()) { ActionLabel(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
+                    TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = ::doneSelecting) { ActionLabel(appStringResource(R.string.ui_setup_done)) }
                 } else {
                     DownloadTab.entries.forEach { option ->
-                        CatalogChoiceChip(tab == option.name, { tab = option.name }, label = { Text(option.title) })
+                        CatalogChoiceChip(tab == option.name, { tab = option.name }, label = { ActionLabel(option.title) })
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (visible.isNotEmpty()) TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { selecting = true }) { Text(appStringResource(R.string.app_text_select)) }
+                    if (visible.isNotEmpty()) TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { selecting = true }) { ActionLabel(appStringResource(R.string.app_text_select)) }
                 }
             }
         }
@@ -137,16 +136,16 @@ internal fun DownloadsPanel(repository: DownloadRepository, artwork: TmdbService
         if (!selecting && (pausable.isNotEmpty() || resumable.isNotEmpty())) item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pausable.isNotEmpty()) OutlinedButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { setPaused(pausable, true) }, enabled = !changingQueue) {
-                    Text(appStringResource(R.string.app_text_pause_all))
+                    ActionLabel(appStringResource(R.string.app_text_pause_all))
                 }
                 if (resumable.isNotEmpty()) OutlinedButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { setPaused(resumable, false) }, enabled = !changingQueue) {
-                    Text(appStringResource(R.string.app_text_resume_all))
+                    ActionLabel(appStringResource(R.string.app_text_resume_all))
                 }
             }
         }
         queryError?.let { message -> item {
             Text(message, color = MaterialTheme.colorScheme.error)
-            TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { refresh++ }) { Text(appStringResource(R.string.setup_retry)) }
+            TextButton(modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp), onClick = { refresh++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
         } }
         issue?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
         if (entries == null && queryError == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -164,7 +163,7 @@ internal fun DownloadsPanel(repository: DownloadRepository, artwork: TmdbService
                         modifier = Modifier.fillMaxWidth().tvFocusHighlight()) {
                         Icon(painterResource(R.drawable.ic_player_episodes), null, Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text("$title · " + appPluralStringResource(R.plurals.ui_episode_count, matches.size, matches.size),
+                        ActionLabel("$title · " + appPluralStringResource(R.plurals.ui_episode_count, matches.size, matches.size),
                             Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Icon(painterResource(R.drawable.ic_action_next), null, Modifier.size(18.dp))
                     }
@@ -213,8 +212,8 @@ internal fun DownloadsPanel(repository: DownloadRepository, artwork: TmdbService
                             issue = failure.message ?: "Couldn't remove the downloads"
                         }
                     }
-                }) { Text(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
-            }, dismissButton = { DialogActionButton(onClick = { deleting = null }) { Text(appStringResource(R.string.app_text_keep)) } })
+                }) { ActionLabel(appStringResource(R.string.ui_action_remove_from_bookmarks)) }
+            }, dismissButton = { DialogActionButton(onClick = { deleting = null }) { ActionLabel(appStringResource(R.string.app_text_keep)) } })
     }
 }
 
