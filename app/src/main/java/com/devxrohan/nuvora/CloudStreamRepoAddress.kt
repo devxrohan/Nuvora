@@ -1,5 +1,6 @@
 package com.devxrohan.nuvora
 
+import android.net.Uri
 import java.io.IOException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -18,12 +19,31 @@ private val cloudStreamShortcode = Regex("""!?[A-Za-z0-9_-]{1,80}""")
 private val refreshTarget = Regex("""(?:^|;)\s*url\s*=\s*(.+)$""", RegexOption.IGNORE_CASE)
 private val scriptLocation = Regex("""(?:\bwindow\.)?location(?:\.href)?\s*=\s*["']([^"']+)["']""")
 
+internal fun cloudStreamRepositoryAddress(input: String): String? {
+    val raw = input.trim()
+    if (raw.length !in 1..24_576) return null
+    val wrapper = wrappedCloudStreamRepo.find(raw)
+    val payload = if (wrapper == null) raw else raw.substring(wrapper.range.last + 1).trim()
+    return normalizeCloudStreamAddress(payload) ?: if (wrapper != null) {
+        normalizeCloudStreamAddress(Uri.decode(payload))
+    } else null
+}
+
+private fun normalizeCloudStreamAddress(payload: String): String? {
+    if (payload.isBlank()) return null
+    if (cloudStreamShortcode.matches(payload)) return payload
+    val address = when {
+        payload.startsWith("http://", ignoreCase = true) -> "https://" + payload.substring(7)
+        payload.startsWith("//") -> "https:" + payload
+        "://" !in payload -> "https://" + payload
+        else -> payload
+    }
+    return publicExtensionPage(address)?.takeIf { it.fragment == null }?.toString()
+}
+
 internal suspend fun resolveCloudStreamRepository(input: String, client: OkHttpClient): HttpUrl {
-    val address = input.trim()
-    val wrapper = wrappedCloudStreamRepo.find(address)
-    if (wrapper != null) return secureCloudStreamUrl(address.substring(wrapper.range.last + 1))
-    if (address.isBlank()) throw IOException("Enter a repository URL or shortcode")
-    if (!cloudStreamShortcode.matches(address)) return secureCloudStreamUrl(address)
+    val address = cloudStreamRepositoryAddress(input) ?: throw IOException("Enter a valid repository URL or shortcode")
+    if (!cloudStreamShortcode.matches(address)) return checkNotNull(publicExtensionPage(address))
 
     for (code in listOf(address, address.lowercase()).distinct()) {
         val domain = if (code.startsWith('!')) "py.md" else "cutt.ly"
@@ -50,19 +70,8 @@ internal suspend fun resolveCloudStreamRepository(input: String, client: OkHttpC
         val url = destination?.trim()?.trim('\'', '"')?.let(link::resolve) ?: continue
         if (url.host == link.host) continue
         val secure = if (url.isHttps) url else url.newBuilder().scheme("https").build()
-        return publicExtensionPage(secure.toString()) ?: throw IOException("Shortcode did not return a valid HTTPS repository URL")
+        return publicExtensionPage(secure.toString())?.takeIf { it.fragment == null }
+            ?: throw IOException("Shortcode did not return a valid HTTPS repository URL")
     }
     throw IOException("Repository shortcode not found")
-}
-
-private fun secureCloudStreamUrl(input: String): HttpUrl {
-    val address = input.trim()
-    val url = when {
-        address.startsWith("http://", ignoreCase = true) -> "https://" + address.substring(7)
-        "://" !in address -> "https://" + address
-        else -> address
-    }
-    return url.toHttpUrlOrNull()?.takeIf {
-        it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.fragment == null
-    } ?: throw IOException("Enter a valid HTTPS repository URL or shortcode")
 }

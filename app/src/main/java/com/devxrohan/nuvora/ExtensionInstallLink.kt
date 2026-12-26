@@ -40,15 +40,16 @@ internal fun parseExtensionInstallLink(raw: String?): ExtensionInstallLink? {
             }
             kind to (uri.getQueryParameters("url").singleOrNull() ?: return null)
         }
-        "cloudstreamrepo" -> ExtensionInstallKind.CloudStream to Uri.decode(raw.substringAfter("://", ""))
+        "cloudstreamrepo" -> ExtensionInstallKind.CloudStream to raw
         "stremio", "nuvio", "nuviorepo" -> {
             val kind = if (uri.scheme.equals("nuviorepo", ignoreCase = true)) ExtensionInstallKind.Nuvio else ExtensionInstallKind.Stremio
             kind to ("https://" + raw.substringAfter("://", ""))
         }
         else -> return null
     }
-    val url = publicExtensionPage(address)?.takeIf { it.fragment == null } ?: return null
-    return ExtensionInstallLink(kind, url.toString())
+    val validated = if (kind == ExtensionInstallKind.CloudStream) cloudStreamRepositoryAddress(address)
+        else publicExtensionPage(address)?.takeIf { it.fragment == null }?.toString()
+    return ExtensionInstallLink(kind, validated ?: return null)
 }
 
 @Composable
@@ -74,8 +75,10 @@ internal fun ExtensionInstallDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val url = publicExtensionPage(request.address)
-                Text(url?.host.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                Text(url?.encodedPath.orEmpty(), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(url?.host ?: request.address, style = MaterialTheme.typography.titleMedium,
+                    maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (url != null) Text(url.encodedPath, maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (installing) LinearProgressIndicator()
                 if (failed) Text(appStringResource(R.string.extension_link_install_failed),
                     color = MaterialTheme.colorScheme.error)
