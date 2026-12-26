@@ -41,8 +41,9 @@ internal fun ProviderHomeShelf(
         }
     }
     val row = result?.getOrNull()
-    val visible = row?.titles.orEmpty().visibleTvCatalogTitles()
-    if (row != null && visible.isEmpty() && hideExplicitTvCatalogContent()) return
+    if (filterExplicitContentEnabled() && explicitCategory(row?.name)) return
+    val visible = row?.titles.orEmpty().visibleCatalogTitles()
+    if (row != null && visible.isEmpty() && filterExplicitContentEnabled()) return
     HomeCardRow(key, "cloud", "provider:${provider.key}") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${provider.name} / ${row?.name ?: section.ifBlank { appStringResource(R.string.ui_label_ae31ad5d6f76) }}", Modifier.padding(horizontal = 16.dp),
@@ -73,10 +74,11 @@ private suspend fun <T> optionalResult(block: suspend () -> T): T? = try {
 @Composable
 internal fun PersonalizedShelf(catalog: TmdbService, open: (TmdbTitle) -> Unit) {
     val shelf = LocalForYouStudioShelf.current?.takeIf { it.pinned } ?: return
-    if (shelf.picks.isEmpty()) return
+    val picks = shelf.picks.visibleCatalogTitles()
+    if (picks.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(appTranslatedText("For You"), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
-        MediaHorizontalList(shelf.picks, { it.title.key }) { pick ->
+        MediaHorizontalList(picks, { it.title.key }) { pick ->
             PosterCard(pick.title, catalog, false, catalogCard = true) { open(pick.title) }
         }
     }

@@ -48,7 +48,7 @@ internal fun parseInstalledPlugin(entry: PluginEntry, file: File, result: JSONOb
         hasSettings = result.optBoolean("hasSettings"))
 }
 
-private fun JSONObject.providerStrings(field: String): List<String> {
+internal fun JSONObject.providerStrings(field: String): List<String> {
     val values = optJSONArray(field) ?: return emptyList()
     return (0 until values.length()).mapNotNull { (values.opt(it) as? String)?.takeIf(String::isNotBlank) }
 }

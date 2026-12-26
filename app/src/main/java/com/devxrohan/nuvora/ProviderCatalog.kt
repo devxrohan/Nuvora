@@ -28,12 +28,20 @@ internal data class ProviderRef(
     fun params() = JSONObject().put("provider", name).put("plugin", file.absolutePath)
 }
 
-internal data class ProviderTitle(val provider: ProviderRef, val name: String, val url: String, val poster: String?, val kind: MediaKind, val year: Int? = null, val contentType: String? = null, val posterHeaders: Map<String, String> = emptyMap(), val quality: String? = null) {
+internal data class ProviderTitle(
+    val provider: ProviderRef, val name: String, val url: String, val poster: String?, val kind: MediaKind,
+    val year: Int? = null, val contentType: String? = null, val posterHeaders: Map<String, String> = emptyMap(),
+    val quality: String? = null, val isAdult: Boolean = false,
+) {
     val key get() = "${provider.key}:$url"
     fun watchlistItem() = MediaItem(name.ifBlank { provider.name }, url, poster.orEmpty(), kind = kind, provider = provider.name,
-        year = year, source = "cloudstream", headers = posterHeaders, syncData = mapOf("providerKey" to provider.key) + contentTypeMetadata() + listOfNotNull(quality?.let { "catalogQuality" to it }).toMap())
+        year = year, source = "cloudstream", isAdult = isAdult, headers = posterHeaders, syncData = mapOf("providerKey" to provider.key) + contentTypeMetadata() + listOfNotNull(quality?.let { "catalogQuality" to it }).toMap())
     fun contentTypeMetadata() = contentType?.let { mapOf("providerContentType" to it) }.orEmpty()
 }
+
+private fun JSONObject.hasExplicitMetadata(): Boolean =
+    optBoolean("adult") || optBoolean("isAdult") || optBoolean("nsfw") || optBoolean("isNsfw") ||
+        providerStrings("tags").any(::explicitCategory) || providerStrings("genres").any(::explicitCategory)
 
 private fun providerImageAddress(raw: String?, page: String): String? {
     val image = raw?.trim()?.takeIf(String::isNotEmpty) ?: return null
@@ -280,6 +288,7 @@ internal class ProviderCatalog(
                 .put("description", data.text("plot"))
                 .put("provider", title.provider.name)
                 .put("source", "cloudstream")
+                .put("isAdult", title.isAdult || data.hasExplicitMetadata())
                 .put("syncData", data.optJSONObject("syncIds"))
                 .put("headers", JSONObject(data.stringMap("posterHeaders").ifEmpty { title.posterHeaders }))
                 .put("episodes", JSONArray(numbered.map(MediaEpisode::json))))
@@ -371,6 +380,7 @@ internal class ProviderCatalog(
         val name = data.text("name") ?: data.text("title") ?: if (allowMissingName) "" else return null
         val type = data.text("type") ?: data.text("contentType")
         return ProviderTitle(provider, name, address, providerImageAddress(data.text("posterUrl"), address), MediaKind.from(type), data.providerReleaseYear(), type,
-            data.stringMap("posterHeaders"), catalogQualityLabel(data.text("quality"), name))
+            data.stringMap("posterHeaders"), catalogQualityLabel(data.text("quality"), name),
+            isAdult = data.hasExplicitMetadata())
     }
 }

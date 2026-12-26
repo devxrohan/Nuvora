@@ -238,7 +238,7 @@ internal fun SearchFilterSheet(
     val content: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                filters.forEach { option ->
+                filters.visibleCatalogTitles().forEach { option ->
                     CatalogChoiceChip(filter == option, { setFilter(option) }, label = { ActionLabel(option.displayLabel()) })
                 }
             }

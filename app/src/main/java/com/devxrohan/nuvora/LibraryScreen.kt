@@ -48,6 +48,7 @@ internal fun WatchlistScreen(
     var scrollingForward by remember(filter) { mutableStateOf(false) }
     val fabScroll = rememberScrollDirection(filter) { scrollingForward = it }
     val showStudio by remember(remote, grid) { derivedStateOf { remote || !scrollingForward || !grid.canScrollBackward } }
+    val categories = CatalogSearchFilter.entries.visibleCatalogTitles()
     val visible = remember(items, filter) {
         if (filter == CatalogSearchFilter.All) items
         else items.filter { CatalogSearchFilter.watchlistCategory(it) == filter }
@@ -60,7 +61,7 @@ internal fun WatchlistScreen(
                 Text(appPluralStringResource(R.plurals.ui_title_count, visible.size, visible.size),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CatalogSearchFilter.entries, key = { it.name }) { kind ->
+                items(categories, key = { it.name }) { kind ->
                     CatalogChoiceChip(filter == kind, { filter = kind }, label = { ActionLabel(kind.displayLabel()) })
                 }
             }
@@ -123,7 +124,7 @@ internal fun WatchlistScreen(
         }
     }
     if (pickFilter && remote) ChoiceDialog(appStringResource(R.string.app_text_watchlist_category),
-        CatalogSearchFilter.entries.map { it.name to it.displayLabel() }, filter.name, { pickFilter = false }) {
+        categories.map { it.name to it.displayLabel() }, filter.name, { pickFilter = false }) {
         filter = CatalogSearchFilter.valueOf(it)
     }
 

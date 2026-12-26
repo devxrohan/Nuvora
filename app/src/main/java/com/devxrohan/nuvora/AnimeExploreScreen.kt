@@ -147,7 +147,7 @@ private fun AnimeShelfRow(
     }
     val page = refreshed?.takeIf { it.isSuccess } ?: loadedPage
     val result = page
-    val titles = result?.getOrNull()?.titles.orEmpty().visibleTvCatalogTitles()
+    val titles = result?.getOrNull()?.titles.orEmpty().visibleCatalogTitles()
     HomeCardRow("anime:${shelf.name}", "anime") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (shelf == AnimeShelf.Trending) {

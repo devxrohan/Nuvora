@@ -84,7 +84,7 @@ internal fun <T> ExploreCatalogSearch(
             return@Column
         }
 
-        val recents = if (submitted == null) matchingSearchHistory(historyItems, term, 6) else emptyList()
+        val recents = if (submitted == null) matchingSearchHistory(historyItems.visibleCatalogTitles(), term, 6) else emptyList()
         val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term,
             submitted == null && (!navbarSearch || scopedProvider?.key == "tmdb"),
             allowFallback = scopedProvider == null)
@@ -92,7 +92,7 @@ internal fun <T> ExploreCatalogSearch(
             query = it
             submitted = null
         }, submit = ::submit, options = { filtersOpen = true }, filtered = filter != CatalogSearchFilter.All || selectedProviders != null,
-            recents = recents, suggestions = suggestions.excludeSearchHistory(recents) { it }.take(6),
+            recents = recents, suggestions = suggestions.visibleCatalogTitles().excludeSearchHistory(recents) { it }.take(6),
             clearHistory = history::clear, removeRecent = history::remove,
             focusBelow = { runCatching { firstMatch.requestFocus() }.getOrDefault(false) })
         if (filtersOpen) SearchFilterSheet(filter, { filter = it }, close = { filtersOpen = false }, scopedProvider = scopedProvider,

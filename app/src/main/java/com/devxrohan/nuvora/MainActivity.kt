@@ -220,7 +220,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 LocalCatalogTitlePlacement provides preferences.titlePosition,
                 LocalHomeCards provides preferences.homeCards,
                 LocalShowCatalogQuality provides preferences.showCatalogQuality,
-                LocalShowExplicitTvCatalogContent provides preferences.showExplicitTvCatalogContent,
+                LocalFilterExplicitContent provides preferences.filterExplicitContent,
                 LocalConfiguration provides localizedConfig,
                 LocalLayoutDirection provides layoutDirection,
             ) {
@@ -440,8 +440,10 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val downloadRecovery = rememberStartupRecovery(downloads, StartupJob.Downloads) {
         downloads.recover()
     }
-    val bookmarks by library.items.collectAsState()
-    val watching by history.items.collectAsState()
+    val savedItems by library.items.collectAsState()
+    val historyItems by history.items.collectAsState()
+    val bookmarks = savedItems.visibleCatalogTitles()
+    val watching = historyItems.visibleCatalogTitles()
     val studioLibrary = remember(watching, bookmarks) {
         StudioLibrary(watching.map(HistoryItem::parentItem), bookmarks)
     }
@@ -468,7 +470,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             syncFailed = true
         }
     }
-    val remoteShelf = remember(synced, watching) { synced.visibleSyncedProgress(watching) }
+    val remoteShelf = remember(synced, watching) { synced.visibleSyncedProgress(watching) }.visibleCatalogTitles()
     val routeState = rememberSaveableStateHolder()
     var playing by remember { mutableStateOf<PlaybackLaunch?>(null) }
     LaunchedEffect(invite, playing == null) {
@@ -544,7 +546,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         }
     }
 
-    val linkSessions = remember { LinkPageSession() }
+    val linkSessions = remember(settings.filterExplicitContent) { LinkPageSession() }
 
     fun launchPlayback(request: PlaybackLaunch) {
         if (playing != null) return
@@ -661,7 +663,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             downloads, preferredQuality, selectedEpisode, downloadOnly, allowOffline, onDownloadSources)?.copy(episodeProgressParentUrl = title.key)
 
         providers.restore()
-        val launch = firstCatalogPlayback(title, providers.registeredProviders(), providerCatalog) { item, detail ->
+        val launch = firstCatalogPlayback(title, providers.registeredProviders(), providerCatalog,
+            settings.filterExplicitContent) { item, detail ->
             if (selectedEpisode == null) playProviderTitle(item, detail, downloadOnly)
             else {
                 val match = detail.item.episodes.firstOrNull {

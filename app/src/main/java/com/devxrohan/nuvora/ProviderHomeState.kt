@@ -56,11 +56,13 @@ internal class ProviderHomeCache(
             val titles = JSONArray()
             row.titles.take(30).forEach { title ->
                 titles.put(JSONObject().put("name", title.name).put("url", title.url)
-                    .put("poster", title.poster).put("posterHeaders", JSONObject(title.posterHeaders)).put("kind", title.kind.name).put("year", title.year).put("contentType", title.contentType).put("quality", title.quality))
+                    .put("poster", title.poster).put("posterHeaders", JSONObject(title.posterHeaders))
+                    .put("kind", title.kind.name).put("year", title.year).put("contentType", title.contentType)
+                    .put("quality", title.quality).put("isAdult", title.isAdult))
             }
             limited.put(JSONObject().put("id", row.id).put("name", row.name).put("titles", titles))
         }
-        val record = JSONObject().put("modified", modifiedMs).put("at", entry.writtenMs).put("rows", limited).put("schema", 2).toString()
+        val record = JSONObject().put("modified", modifiedMs).put("at", entry.writtenMs).put("rows", limited).put("schema", 3).toString()
         if (record.length > 512 * 1024) return
         val editor = disk.edit()
         val existing = disk.all
@@ -77,13 +79,13 @@ internal class ProviderHomeCache(
         val json = JSONObject(raw)
         val modified = json.optLong("modified")
         val written = json.optLong("at")
-        if (json.optInt("schema") != 2) return null
+        if (json.optInt("schema") != 3) return null
         if (modified != versionOf(provider) || clock() - written !in 0..86_400_000L) return null
         val rows = json.objects("rows").map { row ->
             ProviderSection(row.getString("name"), row.objects("titles").map { title ->
                 ProviderTitle(provider, title.getString("name"), title.getString("url"), title.text("poster"),
                     MediaKind.from(title.text("kind")), title.optInt("year").takeIf { it > 0 }, title.text("contentType"),
-                    title.stringMap("posterHeaders"), title.text("quality"))
+                    title.stringMap("posterHeaders"), title.text("quality"), title.optBoolean("isAdult"))
             }, row.getString("id"))
         }
         Entry(modified, written, rows).takeIf { rows.isNotEmpty() }

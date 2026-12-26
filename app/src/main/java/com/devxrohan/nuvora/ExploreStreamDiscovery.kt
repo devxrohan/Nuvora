@@ -376,11 +376,12 @@ internal fun rememberStremioDetailSources(
     val episodic = item.kind !in setOf(MediaKind.movie, MediaKind.livestream)
     val waitingEpisode = episodic && episode == null
     val cache = LocalExploreDiscoveryCache.current
+    val filterExplicit = filterExplicitContentEnabled()
     val addonVersions = remember(addons) {
         addons.map { it.address to it.manifest.optString("version") }
     }
     fun cacheKeyFor(target: MediaEpisode?) =
-        listOf("stremio", item.url, target?.url, target?.season, target?.episode, addonVersions, apiKey, language)
+        listOf("stremio", item.url, target?.url, target?.season, target?.episode, addonVersions, apiKey, language, filterExplicit)
     val cacheKey = cacheKeyFor(episode)
     var request by remember(cacheKey, resume) {
         val matches = resume != null && if (episode == null) resume.episode == null && resume.item.playbackEpisode == null
@@ -413,6 +414,7 @@ internal fun rememberStremioDetailSources(
                     return@LaunchedEffect
                 }
             }
+            if (filterExplicit && hasExplicitCatalogContent(media)) return@LaunchedEffect
             val found = withTimeoutOrNull(25_000L) {
                 store.allSources(media, token(media, episode), episode?.season, episode?.episode, log = log,
                     onProgress = { _, _, partial ->

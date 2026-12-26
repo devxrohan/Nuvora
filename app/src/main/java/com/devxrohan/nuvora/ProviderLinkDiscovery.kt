@@ -21,6 +21,7 @@ internal data class ProviderLinkKey(
     val season: Int?,
     val episode: Int?,
     val token: String?,
+    val filterExplicit: Boolean,
 )
 
 internal class ProviderLinkScan {
@@ -66,7 +67,7 @@ private fun DetailDiscovery.linkKey(title: TmdbTitle, episode: MediaEpisode?): P
     val match = providerCatalog.matchKey(title, providers)
     val identity = if (title.id > 0) match.titleKey else match.titleKey + ":" + foldForSearch(title.title)
     return ProviderLinkKey(identity, match.providers, episode?.season, episode?.episode,
-        episode?.takeIf { it.episode <= 0 || title.id <= 0 }?.url)
+        episode?.takeIf { it.episode <= 0 || title.id <= 0 }?.url, settings.filterExplicitContent)
 }
 
 internal fun ExploreDiscoveryCache.providerLinks(
@@ -112,7 +113,10 @@ private suspend fun DetailDiscovery.findProviderLinks(
                 val found = searchSlots.withPermit {
                     val results = attempt("Search") { catalog.search(provider, query, refresh) }
                         ?: return@withPermit emptyList()
-                    val grouped = results.groupBy { rejectedListing(title, it, episode) }
+                    val grouped = results.groupBy {
+                        if (settings.filterExplicitContent && hasExplicitCatalogContent(it)) "Filtered content"
+                        else rejectedListing(title, it, episode)
+                    }
                     val accepted = grouped[null].orEmpty()
                     log.record(name, "Search: ${results.size} · Matched: ${accepted.size}")
                     for ((reason, listings) in grouped) {
@@ -131,6 +135,7 @@ private suspend fun DetailDiscovery.findProviderLinks(
                     val detail = extractionSlots.withPermit {
                         attempt("Detail") { catalog.details(candidate, refresh = refresh) }
                     } ?: continue
+                    if (settings.filterExplicitContent && hasExplicitCatalogContent(detail.item)) continue
                     val tokens = if (episode == null) listOfNotNull(detail.movieData?.takeIf(String::isNotBlank))
                         else detail.episodeTokens(episode)
                     if (tokens.isEmpty()) {
@@ -267,6 +272,7 @@ internal suspend fun DetailDiscovery.fallbackLinks(
                 log?.record("Stremio", "Missing compatible title ID")
                 return@providerAttempt
             }
+            if (settings.filterExplicitContent && hasExplicitCatalogContent(media)) return@providerAttempt
             val token = when {
                 episode == null -> media.id
                 existingMedia != null -> episode.url

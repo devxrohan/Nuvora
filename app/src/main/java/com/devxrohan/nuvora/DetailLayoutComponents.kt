@@ -42,7 +42,7 @@ internal fun DetailMetadataPlaceholder() {
 
 @Composable
 internal fun RecommendedTitles(titles: List<TmdbTitle>, catalog: TmdbService, open: (TmdbTitle) -> Unit) {
-    val visible = titles.visibleTvCatalogTitles()
+    val visible = titles.visibleCatalogTitles()
     if (visible.isEmpty() && titles.isNotEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(appStringResource(R.string.ui_more_like_this_header), style = MaterialTheme.typography.titleLarge)

@@ -183,7 +183,7 @@ private fun TmdbHomeShelf(
     shelf: ExploreShelf, result: Result<ExplorePage<TmdbTitle>>?, catalog: TmdbService,
     openTitle: (TmdbTitle) -> Unit, retry: () -> Unit, expand: () -> Unit,
 ) {
-    val titles = result?.getOrNull()?.titles.orEmpty().visibleTvCatalogTitles()
+    val titles = result?.getOrNull()?.titles.orEmpty().visibleCatalogTitles()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +258,7 @@ private fun TmdbExploreHero(
         }
     }
     Box(Modifier.fillMaxWidth()) {
-        val slides = state?.visibleTvCatalogTitles()
+        val slides = state?.visibleCatalogTitles()
         when {
             slides == null -> HomeHeroPlaceholder(usesTelevisionLayout())
             slides.isNotEmpty() -> CatalogHero(slides.map { it.second }, catalog, usesTelevisionLayout(),
@@ -296,7 +296,7 @@ internal fun <T> ExploreGrid(
     var more by remember { mutableStateOf(initial?.hasMore ?: true) }
     var failure by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(initial == null) }
-    val hideExplicit = hideExplicitTvCatalogContent()
+    val hideExplicit = filterExplicitContentEnabled()
     val visibleTitles by remember(hideExplicit) {
         derivedStateOf { if (hideExplicit) titles.filterNot(::hasExplicitCatalogContent) else titles }
     }

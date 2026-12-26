@@ -666,7 +666,8 @@ internal class AddonRepository(context: Context) {
             source = "stremio",
             addonUrl = addon.address,
             addonType = mediaType,
-            isAdult = value.optBoolean("adult") || value.optBoolean("isAdult"),
+            isAdult = value.optBoolean("adult") || value.optBoolean("isAdult") ||
+                value.optBoolean("nsfw") || value.optBoolean("isNsfw"),
         )
         val videos = value.objects("videos").mapNotNull(AddonEpisode::from)
             .distinctBy(AddonEpisode::id).sortedWith(compareBy({ it.season }, { it.episode }))

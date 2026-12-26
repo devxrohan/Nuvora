@@ -77,7 +77,7 @@ private suspend fun firstPlayableLink(candidates: List<StreamResult>): StreamRes
 }
 
 internal suspend fun firstCatalogPlayback(
-    title: TmdbTitle, providers: List<ProviderRef>, catalog: ProviderCatalog,
+    title: TmdbTitle, providers: List<ProviderRef>, catalog: ProviderCatalog, filterExplicit: Boolean,
     resolve: suspend (ProviderTitle, ProviderTitleDetail) -> PlaybackLaunch?,
 ): PlaybackLaunch? = withTimeoutOrNull(24_000) {
     channelFlow {
@@ -101,8 +101,10 @@ internal suspend fun firstCatalogPlayback(
                             val attempted = mutableSetOf<String>()
                             suspend fun tryCandidates(candidates: List<ProviderTitle>): Boolean {
                                 for (item in candidates) {
+                                    if (filterExplicit && hasExplicitCatalogContent(item)) continue
                                     if (!attempted.add(item.key)) continue
                                     val details = catalog.details(item)
+                                    if (filterExplicit && hasExplicitCatalogContent(details.item)) continue
                                     if (year != null && details.item.year != null && details.item.year != year) continue
                                     val playback = resolve(item, details)
                                     if (playback != null) {

@@ -63,16 +63,17 @@ internal fun AddonExploreScreen(
             addon.catalogs.filter { "search" !in it.requiredOptions }.map { CatalogRow(addon, it) }
         }.distinctBy(CatalogRow::key)
     }
-    val mainOptions = remember(available) { available.map(CatalogRow::addon).distinctBy(InstalledAddon::streamOrigin) }
+    val visibleCatalogs = available.visibleCatalogTitles()
+    val mainOptions = remember(visibleCatalogs) { visibleCatalogs.map(CatalogRow::addon).distinctBy(InstalledAddon::streamOrigin) }
     val main = mainOptions.firstOrNull { it.matchesMainCatalog(mainKey) }
     val scopedToCatalog = catalogOverride != null || main != null
-    val activeCatalogs = if (main == null) available else available.filter { it.addon.streamOrigin == main.streamOrigin }
+    val activeCatalogs = if (main == null) visibleCatalogs else visibleCatalogs.filter { it.addon.streamOrigin == main.streamOrigin }
     var genre by rememberSaveable(mainKey) { mutableStateOf<String?>(null) }
     var year by rememberSaveable(mainKey) { mutableStateOf<String?>(null) }
     val picker = BuildConfig.CATALOG_PREVIEW == "picker"
     var filter by rememberSaveable(catalogOverride) { mutableStateOf(if (picker && catalogOverride == null) "Catalog" else "Genre") }
     val years = remember(activeCatalogs) { activeCatalogs.flatMap { it.catalog.years }.distinct().sortedDescending() }
-    val genres = remember(activeCatalogs) { activeCatalogs.flatMap { it.catalog.genres }.distinct().sorted() }
+    val genres = remember(activeCatalogs) { activeCatalogs.flatMap { it.catalog.genres }.distinct().sorted() }.visibleCatalogTitles()
     fun rowKey(row: CatalogRow) = if (catalogOverride != null) "catalog-home:${row.key}" else row.key
     val rows = remember(activeCatalogs, genre, year, rowOrder, hiddenRows, catalogOverride) {
         activeCatalogs.filter { row ->
@@ -180,7 +181,7 @@ internal fun AddonExploreScreen(
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (rows.isNotEmpty()) item(key = "stremio-hero") {
-                    val hero = featured?.visibleTvCatalogTitles()
+                    val hero = featured?.visibleCatalogTitles()
                     when {
                         hero == null -> HomeHeroPlaceholder(usesTelevisionLayout())
                         hero.isEmpty() -> MissingCatalogHero()
@@ -254,6 +255,7 @@ internal fun AddonCatalogShelf(
     refresh: Int,
     expand: () -> Unit,
 ) {
+    if (filterExplicitContentEnabled() && hasExplicitCatalogContent(row)) return
     var retry by remember { mutableIntStateOf(0) }
     var titles by remember(row, genre, year, retry) { mutableStateOf<List<AddonMedia>?>(null) }
     var failed by remember(row, genre, year, retry) { mutableStateOf(false) }
@@ -262,7 +264,7 @@ internal fun AddonCatalogShelf(
         if (latest != null || titles == null) titles = latest
         failed = titles == null
     }
-    val visible = titles?.visibleTvCatalogTitles()
+    val visible = titles?.visibleCatalogTitles()
     if (visible?.isEmpty() == true) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -332,6 +334,10 @@ internal fun AddonExploreDetails(
         catch (_: Exception) { issue = "Couldn't load title details" }
     }
     val media = loaded?.first ?: preview
+    if (filterExplicitContentEnabled() && hasExplicitCatalogContent(media)) {
+        LaunchedEffect(media.key) { close() }
+        return
+    }
     val episodic = media.item.kind != MediaKind.movie && media.item.kind != MediaKind.livestream
     val episodes = loaded?.second.orEmpty().takeIf { episodic }.orEmpty()
     val catalogItem = media.item.let { if (preview.item.isHomeCatalogTitle) it.asHomeCatalogTitle() else it }

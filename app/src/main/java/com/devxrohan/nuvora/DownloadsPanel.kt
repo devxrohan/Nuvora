@@ -94,7 +94,7 @@ internal fun DownloadsPanel(repository: DownloadRepository, artwork: TmdbService
         DownloadTab.All -> all
         DownloadTab.Queue -> all.filter { it.uri == null }
         DownloadTab.Saved -> all.filter { it.uri != null }
-    }
+    }.visibleCatalogTitles()
     BackHandler(selecting, ::doneSelecting)
     var expanded by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     val groups = visible.groupBy(DownloadEntry::group)

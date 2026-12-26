@@ -50,7 +50,7 @@ internal data class SettingsState(
     val titlePosition: CatalogTitlePlacement = CatalogTitlePlacement.Below,
     val homeCards: HomeCardPreferences = HomeCardPreferences(),
     val showCatalogQuality: Boolean = true,
-    val showExplicitTvCatalogContent: Boolean = false,
+    val filterExplicitContent: Boolean = true,
     val floatingNavigation: Boolean? = null,
     val catalogOnlyHome: Boolean = false,
     val hideFindInPanels: Boolean = false,
@@ -144,7 +144,7 @@ internal class SettingsRepository(context: Context) {
     }
     fun setHomeCards(value: HomeCardPreferences) = edit { putString("home_card_layout", value.json().toString()) }
     fun setShowCatalogQuality(value: Boolean) = edit { putBoolean("show_catalog_quality", value) }
-    fun setShowExplicitTvCatalogContent(value: Boolean) = edit { putBoolean("show_explicit_tv_catalog_content", value) }
+    fun setFilterExplicitContent(value: Boolean) = edit { putBoolean("filter_explicit_content", value) }
     fun setColorTheme(theme: NuvoraColorTheme) = edit { putString("color_theme", theme.name) }
     fun setFloatingNavigation(value: Boolean) = edit { putBoolean("floating_navigation", value) }
     fun setCatalogOnlyHome(value: Boolean) = edit { putBoolean("catalog_only_home", value) }
@@ -290,7 +290,7 @@ internal class SettingsRepository(context: Context) {
         showCatalogQuality = preferences.getBoolean("show_catalog_quality", true),
         colorTheme = NuvoraColorTheme.entries.firstOrNull { it.name == preferences.getString("color_theme", null) }
             ?: NuvoraColorTheme.Default,
-        showExplicitTvCatalogContent = preferences.getBoolean("show_explicit_tv_catalog_content", false),
+        filterExplicitContent = preferences.getBoolean("filter_explicit_content", true),
         floatingNavigation = if (preferences.contains("floating_navigation")) preferences.getBoolean("floating_navigation", false) else null,
         titlePosition = CatalogTitlePlacement.entries.firstOrNull { it.id == preferences.getString("title_position", null) }
             ?: CatalogTitlePlacement.Below,

@@ -71,6 +71,7 @@ internal fun AiStudioScreen(
         }
     }
     val selected = shelves.firstOrNull { it.id == selectedId } ?: draft
+    val visiblePicks = selected?.picks.orEmpty().visibleCatalogTitles()
     val list = rememberLazyListState()
     val editFocus = remember { FocusRequester() }
     val remote = usesTelevisionLayout()
@@ -204,8 +205,8 @@ internal fun AiStudioScreen(
             if (selected != null) {
                 val existing = shelves.firstOrNull { it.id == selected.id }
                 item(key = "results-header", contentType = "results-header") {
-                    if (selected.picks.size < selected.request.count) {
-                        Text(appTranslatedFormat("Found %1\$s of %2\$s requested titles", selected.picks.size, selected.request.count),
+                    if (visiblePicks.size < selected.request.count) {
+                        Text(appTranslatedFormat("Found %1\$s of %2\$s requested titles", visiblePicks.size, selected.request.count),
                             Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -225,11 +226,11 @@ internal fun AiStudioScreen(
                         },
                         delete = { delete = selected },
                         addAll = {
-                            selected.picks.filterNot { it.title.key in savedKeys }
+                            visiblePicks.filterNot { it.title.key in savedKeys }
                                 .forEach { saveToWatchlist(it.title.toMediaItem(), true) }
                         })
                 }
-                items(selected.picks, key = { "${selected.id}:${it.title.key}" }, contentType = { "recommendation" }) { pick ->
+                items(visiblePicks, key = { "${selected.id}:${it.title.key}" }, contentType = { "recommendation" }) { pick ->
                     val saved = pick.title.key in savedKeys
                     StudioResult(pick, artwork, saved, open = { openTitle(pick.title) },
                         save = { saveToWatchlist(pick.title.toMediaItem(), !saved) })
@@ -330,7 +331,8 @@ private fun StudioResult(pick: StudioPick, artwork: TmdbService, saved: Boolean,
 
 @Composable
 internal fun AiStudioHomeRow(shelf: StudioShelf, artwork: TmdbService, openStudio: () -> Unit, open: (TmdbTitle) -> Unit) {
-    if (shelf.picks.isEmpty()) return
+    val picks = shelf.picks.visibleCatalogTitles()
+    if (picks.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -338,7 +340,7 @@ internal fun AiStudioHomeRow(shelf: StudioShelf, artwork: TmdbService, openStudi
             Text(shelf.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TextButton(onClick = openStudio, modifier = Modifier.tvFocusHighlight()) { ActionLabel(appStringResource(R.string.nuvora_ai_studio)) }
         }
-        MediaHorizontalList(shelf.picks, { it.title.key }) { pick ->
+        MediaHorizontalList(picks, { it.title.key }) { pick ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 PosterCard(pick.title, artwork, false, catalogCard = true) { open(pick.title) }
                 pick.match?.let { Text(appTranslatedFormat("%1\$s%% match", it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }

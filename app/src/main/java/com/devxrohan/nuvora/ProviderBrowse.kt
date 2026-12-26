@@ -111,15 +111,16 @@ internal fun ProviderBrowseScreen(
     var filtersOpen by remember { mutableStateOf(false) }
     var chosenProviders by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var providerResults by remember { mutableStateOf(RankedProviderSearch(emptyList(), emptyList())) }
-    val hideExplicit = hideExplicitTvCatalogContent()
+    val hideExplicit = filterExplicitContentEnabled()
     fun visibleRows(rows: List<ProviderSection>) = if (!hideExplicit) rows else rows.mapNotNull { row ->
+        if (explicitCategory(row.name)) return@mapNotNull null
         val titles = row.titles.filterNot(::hasExplicitCatalogContent)
         row.copy(titles = titles).takeIf { titles.isNotEmpty() }
     }
     val resultRows = remember(providerResults.sections, searchProviderOrder, hideExplicit) {
         visibleRows(providerResults.sections).sortedBy { searchProviderOrder.searchOrder(it.id) }
     }
-    val bestMatches = providerResults.bestMatches.visibleTvCatalogTitles()
+    val bestMatches = providerResults.bestMatches.visibleCatalogTitles()
     var rawExtraRows by remember { mutableStateOf<List<CatalogSearchSection>>(emptyList()) }
     val extraRows = remember(rawExtraRows, hideExplicit) {
         if (!hideExplicit) rawExtraRows else rawExtraRows.mapNotNull { section ->
@@ -158,7 +159,7 @@ internal fun ProviderBrowseScreen(
     val typed = query.trim()
     val showSuggestions = suggestionPanel && (typed != term || term.isEmpty())
     val recents = if (search && (showSuggestions || term.isEmpty()))
-        matchingSearchHistory(recent, typed, if (typed.isEmpty()) 10 else 4) else emptyList()
+        matchingSearchHistory(recent.visibleCatalogTitles(), typed, if (typed.isEmpty()) 10 else 4) else emptyList()
     val suggestions = catalogTitleSuggestions(artwork, tmdbKey, typed, foreground && search && showSuggestions)
 
     fun submit(text: String) {
@@ -218,7 +219,7 @@ internal fun ProviderBrowseScreen(
         }
         lastRefresh = retry
     }
-    LaunchedEffect(catalog, providers, scopedProvider, chosenProviders, term, search, retry, selectedFilter, addons, nuvioKey, ready) {
+    LaunchedEffect(catalog, providers, scopedProvider, chosenProviders, term, search, retry, selectedFilter, addons, nuvioKey, ready, hideExplicit) {
         if (!search || !ready) return@LaunchedEffect
         providerResults = RankedProviderSearch(emptyList(), emptyList())
         rawExtraRows = emptyList()
@@ -251,7 +252,9 @@ internal fun ProviderBrowseScreen(
                         searchIssues = issues.values.toList()
                     }) { index, section ->
                         answered++
-                        val filtered = section.titles.filter { selectedFilter.accepts(it.kind, it.contentType) }
+                        val filtered = section.titles.filter {
+                            selectedFilter.accepts(it.kind, it.contentType) && (!hideExplicit || !hasExplicitCatalogContent(it))
+                        }
                         if (filtered.isNotEmpty()) {
                             completed[index] = section.copy(titles = filtered)
                             providerResults = rankProviderSearch(term, completed.values, priority)
@@ -321,7 +324,7 @@ internal fun ProviderBrowseScreen(
     }
     val listState = rememberLazyListState()
     val browseScope = rememberCoroutineScope()
-    val visibleSuggestions = suggestions.excludeSearchHistory(recents) { it }
+    val visibleSuggestions = suggestions.visibleCatalogTitles().excludeSearchHistory(recents) { it }
     val dismissOutsideWatchCard = if (!search && watchActionsFor != null) {
         Modifier.pointerInput(Unit) {
             awaitPointerEventScope {

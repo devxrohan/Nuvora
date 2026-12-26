@@ -118,9 +118,14 @@ internal fun ProviderDetailDialog(
         }
     }
 
-    LaunchedEffect(title, revision) {
+    val filterExplicit = filterExplicitContentEnabled()
+    LaunchedEffect(title, revision, filterExplicit) {
         try {
             val loaded = catalog.details(title)
+            if (filterExplicit && hasExplicitCatalogContent(loaded.item)) {
+                close()
+                return@LaunchedEffect
+            }
             detail = loaded
             val requested = initialResume
             val resume = requested?.let { token -> loaded.item.episodes.firstOrNull { it.url == token } }

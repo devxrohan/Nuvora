@@ -283,9 +283,9 @@ internal fun SettingsScreen(
                     SettingsSwitchRow("Show quality badges", settings.showCatalogQuality, repository::setShowCatalogQuality,
                         "Show HD, 4K, CAM and other labels when the provider supplies quality")
                     HorizontalDivider()
-                    SettingsSwitchRow(appStringResource(R.string.tv_show_explicit_catalog_content),
-                        settings.showExplicitTvCatalogContent, repository::setShowExplicitTvCatalogContent,
-                        appStringResource(R.string.tv_show_explicit_catalog_content_description))
+                    SettingsSwitchRow(appStringResource(R.string.filter_explicit_content),
+                        settings.filterExplicitContent, repository::setFilterExplicitContent,
+                        appStringResource(R.string.filter_explicit_content_description))
                     HorizontalDivider()
                     SettingsSwitchRow("Floating navigation bar", settings.floatingNavigation == true, repository::setFloatingNavigation,
                         "Show the bottom bar or TV side rail as a floating panel.")
