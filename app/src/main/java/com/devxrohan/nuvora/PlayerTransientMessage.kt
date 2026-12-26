@@ -17,7 +17,17 @@ import kotlinx.coroutines.delay
 internal class PlayerTransientMessage {
     // Each show replaces the event so a repeated key press also restarts the timer.
     private class Event(val text: String?, val rail: PlayerRailKind? = null, val level: Int = 0, val maximum: Int = 100, val seekOnLeft: Boolean? = null)
+    private data class SwipeSeek(val deltaSeconds: Long, val targetSeconds: Long, val active: Boolean)
     private val current = mutableStateOf<Event?>(null)
+    private val swipeSeek = mutableStateOf<SwipeSeek?>(null)
+
+    fun previewSwipeSeek(fromMs: Long, targetMs: Long) {
+        swipeSeek.value = SwipeSeek((targetMs - fromMs) / 1000L, targetMs / 1000L, active = true)
+    }
+
+    fun finishSwipeSeek(commit: Boolean) {
+        swipeSeek.value = if (commit) swipeSeek.value?.copy(active = false) else null
+    }
 
     fun show(text: String?) {
         current.value = text?.let { Event(it) }
@@ -40,7 +50,33 @@ internal class PlayerTransientMessage {
                 if (current.value === event) show(null)
             }
         }
+        val swipe = swipeSeek.value
+        LaunchedEffect(swipe?.active) {
+            if (swipe?.active == false) {
+                delay(850)
+                swipeSeek.value = null
+            }
+        }
         Box(modifier) {
+            if (swipe != null) {
+                val seconds = swipe.deltaSeconds
+                val delta = if (seconds == 0L) "0s" else {
+                    val sign = if (seconds > 0L) "+" else "−"
+                    val magnitude = kotlin.math.abs(seconds)
+                    sign + if (magnitude < 60L) "$magnitude s" else formatClock(magnitude * 1000L)
+                }
+                Surface(Modifier.align(Alignment.Center).offset(y = (-72).dp),
+                    shape = RoundedCornerShape(14.dp), color = Color.Black.copy(alpha = .8f),
+                    contentColor = Color.White) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatClock(swipe.targetSeconds * 1000L))
+                        Text(delta, style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                    }
+                }
+                return@Box
+            }
             val rail = event?.rail
             if (rail != null) {
                 PlayerVolumeRail(rail, event.level, event.maximum,

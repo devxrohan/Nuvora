@@ -55,36 +55,48 @@ internal fun PlaybackGestures(
         }
         .pointerInput(settings.swipeSeek) {
             if (!settings.swipeSeek) return@pointerInput
-            var from = 0L
             var target: Long? = null
             var distance = 0f
+            var relativeSeek = 0L
             var duration = 0L
             detectHorizontalDragGestures(
                 onDragStart = {
                     val state = readSnapshot()
-                    from = state.position
                     duration = state.duration
-                    target = from.takeIf { state.isSeekable && duration > 0L }
-                    if (target != null) reveal()
+                    target = state.position.takeIf { state.isSeekable && duration > 0L }
+                    if (target != null) {
+                        reveal()
+                        message.previewSwipeSeek(state.position, state.position)
+                    }
                     distance = 0f
+                    relativeSeek = 0L
                 },
                 onDragEnd = {
-                    target?.let(seekTo)
-                    if (target != null) reveal()
+                    if (target != null) {
+                        if (kotlin.math.abs(relativeSeek) >= 1000L) seekTo(clamp(readSnapshot().position + relativeSeek))
+                        reveal()
+                    }
+                    message.finishSwipeSeek(commit = target != null)
                     target = null
                     preview(null)
                 },
-                onDragCancel = { target = null; preview(null); message.show(null) },
+                onDragCancel = {
+                    target = null
+                    preview(null)
+                    message.finishSwipeSeek(commit = false)
+                },
             ) { change, delta ->
                 if (target != null && size.width > 0) {
                     change.consume()
                     distance += delta
                     val fraction = 2.0 * distance / size.width
                     val offset = duration * fraction * kotlin.math.abs(fraction)
-                    target = (from + offset.roundToLong()).coerceIn(0L, duration)
-                    preview(target!!.toFloat() / duration)
-                    val step = ((target ?: from) - from) / 1000
-                    message.showSeek(step, change.position.x < size.width / 2)
+                    val current = readSnapshot().position
+                    val position = (current + offset.roundToLong()).coerceIn(0L, duration)
+                    relativeSeek = position - current
+                    target = position
+                    preview(position.toFloat() / duration)
+                    message.previewSwipeSeek(current, position)
                 }
             }
         }

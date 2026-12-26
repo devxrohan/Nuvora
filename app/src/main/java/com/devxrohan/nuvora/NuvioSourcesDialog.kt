@@ -110,7 +110,9 @@ internal fun NuvioSourcesDialog(
     val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
     val quality = if (metered) settings.mobileQuality else settings.wifiQuality
     val rows = scan?.streams.orEmpty()
-    val ordered = remember(rows, quality, settings.qualityFilter) { orderSources(rows, quality, settings.qualityFilter) }
+    val ordered = remember(rows, quality, settings.qualityFilter, settings.audioLanguage) {
+        orderDiscoverySources(rows, quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
+    }
     val visible = remember(ordered, sourceQuery, hdOnly) { ordered.filterSourceRows(sourceQuery, hdOnly) }
 
     val baseWithEpisodes = remember(title, mappedTitle, season, episodes) {
@@ -219,6 +221,7 @@ internal fun NuvioSourcesDialog(
                 items(visible, key = { it.url + "\u0000" + it.headers.toSortedMap() }) { stream ->
                     SourceSheetRow(stream, play = {
                         play(PlaybackLaunch(media, stream, ordered, episodeListComplete = false,
+                            preferNextSourceOnStartup = true, skipFindingScreen = true,
                             streamEpisodeSources = if (selected == null) null else ({ ep, emit ->
                                 scanNuvioSources(plugins, onProgress = { emit(it.streams) }) { (repo, scraper) ->
                                     runtime.sources(store.code(repo, scraper), scraper, resolvedTitle, ep.season, ep.episode,

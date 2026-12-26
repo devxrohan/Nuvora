@@ -103,8 +103,9 @@ internal fun stallActionFor(
     arriving: Boolean,
     afterSeek: Boolean,
     adaptive: Boolean,
+    hasAlternative: Boolean = false,
 ): StallAction {
-    var giveUpMs = STALL_RECOVER_AFTER_MS
+    var giveUpMs = if (hasAlternative && !arriving && !afterSeek) 12_000L else STALL_RECOVER_AFTER_MS
     if (afterSeek && giveUpMs < STALL_RECOVER_AFTER_SEEK_MS) giveUpMs = STALL_RECOVER_AFTER_SEEK_MS
     if (arriving && giveUpMs < STALL_RECOVER_WHILE_ARRIVING_MS) giveUpMs = STALL_RECOVER_WHILE_ARRIVING_MS
     if (stalledForMs >= giveUpMs && lastAction != StallAction.Recover) return StallAction.Recover

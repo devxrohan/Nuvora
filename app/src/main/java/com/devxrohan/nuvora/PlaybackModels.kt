@@ -18,6 +18,8 @@ internal data class PlaybackLaunch(
     val additionalSources: (suspend () -> List<StreamResult>)? = null,
     val streamAdditionalSources: (suspend ((List<StreamResult>) -> Unit) -> Unit)? = null,
     val autoLoadAdditionalSources: Boolean = false,
+    val providerScan: ProviderLinkScan? = null,
+    val catalogFallback: (suspend (MediaEpisode?, (List<StreamResult>) -> Unit) -> Unit)? = null,
     val episodeProgressParentUrl: String? = null,
     val explicitResume: Boolean = false,
     val resumeOnPlay: Boolean = false,
@@ -118,6 +120,28 @@ internal fun playbackDisplayTitle(item: MediaItem): String = playerEpisodeSuffix
     if (item.kind == MediaKind.movie) ""
     else episodeDisplayTag(match.groupValues[1].toIntOrNull(), match.groupValues[2].toIntOrNull())
         ?.let { " · $it" }.orEmpty()
+}
+
+internal data class PlayerTitleLines(val title: String, val episode: String? = null)
+
+internal fun playerTitleLines(item: MediaItem, selected: MediaEpisode?): PlayerTitleLines {
+    if (item.kind == MediaKind.movie || item.kind == MediaKind.livestream) {
+        return PlayerTitleLines(playbackDisplayTitle(item))
+    }
+    val episode = selected ?: currentEpisodeOf(item)
+    val number = episode?.episode ?: item.playbackEpisode
+    val season = episode?.season ?: item.playbackSeason
+    val tag = episodeDisplayTag(season, number)
+    val name = episode?.name?.trim()?.takeIf { it.isNotBlank() &&
+        !it.equals("Episode $number", ignoreCase = true) && !it.equals(tag, ignoreCase = true) }
+    val base = playerEpisodeSuffix.replace(item.title, "")
+    val appendedName = if (item.source == "stremio" && item.playbackParentUrl != null) {
+        currentEpisodeOf(item)?.name?.trim()?.takeIf(String::isNotBlank)
+            ?: name?.takeIf { selected?.season == item.playbackSeason && selected?.episode == item.playbackEpisode }
+    } else null
+    val title = if (appendedName == null) base else base.removeSuffix(" · $appendedName")
+    val detail = listOfNotNull(tag, name).joinToString(" · ").takeIf(String::isNotBlank)
+    return PlayerTitleLines(title, detail)
 }
 
 internal fun episodeMediaItem(parent: MediaItem, episode: MediaEpisode): MediaItem {

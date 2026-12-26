@@ -87,7 +87,7 @@ internal fun PlaybackScreen(
     smartDownloadRepository: DownloadRepository? = null,
     smartDownloadNext: (suspend (MediaItem, MediaEpisode?) -> Boolean)? = null,
     partyRoom: WatchPartyRoom? = null,
-    onClose: (MediaItem, MediaEpisode?) -> Unit,
+    onClose: (PlaybackLaunch) -> Unit,
 ) {
     val view = LocalView.current
     val log = remember(launch) { PlaybackDiagnostics() }
@@ -158,6 +158,19 @@ internal fun PlaybackScreen(
     var activeStream by remember(launch) { mutableStateOf(launch.stream) }
     var extraSourcesRequested by remember(launch) { mutableStateOf(launch.autoLoadAdditionalSources) }
     var loadingAdditionalSources by remember(launch) { mutableStateOf(false) }
+    var catalogFallbackRequested by remember(currentItem.url) { mutableStateOf(false) }
+    var waitingForLinks by remember(currentItem.url) { mutableStateOf<String?>(null) }
+    var providerScanRunning by remember(launch) { mutableStateOf(launch.providerScan?.state?.value?.running == true) }
+    var fallbackRunning by remember(currentItem.url) { mutableStateOf(false) }
+    fun appendSources(streams: List<StreamResult>) {
+        candidates = (candidates + streams.filter(StreamResult::canPlayInApp)).distinctBy(StreamResult::sourceChoiceKey)
+    }
+    LaunchedEffect(launch, currentItem.url) {
+        val scan = launch.providerScan ?: return@LaunchedEffect
+        if (currentItem.url != launch.item.url) return@LaunchedEffect
+        try { scan.collectLinks(::appendSources) }
+        finally { providerScanRunning = false }
+    }
     LaunchedEffect(launch, currentItem.url, extraSourcesRequested) {
         if (!extraSourcesRequested) return@LaunchedEffect
         val load = launch.additionalSources
@@ -166,11 +179,8 @@ internal fun PlaybackScreen(
         if (currentItem.url != launch.item.url) return@LaunchedEffect
         loadingAdditionalSources = true
         try {
-            fun append(streams: List<StreamResult>) {
-                candidates = (candidates + streams.filter(StreamResult::canPlayInApp)).distinctBy(StreamResult::sourceChoiceKey)
-            }
-            if (progressive != null) progressive(::append)
-            else kotlinx.coroutines.withTimeoutOrNull(35_000L) { load?.invoke()?.let(::append) }
+            if (progressive != null) progressive(::appendSources)
+            else kotlinx.coroutines.withTimeoutOrNull(35_000L) { load?.invoke()?.let(::appendSources) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) { }
@@ -613,6 +623,7 @@ internal fun PlaybackScreen(
         }
         resumeTargetMs = pos
         val next = candidates[index]
+        waitingForLinks = null
         val capture = manual && keepPicture && sourceSwitchPosition == null && activeStream.playbackLicense() == null
         if (manual || sourceSwitchPosition != null) {
             sourceSwitchPosition = if (isLiveSource(currentItem, next.url)) 0L else pos
@@ -651,6 +662,7 @@ internal fun PlaybackScreen(
     fun switchEpisode(target: MediaEpisode) {
         if (launch.resolveEpisodeSources == null || switchingEpisode || target.url.isBlank()) return
         episodeScanJob?.cancel()
+        waitingForLinks = null
         sourceSwitch?.cancel()
         sourceSwitchPosition = null
         heldSwitchFrame = null
@@ -669,13 +681,18 @@ internal fun PlaybackScreen(
                 val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
                 val pref = if (metered) settings.mobileQuality else settings.wifiQuality
                 val progressive = launch.streamEpisodeSources
+                val discoveryEpisode = currentItem.syncData["catalogSourcePanel"] == "true"
+                fun rankEpisodeLinks(streams: List<StreamResult>): List<StreamResult> =
+                    if (discoveryEpisode) orderDiscoverySources(streams, pref, settings.qualityFilter,
+                        settings.audioLanguage, audioFirst = true)
+                    else orderSources(streams, pref, settings.qualityFilter)
                 val prefetched = nextPrefetch?.takeIf { it.first == target }?.second.orEmpty()
                 val scan = if (progressive == null || prefetched.isNotEmpty()) null else ContinuousProviderScan()
                 if (scan != null && progressive != null) {
                     episodeScanJob = scope.launch {
                         try {
-                            val links = progressive(target) { scan.publish(orderSources(it, pref, settings.qualityFilter)) }
-                            scan.publish(orderSources(links, pref, settings.qualityFilter), finished = true)
+                            val links = progressive(target) { scan.publish(rankEpisodeLinks(it)) }
+                            scan.publish(rankEpisodeLinks(links), finished = true)
                         }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { }
@@ -684,10 +701,11 @@ internal fun PlaybackScreen(
                 }
                 val nuvio = currentItem.syncData["nuvoraDiscovery"] == "nuvio" ||
                     activeStream.addonOrigin?.startsWith("nuvio:") == true
-                val episodeLinks = if (nuvio || scan != null) kotlinx.coroutines.withTimeoutOrNull(25_000L) {
+                val scanTimeout = if (discoveryEpisode) 40_000L else 25_000L
+                val episodeLinks = if (nuvio || scan != null) kotlinx.coroutines.withTimeoutOrNull(scanTimeout) {
                     scan?.first() ?: episodeSources(target)
                 }.orEmpty() else episodeSources(target)
-                val resolved = orderSources(episodeLinks.filter(StreamResult::canPlayInApp), pref, settings.qualityFilter)
+                val resolved = rankEpisodeLinks(episodeLinks.filter(StreamResult::canPlayInApp))
                 if (resolved.isEmpty()) {
                     episodeScanJob?.cancel()
                     failure = "No playback sources found for S${target.season} E${target.episode}"
@@ -723,7 +741,7 @@ internal fun PlaybackScreen(
                 if (scan != null) scope.launch {
                     scan.updates { streams ->
                         if (currentEpisode == target) {
-                            val ordered = orderSources(streams, pref, settings.qualityFilter)
+                            val ordered = rankEpisodeLinks(streams)
                             candidates = (candidates + ordered).distinctBy(StreamResult::sourceChoiceKey)
                         }
                     }
@@ -739,10 +757,33 @@ internal fun PlaybackScreen(
         }
     }
 
-    LaunchedEffect(extraSourcesRequested, candidates.size, failure) {
-        if (!extraSourcesRequested || failure == null || recovering || episodeRetry != null) return@LaunchedEffect
-        val next = nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) ?: return@LaunchedEffect
-        switchSource(next, keepPicture = false)
+    LaunchedEffect(currentItem.url, catalogFallbackRequested) {
+        val fallback = launch.catalogFallback ?: return@LaunchedEffect
+        if (!catalogFallbackRequested) return@LaunchedEffect
+        try { fallback(currentEpisode, ::appendSources) }
+        finally { fallbackRunning = false }
+    }
+    LaunchedEffect(extraSourcesRequested, candidates.size, failure, waitingForLinks, providerScanRunning,
+        fallbackRunning, recovering, episodeScanJob, currentItem.url) {
+        if (recovering || switchingEpisode || episodeRetry != null) return@LaunchedEffect
+        if (waitingForLinks == null && (!extraSourcesRequested || failure == null)) return@LaunchedEffect
+        val next = nextFailoverIndex(activeSourceIndex, candidates.size, triedSources)
+        if (next != null) {
+            switchSource(next, keepPicture = false)
+            return@LaunchedEffect
+        }
+        val reason = waitingForLinks ?: return@LaunchedEffect
+        if (providerScanRunning) return@LaunchedEffect
+        episodeScanJob?.join()
+        if (nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null) return@LaunchedEffect
+        if (!catalogFallbackRequested) {
+            catalogFallbackRequested = true
+            fallbackRunning = true
+        } else if (!fallbackRunning) {
+            waitingForLinks = null
+            recoveryLabel = null
+            failure = reason
+        }
     }
 
     fun completeHistory() {
@@ -782,6 +823,10 @@ internal fun PlaybackScreen(
         }
     }
 
+    fun canSwitchQuickly(): Boolean =
+        !isLive && !activeStream.appLocalMedia && !isTorrentAddress(activeStream.url) &&
+            (launch.catalogFallback != null || nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null)
+
     suspend fun recoverPlayback(reason: String, keepPicture: Boolean, resumeAtMs: Long?, checkSource: Boolean) {
         if (sourceSwitch?.isActive == true || torrentOpening || recovering || switchingEpisode || endedCardVisible || episodeRetry != null) return
         val playback = player.state.value
@@ -796,14 +841,15 @@ internal fun PlaybackScreen(
             val generation = openGeneration
             val stream = activeStream
             val engineHttpStatus = if (checkSource) player.httpFailureStatus() else null
-            val preferNextAtStartup = launch.preferNextSourceOnStartup && !hadFrames && currentItem.url == launch.item.url
+            val preferNextAtStartup = launch.preferNextSourceOnStartup && !hadFrames
+            val moveOn = canSwitchQuickly() && (!hadFrames || reason == "Playback stalled")
             resumeTargetMs = pos
-            if (sessionReopens >= SESSION_REOPEN_CAP) {
+            if (sessionReopens >= SESSION_REOPEN_CAP && !moveOn) {
                 failure = reason
                 recoveryLabel = null
                 return
             }
-            val tryVlc = !hadFrames && player.usesMedia3 && allowVlcFallback &&
+            val tryVlc = !moveOn && !hadFrames && player.usesMedia3 && allowVlcFallback &&
                 stream.isUnencrypted() && engineHttpStatus !in setOf(401, 403, 404, 410) && stream.url !in preferVlc
             if (tryVlc) {
                 preferVlc.add(stream.url)
@@ -820,13 +866,13 @@ internal fun PlaybackScreen(
                 return
             }
             val cachedRelay = relay?.takeIf { it.first == stream && it.second.usesSegmentCache }
-            if (!player.usesMedia3 && !isLive && cachedRelay != null && bypassedRelaySources.add(stream)) {
+            if (!moveOn && !player.usesMedia3 && !isLive && cachedRelay != null && bypassedRelaySources.add(stream)) {
                 cachedRelay.second.close()
                 relay = null
                 openCurrentStream(pos, keepPicture = keepPicture && hadFrames)
                 return
             }
-            val check = if (sameSourceRetries == 0 && checkSource &&
+            val check = if (!moveOn && sameSourceRetries == 0 && checkSource &&
                 !(preferNextAtStartup && engineHttpStatus != null)) {
                 recoveryLabel = "Checking source…"
                 PlaybackSourceChecker.check(stream).also {
@@ -837,7 +883,7 @@ internal fun PlaybackScreen(
             } else null
             val rejectedStatus = (engineHttpStatus ?: check?.status) in setOf(401, 403, 404, 410)
             val refresh = launch.refreshSources
-            if (refresh != null && (rejectedStatus || launch.retrySavedSourceOnFailure && stream == launch.stream) && check?.access == null && !isLive &&
+            if (!moveOn && refresh != null && (rejectedStatus || launch.retrySavedSourceOnFailure && stream == launch.stream) && check?.access == null && !isLive &&
                 !stream.appLocalMedia && stream.isUnencrypted() && !isTorrentAddress(stream.url) &&
                 refreshedItems.add(currentItem.url)
             ) {
@@ -886,7 +932,7 @@ internal fun PlaybackScreen(
             val failedVlcStartup = !hadFrames && !player.usesMedia3 && stream.url in preferVlc
             val preferNextSource = nextIdx != null && (preferNextAtStartup || retryAfterMs > 15_000L || failedVlcStartup || cannotResume)
             val retryLimit = if (preferNextAtStartup) 1 else RECOVERY_BACKOFF_MS.size
-            if (!invalidSource && !preferNextSource && sameSourceRetries < retryLimit) {
+            if (!moveOn && !invalidSource && !preferNextSource && sameSourceRetries < retryLimit) {
                 val delayMs = maxOf(RECOVERY_BACKOFF_MS[sameSourceRetries], retryAfterMs.coerceAtMost(15_000L))
                 sameSourceRetries++
                 sessionReopens++
@@ -913,11 +959,13 @@ internal fun PlaybackScreen(
                 failedSources = failedSources + activeSourceIndex
                 if (nextIdx != null) {
                     diagnostics?.failover(nextIdx)
-                    sessionReopens++
                     recoveryLabel = "Switching source…"
-                    delay(400)
+                    if (!moveOn) delay(400)
                     if (generation != openGeneration || stream != activeStream || switchingEpisode) return
                     switchSource(nextIdx, keepPicture = false)
+                } else if (launch.catalogFallback != null && (!catalogFallbackRequested || fallbackRunning)) {
+                    waitingForLinks = reason
+                    recoveryLabel = "Checking playback sources…"
                 } else if ((launch.additionalSources != null || launch.streamAdditionalSources != null) && !extraSourcesRequested && currentItem.url == launch.item.url) {
                     extraSourcesRequested = true
                     failure = reason
@@ -945,7 +993,7 @@ internal fun PlaybackScreen(
 
     var recoveryJob by remember(launch) { mutableStateOf<Job?>(null) }
     fun triggerRecovery(reason: String, keepPicture: Boolean, resumeAtMs: Long? = null, checkSource: Boolean = false) {
-        if (recoveryJob?.isActive == true) return
+        if (recoveryJob?.isActive == true || waitingForLinks != null) return
         val generation = openGeneration
         val stream = activeStream
         recoveryJob = scope.launch {
@@ -1065,6 +1113,7 @@ internal fun PlaybackScreen(
                 startVolume = latest.volume,
                 additionalSources = launch.additionalSources.takeIf { currentItem.url == launch.item.url },
                 streamAdditionalSources = launch.streamAdditionalSources.takeIf { currentItem.url == launch.item.url },
+                providerScan = launch.providerScan.takeIf { currentItem.url == launch.item.url },
             ))
             persist()
             stopScrobble()
@@ -1411,7 +1460,7 @@ internal fun PlaybackScreen(
         }
     }
 
-    val monitorPlayback = !inPip && !endedCardVisible && failure == null &&
+    val monitorPlayback = !inPip && !endedCardVisible && failure == null && waitingForLinks == null &&
         state.state in setOf("opening", "buffering", "playing")
     LaunchedEffect(openGeneration, activeStream, currentItem.url, monitorPlayback) {
         if (!monitorPlayback) {
@@ -1483,17 +1532,22 @@ internal fun PlaybackScreen(
                     decodedVideo = stats?.decodedVideo ?: 0,
                     decodedAudio = stats?.decodedAudio ?: 0,
                 )
+                val quickSwitch = canSwitchQuickly()
                 val earlyFallback = media3 && allowVlcFallback && activeStream.isUnencrypted() &&
                     !isTorrentAddress(activeStream.url) && !recovering
                 val alternateAfterVlc = !media3 && activeStream.url in preferVlc &&
                     nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null
                 if (firstFrameWatch.timedOut(
                     idleLimitMs = when {
-                        earlyFallback -> 8_000L
+                        quickSwitch || earlyFallback -> 8_000L
                         alternateAfterVlc -> 12_000L
                         else -> 30_000L
                     },
-                    totalLimitMs = if (earlyFallback || alternateAfterVlc) 20_000L else 60_000L,
+                    totalLimitMs = when {
+                        quickSwitch -> 16_000L
+                        earlyFallback || alternateAfterVlc -> 20_000L
+                        else -> 60_000L
+                    },
                 )) {
                     triggerRecovery("Source timed out before starting", keepPicture = false, checkSource = true)
                 }
@@ -1552,6 +1606,7 @@ internal fun PlaybackScreen(
                 val afterSeek = (nowMs - lastSeekAtMs) <= 2000L || stallClock.stalledForMs > 0L && (nowMs - lastSeekAtMs) <= STALL_RECOVER_AFTER_SEEK_MS
                 val action = stallActionFor(
                     stalledForMs = stallClock.stalledForMs,
+                    hasAlternative = canSwitchQuickly(),
                     hadFrames = true,
                     lastAction = lastStallAction,
                     arriving = arriving,
@@ -1641,7 +1696,7 @@ internal fun PlaybackScreen(
 
     fun closeSpeed() {
         speedDialog = false
-        closePanel()
+        chromeInteraction++
     }
 
     fun seekLive(fraction: Float, toLive: Boolean = false) {
@@ -1871,7 +1926,18 @@ internal fun PlaybackScreen(
     fun close() {
         if (leavingPlayer) return
         leavingPlayer = true
-        finishPlayer(currentItem, currentEpisode)
+        val latest = player.state.value
+        finishPlayer(launch.copy(
+            item = currentItem,
+            initialEpisode = currentEpisode,
+            stream = activeStream,
+            candidates = candidates,
+            startPositionMs = if (isLive || latest.state == "ended") 0L else latest.position.takeIf { it > 0 } ?: resumeTargetMs,
+            startTorrentFile = torrentFileOverride,
+            startPlaybackSpeed = desiredSpeed,
+            startAudioDelayUs = desiredAudioDelay,
+            startVolume = latest.volume,
+        ))
     }
     fun togglePlayback() = command {
         if (switchingEpisode) return@command
@@ -2200,13 +2266,20 @@ internal fun PlaybackScreen(
                 } else Modifier
                 PlayerIcon(R.drawable.ic_player_back, appStringResource(R.string.setup_previous), modifier = backModifier, onClick = ::close)
                 Column(Modifier.weight(1f).padding(start = 8.dp, end = 8.dp, top = 11.dp)) {
+                    val titleLines = remember(currentItem, currentEpisode, episodeRetry) {
+                        playerTitleLines(currentItem, episodeRetry ?: currentEpisode)
+                    }
                     Text(
-                        playbackDisplayTitle(episodeRetry?.let { episodeMediaItem(currentItem, it) } ?: currentItem),
+                        titleLines.title,
                         color = Color.White,
                         style = if (remote) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    titleLines.episode?.let { episode ->
+                        Text(episode, color = Color.White, style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(
                         activeStream.displaySource,
                         modifier = Modifier.titleMarquee(remote && panelTab == null),
@@ -2422,6 +2495,9 @@ internal fun PlaybackScreen(
                         }
                         action(R.drawable.ic_player_sources, "Source") { showPanel(PlayerPanelTab.Sources) }
                         action(R.drawable.ic_player_tracks, "Tracks") { showPanel(PlayerPanelTab.Tracks) }
+                        if (!isLive) action(R.drawable.ic_player_speed, appStringResource(R.string.player_playback_speed)) {
+                            speedDialog = true
+                        }
                         if (partyRoom != null) action(R.drawable.ic_watch_party, "Party") {
                             controlsVisible = false
                             partyDialog = true
@@ -2470,7 +2546,7 @@ internal fun PlaybackScreen(
                     episodes = episodes, currentEpisode = currentEpisode,
                 ),
                 playbackState = state,
-                loadingAdditionalSources = loadingAdditionalSources,
+                loadingAdditionalSources = loadingAdditionalSources || providerScanRunning || fallbackRunning,
                 onFindMoreSources = if ((launch.additionalSources != null || launch.streamAdditionalSources != null) && !extraSourcesRequested) ({ extraSourcesRequested = true }) else null,
                 onPickQuality = { height ->
                     if (height == qualityPick) closePanel()
@@ -2493,7 +2569,7 @@ internal fun PlaybackScreen(
                 settingsRepository = settingsRepository,
                 subtitleSearch = subtitleSearch,
                 onPickSource = { idx ->
-                    if (idx == activeSourceIndex && failure == null) closePanel()
+                    if (idx == activeSourceIndex && failure == null && waitingForLinks == null) closePanel()
                     else {
                         closePanel(resumePlayback = false)
                         switchSource(idx, keepPicture = true, manual = true)
@@ -2623,9 +2699,10 @@ internal fun PlaybackScreen(
     }
 
     if (speedDialog) {
-        ChoiceDialog(appStringResource(R.string.ui_eigengraumode_settings),
-            listOf(.25f, .5f, .75f, 1f, 1.25f, 1.5f, 2f, 3f).map { it.toString() to "${it}×" },
-            state.playbackSpeed.toString(),
+        ChoiceDialog(appStringResource(R.string.player_playback_speed),
+            listOf(.25f, .5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+                .map { it.toString() to (it.toString().removeSuffix(".0") + "×") },
+            desiredSpeed.toString(),
             close = ::closeSpeed,
         ) { selected ->
             command {
@@ -2821,7 +2898,7 @@ private fun playerAccessibleNavigation(context: Context): Boolean {
     return enabled
 }
 
-private fun formatClock(ms: Long): String {
+internal fun formatClock(ms: Long): String {
     if (ms <= 0L) return "00:00"
     val totalSec = ms / 1000L
     val h = totalSec / 3600L
