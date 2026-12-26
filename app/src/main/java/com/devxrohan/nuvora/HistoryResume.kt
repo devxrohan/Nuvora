@@ -18,6 +18,9 @@ internal fun HistoryItem.playbackDiscovery(): String? =
         else -> null
     }
 
+internal fun HistoryItem.usesDiscoveryPanel() =
+    item.syncData["catalogSourcePanel"] == "true" && item.syncData["catalogLinkPage"] != "true"
+
 internal fun HistoryItem.catalogEpisodeSelection(): TmdbEpisodeSelection? {
     val number = episode ?: item.playbackEpisode ?: return null
     val seasonNumber = season ?: item.playbackSeason ?: return null

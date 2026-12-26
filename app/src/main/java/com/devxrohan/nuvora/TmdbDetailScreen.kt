@@ -44,12 +44,11 @@ internal fun TmdbDetailDialog(
     requestSeasonDownload: ((TmdbTitle, List<TmdbEpisodeSelection>) -> Unit)? = null,
     providers: List<ProviderRef>,
     providerCatalog: ProviderCatalog,
-    openProvider: (ProviderTitle) -> Unit,
     foreground: Boolean = true,
     openRecommendation: (TmdbTitle) -> Unit,
     play: (MediaItem, StreamResult) -> Unit,
     close: () -> Unit,
-    discovery: DetailDiscovery? = null,
+    discovery: DetailDiscovery,
     discoveryResume: HistoryItem? = null,
     showSourceDiscovery: Boolean = true,
 ) {
@@ -90,11 +89,12 @@ internal fun TmdbDetailDialog(
     }
     val current = details?.title?.let {
         title.copy(year = it.year.takeIf(String::isNotBlank) ?: title.year,
-            imdbId = it.imdbId ?: title.imdbId, mappedTmdbId = it.mappedTmdbId ?: title.mappedTmdbId)
+            imdbId = it.imdbId ?: title.imdbId, mappedTmdbId = it.mappedTmdbId ?: title.mappedTmdbId,
+            originalTitle = it.originalTitle ?: title.originalTitle)
     } ?: title
-    val providerMatches = rememberTmdbProviderMatches(current, providers, providerCatalog, foreground)
-    val savedProgressParents = remember(current.key, providerMatches.titles) {
-        (listOf(current.key) + providerMatches.titles.map(ProviderTitle::url)).distinct()
+    val matchKey = providerCatalog.matchKey(current, providers)
+    val savedProgressParents = remember(matchKey) {
+        (listOf(current.key) + providerCatalog.cachedMatches(matchKey).orEmpty().map(ProviderTitle::url)).distinct()
     }
     val recent by history.items.collectAsState()
     val resumePlayback = recent.resumeEntry(savedProgressParents)
@@ -160,7 +160,10 @@ internal fun TmdbDetailDialog(
                     if (resumePlayback != null) {
                         (resumePlayback.season ?: resumePlayback.item.playbackSeason)?.let(selectSeason)
                         requestResume(current, resumePlayback)
-                    } else requestPlayback(current, null, details?.logo)
+                    } else if (series && activeSeason != null) {
+                        val first = activeEpisodes?.firstOrNull()
+                        if (first != null) requestPlayback(current, TmdbEpisodeSelection(activeSeason, first), details?.logo)
+                    } else if (!series) requestPlayback(current, null, details?.logo)
                 }
                 if (television) TelevisionDetailActions(bookmarked, { bookmark(current, !bookmarked) },
                     play = playAction, resume = resumePlayback, releaseItem = current.toMediaItem())
@@ -207,15 +210,13 @@ internal fun TmdbDetailDialog(
                     }
                 }
             }
-            if (showSourceDiscovery) item(key = "provider-matches") {
-                Box(Modifier.padding(horizontal = inset)) { TmdbProviderMatches(providerMatches, catalog, providerCatalog, providers.isNotEmpty(), openProvider) }
-            }
-            if (showSourceDiscovery && discovery != null) item(key = "cross-catalog-sources") {
+            if (showSourceDiscovery) item(key = "cross-catalog-sources") {
                 val sourceItem = current.toMediaItem().copy(kind = if (series) MediaKind.series else MediaKind.movie, episodes = if (series && activeSeason != null) {
                     activeEpisodes.orEmpty().map { catalogSourceEpisode(activeSeason, it) }
                 } else emptyList())
                 Box(Modifier.padding(horizontal = inset)) {
-                    TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber, initialEpisode = selectedEpisodeNumber, resume = discoveryResume,
+                    TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber,
+                        initialEpisode = selectedEpisodeNumber, resume = discoveryResume ?: resumePlayback,
                         seasons = seasons.map(TmdbSeason::number), foreground = foreground, catalogEpisodes = { number ->
                             val target = seasons.firstOrNull { it.number == number }
                             if (current.anilist || target == null) emptyList()
@@ -230,7 +231,7 @@ internal fun TmdbDetailDialog(
                     FlowRow(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { pickingSeason = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
-                            ActionLabel(activeSeason.name)
+                            ActionLabel(detailSeasonLabel(activeSeason.number), maxLines = 1)
                         }
                         if (rangeCount > 1 && range != null) {
                             OutlinedButton(onClick = { pickingRange = true }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
@@ -293,7 +294,7 @@ internal fun TmdbDetailDialog(
     }
     if (seasonDownloadConfirm && requestSeasonDownload != null && activeSeason != null) AlertDialog(
         onDismissRequest = { seasonDownloadConfirm = false },
-        title = { Text(appTranslatedFormat("Download %1\$s", activeSeason.name)) },
+        title = { Text(appTranslatedFormat("Download %1\$s", detailSeasonLabel(activeSeason.number))) },
         text = { Text(appTranslatedFormat("Find downloadable sources and queue up to %1\$s episodes.", minOf(activeEpisodes.orEmpty().size, 50))) },
         confirmButton = { DialogActionButton(onClick = {
             seasonDownloadConfirm = false
@@ -381,97 +382,6 @@ private fun LazyListScope.tmdbEpisodeRows(
                 DetailDownloadButton(entry, onStart = { download(selection) }, onManage = onManage,
                     onProgress = onProgress, iconOnly = true)
             }
-        }
-    }
-}
-
-internal data class TmdbMatches(
-    val loading: Boolean, val titles: List<ProviderTitle>, val searched: Boolean, val find: () -> Unit,
-)
-
-@Composable
-internal fun rememberTmdbProviderMatches(
-    title: TmdbTitle,
-    providers: List<ProviderRef>,
-    providerCatalog: ProviderCatalog,
-    foreground: Boolean,
-): TmdbMatches {
-    val key = remember(title.key, title.title, title.year, providers) {
-        providerCatalog.matchKey(title, providers)
-    }
-    val cached = remember(providerCatalog, key) { providerCatalog.cachedMatches(key) }
-    val enabled = providers.isNotEmpty()
-    var loading by remember(key) { mutableStateOf(false) }
-    var request by remember(key) { mutableIntStateOf(0) }
-    var handled by remember(key) { mutableIntStateOf(0) }
-    var searched by remember(key) { mutableStateOf(cached != null) }
-    val matches = remember(key) { mutableStateMapOf<Int, List<ProviderTitle>>() }
-    LaunchedEffect(providerCatalog, key, request) {
-        if (!enabled || request == handled) return@LaunchedEffect
-        handled = request
-        loading = true
-        matches.clear()
-        var failedProviders = 0
-        try {
-            providerCatalog.searchAll(providers, title.title, onFailure = { _, _, _ -> failedProviders++ }) { index, section ->
-                val found = section.titles.filter { matchingProviderTitle(title, it) }.take(2)
-                if (found.isNotEmpty()) matches[index] = found
-            }
-            if (failedProviders < providers.size && matches.isEmpty()) providerCatalog.storeMatches(key, emptyList())
-        } finally {
-            if (matches.isNotEmpty()) {
-                providerCatalog.storeMatches(key, matches.toSortedMap().values.flatten().distinctBy(ProviderTitle::key))
-            }
-            searched = true
-            loading = false
-        }
-    }
-    val results = if (handled == 0) cached.orEmpty()
-        else matches.toSortedMap().values.flatten().distinctBy(ProviderTitle::key)
-    return TmdbMatches(loading, results, searched) { if (foreground) request++ }
-}
-
-@Composable
-internal fun TmdbProviderMatches(
-    matches: TmdbMatches, artwork: TmdbService, catalog: ProviderCatalog, available: Boolean,
-    openProvider: (ProviderTitle) -> Unit,
-) {
-    val results = matches.titles
-    SourceSectionCard(appStringResource(R.string.source_discovery_find_providers), results.size.takeIf { it > 0 }?.toString(), collapsible = true) {
-        if (!available) {
-            Text(appStringResource(R.string.catalog_no_cloudstream_providers), style = MaterialTheme.typography.bodyMedium)
-        } else if (results.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(results, key = ProviderTitle::key) { result ->
-                    Box {
-                        ProviderPoster(result, artwork, catalog) { openProvider(result) }
-                        val logo = result.provider.iconUrl
-                        if (!logo.isNullOrBlank()) {
-                            Surface(Modifier.align(Alignment.TopEnd).padding(6.dp),
-                                shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
-                                TmdbArtwork(logo, false, artwork, Modifier.size(29.dp), fit = true, providerIcon = true)
-                            }
-                        } else {
-                            Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = MaterialTheme.shapes.small) {
-                                Text(result.provider.name.take(2).uppercase(), Modifier.padding(5.dp),
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            if (matches.searched && !matches.loading) Text(appStringResource(R.string.app_text_no_results))
-            DiscoveryActionButton(
-                label = appStringResource(when {
-                    matches.loading -> R.string.source_discovery_finding_providers
-                    matches.searched -> R.string.setup_retry
-                    else -> R.string.source_discovery_find_providers
-                }),
-                refresh = matches.searched,
-                loading = matches.loading,
-                onClick = matches.find,
-            )
         }
     }
 }
