@@ -183,6 +183,12 @@ jobs:
           (cd dist && sha256sum --check SHA256SUMS.txt)
           if [[ "$DRAFT_ONLY" == true ]]; then
             [[ "$UNIVERSAL" == true && "${#assets[@]}" == 5 ]]
+            if existing="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)"; then
+              [[ "$existing" == true ]]
+              gh release upload "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS.txt --clobber
+              gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA"
+              exit 0
+            fi
             options=(--draft --notes "")
           else
             options=(--notes-file "$RUNNER_TEMP/notes.md")
