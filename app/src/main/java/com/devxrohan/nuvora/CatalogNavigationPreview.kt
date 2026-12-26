@@ -17,6 +17,13 @@ internal val LocalPreviewCatalogPicker = compositionLocalOf<((ExploreMode) -> Un
 internal val LocalPreviewProviderHome = compositionLocalOf<(() -> Unit)?> { null }
 internal val LocalProviderWindowOpen = compositionLocalOf { false }
 internal val LocalHomeSourcePicker = compositionLocalOf<HomeSourcePicker?> { null }
+internal data class HomeCatalogChoices(
+    val selected: String, val entries: List<Pair<String, String>>, val select: (String) -> Unit,
+)
+internal val LocalHomeCatalogChoices = compositionLocalOf<HomeCatalogChoices?> { null }
+
+internal val LocalCatalogSearchRoute = compositionLocalOf { false }
+internal val LocalCatalogOnlyHome = compositionLocalOf { false }
 internal val LocalHomeCatalogName = compositionLocalOf { "TMDB" }
 internal val LocalCatalogContinueWatching = compositionLocalOf<(@Composable () -> Unit)?> { null }
 

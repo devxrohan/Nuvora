@@ -32,10 +32,10 @@ internal fun HomeRowsScreen(
     var providerKey by rememberSaveable { mutableStateOf<String?>(null) }
     var addonKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectingSource by rememberSaveable { mutableStateOf(false) }
-    var addingCloud by rememberSaveable { mutableStateOf(false) }
+    var addingRows by rememberSaveable { mutableStateOf(false) }
     var layoutOpen by rememberSaveable { mutableStateOf(false) }
     var cards by remember { mutableStateOf(settings.homeCards) }
-    var cloudToAdd by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceToAdd by rememberSaveable { mutableStateOf<String?>(null) }
     var order by rememberSaveable { mutableStateOf(settings.homeRowOrder) }
     var hidden by rememberSaveable { mutableStateOf(settings.hiddenHomeRows) }
     var pinned by rememberSaveable { mutableStateOf(settings.extraHomeRows) }
@@ -44,7 +44,18 @@ internal fun HomeRowsScreen(
     val catalogAddons = addons.filter { it.enabled && it.hasResource("catalog") }
     val cloud = cloudProviders.firstOrNull { it.key == providerKey } ?: cloudProviders.firstOrNull()
     val stremio = catalogAddons.firstOrNull { it.streamOrigin == addonKey } ?: catalogAddons.firstOrNull()
-    val allCloudRows = remember(cloudProviders) { cloudProviders.flatMap { provider -> cloudHomeOptions(provider, showProvider = true) } }
+    val rowSources = remember(cloudProviders, catalogAddons, currentCatalog) {
+        buildList {
+            if (currentCatalog != null) add(HomeRowSource("tmdb", "TMDB", tmdbHomeOptions("catalog-tmdb:")))
+            catalogAddons.filterNot { it.streamOrigin == currentCatalog?.streamOrigin }.forEach { addon ->
+                val rows = addonHomeOptions(addon, replacement = true)
+                if (rows.isNotEmpty()) add(HomeRowSource("catalog:${addon.streamOrigin}", addon.name, rows))
+            }
+            cloudProviders.forEach { provider ->
+                add(HomeRowSource("cloud:${provider.key}", provider.name, cloudHomeOptions(provider, showProvider = false)))
+            }
+        }
+    }
     val own = when (source) {
         HomeRowsSource.Catalog -> currentCatalog?.let { addonHomeOptions(it, replacement = true) } ?: tmdbHomeOptions("")
         HomeRowsSource.Cloud -> cloud?.let { cloudHomeOptions(it, showProvider = false) }.orEmpty()
@@ -53,7 +64,11 @@ internal fun HomeRowsScreen(
         HomeRowsSource.Anime -> AnimeShelf.entries.filterNot { it == AnimeShelf.Trending }
             .map { SearchProviderOption("anime:${it.name}", it.title, null) }
     }
-    val pinnedRows = if (source == HomeRowsSource.Catalog) allCloudRows.filter { it.key in pinned } else emptyList()
+    val pinnedRows = if (source == HomeRowsSource.Catalog) rowSources.flatMap { group ->
+        group.rows.filter { it.key in pinned }.map { row ->
+            if (row.name == group.name) row else row.copy(name = "${group.name} · ${row.name}")
+        }
+    } else emptyList()
     val options = own + pinnedRows
     val ownKeys = own.mapTo(hashSetOf(), SearchProviderOption::key)
     val pinnedKeys = pinnedRows.mapTo(hashSetOf(), SearchProviderOption::key)
@@ -81,7 +96,7 @@ internal fun HomeRowsScreen(
                 title, visibleKeys.size, options.size, cards,
                 chooseSource = if (selectable.size > 1) ({ selectingSource = true }) else null,
                 changeStyle = { layoutOpen = true },
-                addCloud = if (source == HomeRowsSource.Catalog && allCloudRows.isNotEmpty()) ({ addingCloud = true }) else null,
+                addRows = if (source == HomeRowsSource.Catalog && rowSources.isNotEmpty()) ({ addingRows = true }) else null,
             )
             if (options.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -114,27 +129,26 @@ internal fun HomeRowsScreen(
             if (source == HomeRowsSource.Cloud) providerKey = it else addonKey = it
         }
     }
-    if (addingCloud) {
-        val target = cloudProviders.firstOrNull { it.key == cloudToAdd } ?: cloudProviders.firstOrNull()
-        val rows = target?.let { cloudHomeOptions(it, showProvider = false) }.orEmpty()
-        val cloudKeys = rows.mapTo(hashSetOf(), SearchProviderOption::key)
-        AlertDialog(onDismissRequest = { addingCloud = false }, title = { Text(appTranslatedText("Add CloudStream rows")) }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (cloudProviders.size > 1) {
+    if (addingRows) {
+        val target = rowSources.firstOrNull { it.key == sourceToAdd } ?: rowSources.firstOrNull()
+        if (target != null) {
+            val keys = target.rows.mapTo(hashSetOf(), SearchProviderOption::key)
+            AlertDialog(onDismissRequest = { addingRows = false }, title = { Text(appStringResource(R.string.add_home_rows)) }, text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(cloudProviders, key = ProviderRef::key) { provider ->
-                            CatalogChoiceChip(provider.key == target?.key, { cloudToAdd = provider.key },
-                                label = { ActionLabel(provider.name, Modifier.widthIn(max = 140.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                        items(rowSources, key = HomeRowSource::key) { group ->
+                            CatalogChoiceChip(group.key == target.key, { sourceToAdd = group.key },
+                                label = { ActionLabel(group.name, Modifier.widthIn(max = 140.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         }
                     }
+                    key(target.key) {
+                        SearchProviderOptions(target.rows, order, null, pinned.intersect(keys), { next ->
+                            pinned = pinned - keys + (next ?: keys)
+                        }, artwork, remote, decoratedRows = true)
+                    }
                 }
-                key(target?.key) {
-                    SearchProviderOptions(rows, order, null, pinned.intersect(cloudKeys), { next ->
-                        pinned = pinned - cloudKeys + (next ?: cloudKeys)
-                    }, artwork, remote, decoratedRows = true)
-                }
-            }
-        }, confirmButton = { DialogActionButton(onClick = { addingCloud = false }) { ActionLabel(appTranslatedText("Done")) } })
+            }, confirmButton = { DialogActionButton(onClick = { addingRows = false }) { ActionLabel(appTranslatedText("Done")) } })
+        }
     }
     if (layoutOpen) {
         val group = when (source) {
@@ -156,7 +170,7 @@ internal fun HomeRowsScreen(
 @Composable
 private fun HomeRowsHeader(
     title: String, visible: Int, total: Int, cards: HomeCardPreferences,
-    chooseSource: (() -> Unit)?, changeStyle: () -> Unit, addCloud: (() -> Unit)?,
+    chooseSource: (() -> Unit)?, changeStyle: () -> Unit, addRows: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
@@ -177,11 +191,11 @@ private fun HomeRowsHeader(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
                 val actionShape = RoundedCornerShape(14.dp)
-                Surface(onClick = changeStyle, modifier = (if (addCloud == null) Modifier.widthIn(max = 168.dp)
+                Surface(onClick = changeStyle, modifier = (if (addRows == null) Modifier.widthIn(max = 168.dp)
                     else Modifier.weight(1f).height(54.dp)).tvFocusHighlight(actionShape),
                     shape = actionShape, color = colors.surfaceContainerHighest,
                     border = BorderStroke(1.dp, colors.outlineVariant)) {
-                    Row(Modifier.heightIn(min = 42.dp).then(if (addCloud != null) Modifier.fillMaxHeight() else Modifier).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
+                    Row(Modifier.heightIn(min = 42.dp).then(if (addRows != null) Modifier.fillMaxHeight() else Modifier).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         val wide = cards.orientation == HomeCardOrientation.Landscape
                         Box(Modifier.width(if (wide) 23.dp else 15.dp).height(if (wide) 14.dp else 22.dp)
@@ -189,13 +203,13 @@ private fun HomeRowsHeader(
                         Text(appTranslatedText("Card style"), style = MaterialTheme.typography.labelLarge, maxLines = 2)
                     }
                 }
-                if (addCloud != null) {
-                    Surface(onClick = addCloud, modifier = Modifier.weight(1f).height(54.dp).tvFocusHighlight(actionShape),
+                if (addRows != null) {
+                    Surface(onClick = addRows, modifier = Modifier.weight(1f).height(54.dp).tvFocusHighlight(actionShape),
                         shape = actionShape, color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
                         Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Icon(painterResource(R.drawable.ic_action_plus), null, Modifier.size(17.dp))
-                            Text(appTranslatedText("CloudStream rows"), style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                            Text(appStringResource(R.string.add_home_rows), style = MaterialTheme.typography.labelLarge, maxLines = 2)
                         }
                     }
                 }
@@ -203,6 +217,8 @@ private fun HomeRowsHeader(
         }
     }
 }
+
+private data class HomeRowSource(val key: String, val name: String, val rows: List<SearchProviderOption>)
 
 private fun tmdbHomeOptions(prefix: String) = ExploreShelf.entries.filterNot { it == ExploreShelf.Hero }
     .map { SearchProviderOption("$prefix${it.name}", it.label, null) }
@@ -214,7 +230,7 @@ private fun cloudHomeOptions(provider: ProviderRef, showProvider: Boolean) =
     }
 
 private fun addonHomeOptions(addon: InstalledAddon, replacement: Boolean) =
-    addon.catalogs.filterNot { "search" in it.requiredOptions }.map { row ->
+    addon.catalogs.filter { it.requiredOptions.isEmpty() }.map { row ->
         val key = addon.catalogKey(row).let { if (replacement) "catalog-home:$it" else it }
-        SearchProviderOption(key, row.name, addon.manifest.text("logo"))
+        SearchProviderOption(key, CatalogRow(addon, row).title, addon.streamIcon())
     }.distinctBy(SearchProviderOption::key)

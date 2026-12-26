@@ -163,6 +163,7 @@ internal fun ExploreCatalogSelector(
     mode: ExploreMode, pick: (ExploreMode) -> Unit, catalogName: String? = null, filters: (@Composable () -> Unit)? = null,
 ) {
     val providerWindowOpen = LocalProviderWindowOpen.current
+    val catalogOnly = LocalCatalogOnlyHome.current
     var choosing by remember(providerWindowOpen) { mutableStateOf(false) }
     val sourcePicker = LocalHomeSourcePicker.current
     fun setChoosing(open: Boolean) {
@@ -174,14 +175,20 @@ internal fun ExploreCatalogSelector(
         option to if (option == ExploreMode.movies) homeCatalogName else name
     }
     val providers = LocalPreviewProviderHome.current
-    CatalogSelector(catalogName ?: choices.first { it.first == mode }.second) { setChoosing(true) }
+    val label = catalogName ?: choices.first { it.first == mode }.second
+    if (catalogOnly && filters == null) {
+        ActionLabel(label, Modifier.widthIn(max = 132.dp), maxLines = 1)
+        return
+    }
+    CatalogSelector(label) { setChoosing(true) }
     if (!(sourcePicker?.open ?: choosing)) return
     val remote = usesTelevisionLayout()
     val sourceFocus = remember { FocusRequester() }
     val filterFocus = remember { FocusRequester() }
     val content: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sourcePicker != null) HomeSourceTabs(mode, sourcePicker.select, sourceFocus, filterFocus.takeIf { filters != null })
+            if (catalogOnly) Unit
+            else if (sourcePicker != null) HomeSourceTabs(mode, sourcePicker.select, sourceFocus, filterFocus.takeIf { filters != null })
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (providers != null) CatalogChoiceChip(false, { choosing = false; providers() },
                     label = { ActionLabel(appTranslatedText("Providers")) })
@@ -192,15 +199,16 @@ internal fun ExploreCatalogSelector(
                 }
             }
             if (filters != null) {
-                HorizontalDivider()
-                val entry = if (remote && sourcePicker != null) {
+                if (!catalogOnly) HorizontalDivider()
+                val entry = if (remote && sourcePicker != null && !catalogOnly) {
                     Modifier.focusRequester(filterFocus).focusProperties { up = sourceFocus }
                 } else Modifier
                 CompositionLocalProvider(LocalCatalogFilterEntry provides entry) { filters() }
             }
         }
     }
-    val title = appStringResource(if (sourcePicker != null) R.string.app_text_select_provider else R.string.app_text_explore_catalog)
+    val title = if (catalogOnly) label else
+        appStringResource(if (sourcePicker != null) R.string.app_text_select_provider else R.string.app_text_explore_catalog)
     if (remote) AlertDialog(onDismissRequest = { setChoosing(false) }, title = { Text(title) },
         text = content, confirmButton = { DialogActionButton(onClick = { setChoosing(false) }) { ActionLabel(appStringResource(R.string.ui_setup_done)) } })
     else ModalBottomSheet(onDismissRequest = { setChoosing(false) },

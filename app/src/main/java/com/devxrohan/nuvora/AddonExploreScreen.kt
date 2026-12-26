@@ -26,7 +26,7 @@ internal fun MediaItem.asHomeCatalogTitle(): MediaItem = copy(syncData = syncDat
 
 internal fun AddonMedia.asHomeCatalogTitle(): AddonMedia = copy(item = item.asHomeCatalogTitle())
 
-private data class CatalogRow(val addon: InstalledAddon, val catalog: AddonCatalog) {
+internal data class CatalogRow(val addon: InstalledAddon, val catalog: AddonCatalog) {
     val title get() = if (addon.catalogs.count { it.name == catalog.name } <= 1) catalog.name
         else when (catalog.type.lowercase()) {
             "movie" -> catalog.name + " movies"
@@ -46,7 +46,7 @@ internal fun AddonExploreScreen(
     heroActions: HeroActions<AddonMedia>,
     catalogOverride: String? = null,
     extraRowKeys: List<String> = emptyList(),
-    extraHomeRow: @Composable (String) -> Unit = {},
+    extraHomeRow: @Composable (String, Int) -> Unit = { _, _ -> },
     rowOrder: List<String> = emptyList(),
     hiddenRows: Set<String> = emptySet(),
     open: (AddonMedia) -> Unit,
@@ -87,29 +87,13 @@ internal fun AddonExploreScreen(
     val active = rows.firstOrNull { it.key == expanded }
 
     if (active != null) {
-        BackHandler { expanded = null }
-        key(active.key) {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                key(genre, year) {
-                    var offset by remember { mutableIntStateOf(0) }
-                    var lastPage by remember { mutableStateOf(emptySet<String>()) }
-                    ExploreGrid(active.title, null, AddonMedia::key, load = {
-                        val titles = store.browse(active.addon, active.catalog, skip = offset, genre = genre, year = year)
-                        val next = titles.map(AddonMedia::key).toSet()
-                        val hasMore = active.catalog.pageable && next.isNotEmpty() && next != lastPage
-                        offset += titles.size
-                        lastPage = next
-                        ExplorePage(titles, hasMore)
-                    }, close = { expanded = null }) { title, focus ->
-                        AddonPoster(title, artwork, focus.fillMaxWidth(), catalogCard = true) { open(title) }
-                    }
-                }
-            }
-        }
+        AddonCatalogGrid(active, store, artwork, genre, year, open) { expanded = null }
         return
     }
 
-    ExploreCatalogSearch(if (main == null) "Search add-ons" else "Search ${main.name}", installed to mainKey,
+    val searchLabel = if (main == null) appStringResource(R.string.catalog_search_addons)
+        else appStringResource(R.string.catalog_search_named, main.name)
+    ExploreCatalogSearch(searchLabel, installed to mainKey,
         history, artwork, tmdbKey = tmdbKey,
         itemKey = AddonMedia::key, titleOf = AddonMedia::posterTitle,
         search = { term, _ ->
@@ -141,8 +125,9 @@ internal fun AddonExploreScreen(
                 refreshing = false
             }
         }
+        val homeCatalogs = LocalHomeCatalogChoices.current.takeIf { catalogOverride != null }
         CatalogBrowseFrame(state, heroAtTop = rows.isNotEmpty(), refreshing = refreshing,
-            refresh = if (rows.isNotEmpty()) ({ refresh++ }) else null, actions = {
+            refresh = if (activeCatalogs.isNotEmpty()) ({ refresh++ }) else null, actions = {
             ExploreCatalogSelector(if (catalogOverride != null) ExploreMode.movies else ExploreMode.stremio, pickMode,
                 catalogName = main?.name) {
                 if (!picker && catalogOverride == null && available.isNotEmpty()) {
@@ -154,9 +139,11 @@ internal fun AddonExploreScreen(
                     }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (picker && catalogOverride == null) item {
+                    if (homeCatalogs != null || picker && catalogOverride == null) item {
                         CatalogChoiceChip(filter == "Catalog", { filter = "Catalog" },
-                            label = { ActionLabel(main?.name ?: appStringResource(R.string.stremio_main_catalog)) }, modifier = LocalCatalogFilterEntry.current)
+                            label = { ActionLabel(if (homeCatalogs != null) appStringResource(R.string.catalog_home_source)
+                                else main?.name ?: appStringResource(R.string.stremio_main_catalog)) },
+                            modifier = LocalCatalogFilterEntry.current)
                     }
                     if (picker || genres.isNotEmpty()) item {
                         CatalogChoiceChip(filter == "Genre", { filter = "Genre" }, label = { ActionLabel(genre ?: "All genres") },
@@ -166,7 +153,9 @@ internal fun AddonExploreScreen(
                         CatalogChoiceChip(filter == "Year", { filter = "Year" }, label = { ActionLabel(year ?: "Year") })
                     }
                 }
-                if (picker && catalogOverride == null && filter == "Catalog") {
+                if (homeCatalogs != null && filter == "Catalog") {
+                    ExploreInlineChoices(homeCatalogs.entries, homeCatalogs.selected, choose = homeCatalogs.select)
+                } else if (picker && catalogOverride == null && filter == "Catalog") {
                     ExploreInlineChoices(listOf("" to appStringResource(R.string.stremio_all_catalogs)) +
                         mainOptions.map { it.streamOrigin to it.name }, main?.streamOrigin.orEmpty()) {
                         store.setMainCatalog(it.ifBlank { null })
@@ -186,7 +175,7 @@ internal fun AddonExploreScreen(
                     }
                 }
             }
-            CatalogSearchIcon(openSearch)
+            if (!LocalCatalogOnlyHome.current) CatalogSearchIcon(openSearch)
         }) { topPadding ->
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -205,13 +194,44 @@ internal fun AddonExploreScreen(
                     Text(appStringResource(R.string.app_text_no_titles_in_these_catalogs), Modifier.padding(horizontal = 16.dp))
                 }
                 if (continueWatching != null && activeCatalogs.isNotEmpty()) item(key = "continue-watching") { continueWatching() }
-                if (catalogOverride != null) {
-                    items(extraRowKeys, key = { "custom-row:$it" }, contentType = { "custom-shelf" }) { extraHomeRow(it) }
-                }
-                items(rows, key = CatalogRow::key) { row ->
+                val builtIn = rows.associateBy(::rowKey)
+                val extra = if (catalogOverride != null) extraRowKeys else emptyList()
+                val ordered = (rowOrder + extra + builtIn.keys).distinct().filter { it in builtIn || it in extra }
+                items(ordered, key = { it }) { key ->
+                    val row = builtIn[key]
+                    if (row == null) {
+                        extraHomeRow(key, refresh)
+                        return@items
+                    }
                     HomeCardRow(rowKey(row), if (catalogOverride != null) "catalog" else "stremio", "catalog:${row.addon.streamOrigin}") {
                         AddonCatalogShelf(store, artwork, row, genre, year, open, refresh) { expanded = row.key }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AddonCatalogGrid(
+    active: CatalogRow, store: AddonRepository, artwork: TmdbService, genre: String?, year: String?,
+    open: (AddonMedia) -> Unit, close: () -> Unit,
+) {
+    BackHandler { close() }
+    key(active.key) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            key(genre, year) {
+                var offset by remember { mutableIntStateOf(0) }
+                var lastPage by remember { mutableStateOf(emptySet<String>()) }
+                ExploreGrid(active.title, null, AddonMedia::key, load = {
+                    val titles = store.browse(active.addon, active.catalog, skip = offset, genre = genre, year = year)
+                    val next = titles.map(AddonMedia::key).toSet()
+                    val hasMore = active.catalog.pageable && next.isNotEmpty() && next != lastPage
+                    offset += titles.size
+                    lastPage = next
+                    ExplorePage(titles, hasMore)
+                }, close = { close() }) { title, focus ->
+                    AddonPoster(title, artwork, focus.fillMaxWidth(), catalogCard = true) { open(title) }
                 }
             }
         }
@@ -224,7 +244,7 @@ private suspend fun loadAddonShelf(store: AddonRepository, row: CatalogRow, genr
     catch (_: Exception) { null }
 
 @Composable
-private fun AddonCatalogShelf(
+internal fun AddonCatalogShelf(
     store: AddonRepository,
     artwork: TmdbService,
     row: CatalogRow,
@@ -293,6 +313,9 @@ internal fun AddonExploreDetails(
     bookmarked: Boolean = false,
     bookmark: ((MediaItem, Boolean) -> Unit)? = null,
     discoveryContent: (@Composable (AddonMedia, MediaItem, Int?) -> Unit)? = null,
+    requestCatalogPlayback: ((AddonMedia, MediaItem, MediaEpisode?, HistoryItem?) -> Unit)? = null,
+    catalogDownloadPage: ((AddonMedia, MediaItem, MediaEpisode?) -> CatalogLinkPage)? = null,
+    audioLanguage: String = "",
 ) {
     val downloaded = rememberDownloadEntries(downloads)
     val seasonDownloads = rememberSeasonDownload()
@@ -331,6 +354,10 @@ internal fun AddonExploreDetails(
         if (video != null) saveEpisodeScroll()
         val episode = video?.toMediaEpisode()
         if (episode != null) selectSeason(episode.season)
+        if (requestCatalogPlayback != null) {
+            requestCatalogPlayback(media, item, episode, null)
+            return
+        }
         requestPlayback(episode?.let { episodeMediaItem(item, it) } ?: item) {
             val firstToken = episode?.url ?: media.id
             val completed = mutableSetOf<String>()
@@ -339,7 +366,7 @@ internal fun AddonExploreDetails(
                 store.refreshSources(media, token, ep?.season, ep?.episode, expired)
             }
             val playback = resolveDirectPlayback(item, media.id, episode, downloads, preference, filter,
-                chooseSource = true, refreshSources = refresh) { token, ep ->
+                chooseSource = true, refreshSources = refresh, audioLanguage = audioLanguage) { token, ep ->
                 if (token != firstToken) store.allSources(media, token, ep?.season, ep?.episode)
                 else {
                     val run = startProviderScan { emit ->
@@ -351,22 +378,32 @@ internal fun AddonExploreDetails(
                 }
             }
             if (playback == null || playback.stream.appLocalMedia) playback
-            else if (continuous != null) playback.copy(autoLoadAdditionalSources = true, streamAdditionalSources = continuous?.let { it::updates })
-            else playback.copy(
-                streamAdditionalSources = { emit -> store.allSources(media, firstToken, episode?.season, episode?.episode,
-                    excludedOrigins = completed, onProgress = { _, _, streams -> emit(streams) }) },
-                autoLoadAdditionalSources = true,
-            )
+            else {
+                val episodic = playback.copy(streamEpisodeSources = if (episode == null) null
+                    else ({ next, emit -> store.episodeSources(media, next, emit) }))
+                if (continuous != null) episodic.copy(autoLoadAdditionalSources = true, streamAdditionalSources = continuous?.let { it::updates })
+                else episodic.copy(
+                    streamAdditionalSources = { emit -> store.allSources(media, firstToken, episode?.season, episode?.episode,
+                        excludedOrigins = completed, onProgress = { _, _, streams -> emit(streams) }) },
+                    autoLoadAdditionalSources = true,
+                )
+            }
         }
     }
 
     fun downloadVideo(episode: AddonEpisode?) {
-        val target = episode?.let { episodeMediaItem(item, it.toMediaEpisode()) } ?: item
+        val selected = episode?.toMediaEpisode()
+        val target = selected?.let { episodeMediaItem(item, it) } ?: item
         if (downloadOptions != null) return
         downloadOptions = DownloadSourceRequest(target.title) { publish ->
-            val sources = store.allSources(media, episode?.id ?: media.id, episode?.season, episode?.episode,
-                onProgress = { _, _, rows -> publish(target, orderDownloadSources(rows, preference, filter)) })
-            publish(target, orderDownloadSources(sources, preference, filter))
+            val catalogPage = catalogDownloadPage?.invoke(media, item, selected)
+            if (catalogPage != null) {
+                catalogPage.sources(selected).collect { publish(target, it) }
+            } else {
+                val sources = store.allSources(media, episode?.id ?: media.id, episode?.season, episode?.episode,
+                    onProgress = { _, _, rows -> publish(target, rows) })
+                publish(target, sources)
+            }
         }
     }
 
@@ -393,7 +430,10 @@ internal fun AddonExploreDetails(
                     val playAction: (() -> Unit)? = when {
                         resumePlayback != null -> ({
                             (resumePlayback.season ?: resumePlayback.item.playbackSeason)?.let(selectSeason)
-                            requestResume(resumePlayback)
+                            val episode = resumePlayback.resumeEpisode(item.episodes)
+                            if (requestCatalogPlayback != null && (!episodic || episode != null)) {
+                                requestCatalogPlayback(media, item, episode, resumePlayback)
+                            } else requestResume(resumePlayback)
                         })
                         movieOrLive -> ({ playVideo(null) })
                         else -> visible.firstOrNull()?.let { episode -> { playVideo(episode) } }
@@ -446,11 +486,17 @@ internal fun AddonExploreDetails(
                 if (visible.isNotEmpty()) {
                     item(key = "season-download") {
                         SeasonDownloadAction(visible.map(AddonEpisode::toMediaEpisode), downloads,
-                            Modifier.padding(horizontal = inset), seasonDownloads) { episode, publish ->
+                            Modifier.padding(horizontal = inset), seasonDownloads,
+                            enqueue = catalogDownloadPage?.let { createPage ->
+                                { episode -> downloads.enqueueCatalogSources(createPage(media, item, episode),
+                                    preference, filter, audioLanguage) }
+                            }) { episode, publish ->
                                 val target = episodeMediaItem(item, episode)
                                 val sources = store.allSources(media, episode.url, episode.season, episode.episode,
-                                    onProgress = { _, _, found -> publish(target, orderDownloadSources(found, preference, filter)) })
-                                publish(target, orderDownloadSources(sources, preference, filter))
+                                    onProgress = { _, _, found ->
+                                        publish(target, orderDownloadSources(found, preference, filter, audioLanguage))
+                                    })
+                                publish(target, orderDownloadSources(sources, preference, filter, audioLanguage))
                         }
                     }
                     item {
@@ -480,7 +526,8 @@ internal fun AddonExploreDetails(
     if (seasonPicker) SeasonPicker(groups.keys.sorted().map { TmdbSeason(it, if (it > 0) "Season $it" else appStringResource(R.string.ui_extra_special_episodes)) }, season,
         close = { seasonPicker = false }) { customSeason = it.number; selectSeason(it.number) }
     downloadOptions?.let { request ->
-        DownloadSourcePickerDialog(request, close = { downloadOptions = null }) { target, chosen ->
+        DownloadSourcePickerDialog(request, close = { downloadOptions = null },
+            quality = preference, filter = filter, audioLanguage = audioLanguage) { target, chosen ->
             downloadOptions = null
             download(target, chosen)
         }

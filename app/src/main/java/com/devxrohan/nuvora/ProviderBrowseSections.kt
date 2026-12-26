@@ -65,6 +65,8 @@ private fun ShelfViewAll(open: () -> Unit, requester: FocusRequester?) {
     } else TextButton(onClick = open) { ActionLabel(appStringResource(R.string.ui_view_all)) }
 }
 
+internal val MobileSearchPosterWidth = 138.dp
+
 @Composable
 internal fun <T> SearchResultShelf(
     title: String,

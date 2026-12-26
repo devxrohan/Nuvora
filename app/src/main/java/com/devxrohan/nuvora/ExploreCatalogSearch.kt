@@ -36,10 +36,13 @@ internal fun <T> ExploreCatalogSearch(
     scopedProvider: SearchProviderOption? = null,
     supportedTypes: Set<CatalogSearchFilter>? = null,
     scopedSearch: (suspend (String, Int, Set<String>?, List<String>) -> ExplorePage<T>)? = null,
+    compactResults: Boolean = true,
     open: (T) -> Unit,
     browse: @Composable (submitRecent: (String) -> Unit, openSearch: () -> Unit) -> Unit,
 ) {
+    val navbarSearch = LocalCatalogSearchRoute.current
     var searching by remember { mutableStateOf(false) }
+    val showSearch = navbarSearch || searching
     var filter by rememberSaveable { mutableStateOf(CatalogSearchFilter.All) }
     var filtersOpen by remember { mutableStateOf(false) }
     var selectedProviders by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -74,15 +77,16 @@ internal fun <T> ExploreCatalogSearch(
         focus.clearFocus()
     }
 
-    BackHandler(searching, onBack = ::back)
-    Column(Modifier.fillMaxSize().pageEntrance(searching).then(if (searching) Modifier.statusBarsPadding() else Modifier)) {
-        if (!searching) {
+    BackHandler(searching && !navbarSearch, onBack = ::back)
+    Column(Modifier.fillMaxSize().pageEntrance(showSearch).then(if (showSearch) Modifier.statusBarsPadding() else Modifier)) {
+        if (!showSearch) {
             Box(Modifier.weight(1f)) { browse(::submit) { searching = true } }
             return@Column
         }
 
         val recents = if (submitted == null) matchingSearchHistory(historyItems, term, 6) else emptyList()
-        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term, submitted == null,
+        val suggestions = catalogTitleSuggestions(artwork, tmdbKey, term,
+            submitted == null && (!navbarSearch || scopedProvider?.key == "tmdb"),
             allowFallback = scopedProvider == null)
         CatalogSearchBox(query, label, field, autoFocus = submitted == null, change = {
             query = it
@@ -112,7 +116,7 @@ internal fun <T> ExploreCatalogSearch(
                             filter.accepts(if (title.anilist) MediaKind.anime else MediaKind.from(title.kind), title.searchContentType ?: title.kind.takeUnless { title.anilist })
                         }
                         reply.copy(titles = matches).also { if (page == 1) cachedPage = results to it }
-                    }, close = null, firstSearchFocus = firstMatch) { item, modifier ->
+                    }, close = null, firstSearchFocus = firstMatch, compactResults = compactResults) { item, modifier ->
                     val title = titleOf(item)
                     MultimediaCard(title.title, title.poster, artwork, overlay = false, modifier.fillMaxWidth(),
                         catalogCard = true, backdrop = title.backdrop) { open(item) }

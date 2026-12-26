@@ -47,7 +47,7 @@ internal fun ExploreScreen(
     heroActions: HeroActions<TmdbTitle>,
     mode: ExploreMode = ExploreMode.movies,
     catalogName: String? = null,
-    extraCatalogRow: (@Composable (String) -> Unit)? = null,
+    extraCatalogRow: (@Composable (String, Int) -> Unit)? = null,
     additionalHomeRows: Set<String> = emptySet(),
     openTitle: (TmdbTitle) -> Unit,
 ) {
@@ -143,9 +143,10 @@ internal fun ExploreScreen(
         CatalogBrowseFrame(state, heroAtTop = true, refreshing = refreshing, refresh = { refresh++ }, actions = {
             ExploreCatalogSelector(mode, pickMode, catalogName) {
                 ExploreFilterOptions(catalog, apiKey, kind, language, filters, setLanguage,
-                    change = { next -> genre = next.genreId; year = next.year; rating = next.rating })
+                    change = { next -> genre = next.genreId; year = next.year; rating = next.rating },
+                    showCatalogChoices = mode == ExploreMode.movies)
             }
-            CatalogSearchIcon(openSearch)
+            if (!LocalCatalogOnlyHome.current) CatalogSearchIcon(openSearch)
         }) { topPadding ->
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -158,41 +159,71 @@ internal fun ExploreScreen(
                 }
                 val builtIn = categories.associateBy { "$rowPrefix${it.name}" }
                 val extra = if (mode == ExploreMode.movies && extraCatalogRow != null)
-                    additionalHomeRows + settings.extraHomeRows.filter { it.startsWith("cloud-row:") } else emptySet()
+                    additionalHomeRows
+                else emptySet()
                 val rowKeys = (settings.homeRowOrder + extra + builtIn.keys).distinct().filter { it in extra || it in builtIn }
                 items(rowKeys, key = { it }) { rowKey ->
                     val shelf = builtIn[rowKey]
                     if (shelf == null) {
-                        extraCatalogRow?.invoke(rowKey)
+                        extraCatalogRow?.invoke(rowKey, refresh)
                         return@items
                     }
                     val service = if (mode == ExploreMode.nuvio) "nuvio" else "catalog"
                     HomeCardRow(rowKey, service) {
-                        val result = rows[shelf]
-                        val titles = result?.getOrNull()?.titles.orEmpty().visibleTvCatalogTitles()
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(appTranslatedText(shelf.label), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (titles.isNotEmpty()) ShelfViewAll { expanded = shelf.name }
-                            }
-                            when {
-                                result == null -> CatalogShelfPlaceholder()
-                                result.isFailure -> TextButton(onClick = { retry++ }, Modifier.padding(horizontal = 16.dp)) {
-                                    ActionLabel(catalogErrorMessage(result.exceptionOrNull(), "Couldn't load this row.") + " Retry")
-                                }
-                                titles.isEmpty() -> Text(appStringResource(R.string.app_text_no_titles_found), Modifier.padding(horizontal = 16.dp))
-                                else -> MediaHorizontalList(titles, TmdbTitle::key) { title ->
-                                    PosterCard(title, catalog, false, catalogCard = true) { openTitle(title) }
-                                }
-                            }
-                        }
+                        TmdbHomeShelf(shelf, rows[shelf], catalog, openTitle, { retry++ }) { expanded = shelf.name }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TmdbHomeShelf(
+    shelf: ExploreShelf, result: Result<ExplorePage<TmdbTitle>>?, catalog: TmdbService,
+    openTitle: (TmdbTitle) -> Unit, retry: () -> Unit, expand: () -> Unit,
+) {
+    val titles = result?.getOrNull()?.titles.orEmpty().visibleTvCatalogTitles()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(appTranslatedText(shelf.label), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (titles.isNotEmpty()) ShelfViewAll { expand() }
+        }
+        when {
+            result == null -> CatalogShelfPlaceholder()
+            result.isFailure -> TextButton(onClick = { retry() }, Modifier.padding(horizontal = 16.dp)) {
+                ActionLabel(catalogErrorMessage(result.exceptionOrNull(), "Couldn't load this row.") + " Retry")
+            }
+            titles.isEmpty() -> Text(appStringResource(R.string.app_text_no_titles_found), Modifier.padding(horizontal = 16.dp))
+            else -> MediaHorizontalList(titles, TmdbTitle::key) { title ->
+                PosterCard(title, catalog, false, catalogCard = true) { openTitle(title) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExtraTmdbShelf(
+    shelf: ExploreShelf, catalog: TmdbService, settings: SettingsState, refresh: Int,
+    open: (TmdbTitle) -> Unit, expand: () -> Unit,
+) {
+    val apiKey = settings.tmdbKey
+    val language = settings.exploreLanguage
+    val filters = ExploreFilters()
+    var retry by remember { mutableIntStateOf(0) }
+    val result by produceState<Result<ExplorePage<TmdbTitle>>?>(null, shelf, apiKey, language, refresh, retry) {
+        if (!hasTmdbCatalog(apiKey)) return@produceState
+        value = try {
+            Result.success(shelf.load(catalog, apiKey, language, filters, 1, refresh = refresh > 0 || retry > 0))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+    if (hasTmdbCatalog(apiKey)) TmdbHomeShelf(shelf, result, catalog, open, { retry++ }, expand)
 }
 
 @Composable
@@ -254,6 +285,7 @@ internal fun <T> ExploreGrid(
     load: suspend (Int) -> ExplorePage<T>,
     close: (() -> Unit)?,
     firstSearchFocus: FocusRequester? = null,
+    compactResults: Boolean = false,
     card: @Composable (T, Modifier) -> Unit,
 ) {
     val grid = rememberLazyGridState()
@@ -318,14 +350,20 @@ internal fun <T> ExploreGrid(
                 Icon(painterResource(R.drawable.ic_action_chevron), appStringResource(R.string.app_text_close_collection))
             }
         }
+        val compactSearch = searchResults && compactResults
         val columns = when {
+            compactSearch -> GridCells.Fixed(3)
             remote -> GridCells.Adaptive(televisionBrowseMetrics().posterWidth)
             expanded -> GridCells.Fixed(3)
-            searchResults -> GridCells.Adaptive(102.dp)
+            searchResults -> GridCells.Adaptive(120.dp)
             else -> GridCells.Adaptive(128.dp)
         }
+        val gridWidth = if (compactSearch) {
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = if (remote) 520.dp else 392.dp)
+        } else Modifier
         LazyVerticalGrid(columns, state = grid,
-            modifier = Modifier.fillMaxWidth().weight(1f).then(if (remote && searchResults) Modifier.focusRestorer() else Modifier),
+            modifier = gridWidth.fillMaxWidth().weight(1f)
+                .then(if (remote && searchResults) Modifier.focusRestorer() else Modifier),
             contentPadding = PaddingValues(start = if (expanded) 8.dp else 16.dp, end = if (expanded) 8.dp else 16.dp,
                 top = 8.dp, bottom = navigationEndPadding(8.dp)),
             verticalArrangement = Arrangement.spacedBy(if (expanded) 14.dp else 12.dp),

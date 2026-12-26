@@ -297,7 +297,7 @@ internal fun ProviderPoster(
     catalogCard: Boolean = false, tmdbKey: String = "", open: () -> Unit,
 ) {
     val width = if (LocalHomeCardOrientation.current != null) catalogPosterWidth()
-        else if (usesTelevisionLayout()) televisionBrowseMetrics().posterWidth else 138.dp
+        else if (usesTelevisionLayout()) televisionBrowseMetrics().posterWidth else MobileSearchPosterWidth
     key(title.key, title.kind, title.year, tmdbKey) {
         MultimediaCard(title.name, title.poster, artwork, overlay = false, modifier = modifier.width(width), catalogCard = catalogCard,
             loadBackdrop = { listOfNotNull(catalog.cardArtwork(title).backdrop) },

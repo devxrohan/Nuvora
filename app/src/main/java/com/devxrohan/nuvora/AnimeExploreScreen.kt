@@ -50,9 +50,10 @@ internal fun AnimeExploreScreen(
         return
     }
 
-    ExploreCatalogSearch("Search anime", language, history, artwork,
+    ExploreCatalogSearch(appStringResource(R.string.catalog_search_anime), language, history, artwork,
         tmdbKey = settings.tmdbKey,
         scopedProvider = SearchProviderOption("anilist", "AniList", null),
+        compactResults = false,
         supportedTypes = setOf(CatalogSearchFilter.Anime, CatalogSearchFilter.AnimeMovies, CatalogSearchFilter.Ova), itemKey = TmdbTitle::key, titleOf = { it },
         search = { term, page -> catalog.search(term, page, language) }, open = open) { _, openSearch ->
         val state = rememberLazyListState()
@@ -100,21 +101,21 @@ internal fun AnimeExploreScreen(
                 }
                 key(filter) {
                     if (filter == "Year") YearChoices(choices, selected, choose = choose)
-                    else ExploreInlineChoices(choices, selected, choose)
+                    else ExploreInlineChoices(choices, selected, choose = choose)
                 }
             }
-            CatalogSearchIcon(openSearch)
+            if (!LocalCatalogOnlyHome.current) CatalogSearchIcon(openSearch)
         }) { topPadding ->
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(key = AnimeShelf.Trending.name) {
                     key(language, genre, year, rating) {
-                    AnimeShelfRow(AnimeShelf.Trending, catalog, artwork, loadShelf, open, heroActions, refreshedShelves[AnimeShelf.Trending]) {
+                    AnimeShelfRow(AnimeShelf.Trending, catalog, artwork, loadShelf, open, heroActions,
+                        refreshedShelves[AnimeShelf.Trending], beforeShelf = continueWatching) {
                             expanded = AnimeShelf.Trending.name
                         }
                     }
                 }
-                if (continueWatching != null) item(key = "continue-watching") { continueWatching() }
                 items(AnimeShelf.entries.filter { it != AnimeShelf.Trending && "anime:${it.name}" !in settings.hiddenHomeRows }
                     .sortedBy { settings.homeRowOrder.searchOrder("anime:${it.name}") }, key = AnimeShelf::name) { shelf ->
                     key(language, genre, year, rating) {
@@ -136,6 +137,7 @@ private fun AnimeShelfRow(
     open: (TmdbTitle) -> Unit,
     heroActions: HeroActions<TmdbTitle>,
     refreshed: Result<ExplorePage<TmdbTitle>>?,
+    beforeShelf: (@Composable () -> Unit)? = null,
     expand: () -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
@@ -161,6 +163,9 @@ private fun AnimeShelfRow(
                             heroActions.forItems { index: Int -> featured[index] })
                     }
                 }
+            }
+            if (beforeShelf != null) {
+                beforeShelf()
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {

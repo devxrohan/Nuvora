@@ -39,6 +39,7 @@ internal fun ExploreFilterOptions(
     filters: ExploreFilters,
     setLanguage: (String) -> Unit,
     change: (ExploreFilters) -> Unit,
+    showCatalogChoices: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableStateOf(FilterTab.Language.name) }
     var genreRetry by remember { mutableIntStateOf(0) }
@@ -55,11 +56,16 @@ internal fun ExploreFilterOptions(
         }
     }
 
+    val homeCatalogs = LocalHomeCatalogChoices.current.takeIf { showCatalogChoices }
     val remote = usesTelevisionLayout()
     val optionsFocus = remember { FocusRequester() }
     val activeTabFocus = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (homeCatalogs != null) {
+                CatalogChoiceChip(tab == "Catalog", { tab = "Catalog" }, label = { ActionLabel(appStringResource(R.string.catalog_home_source)) },
+                    modifier = if (remote) Modifier.focusProperties { down = optionsFocus } else Modifier)
+            }
             FilterTab.entries.forEach { option ->
                 CatalogChoiceChip(tab == option.name, { tab = option.name }, label = { ActionLabel(option.label) },
                     modifier = Modifier
@@ -68,7 +74,12 @@ internal fun ExploreFilterOptions(
                         .then(if (remote) Modifier.focusProperties { down = optionsFocus } else Modifier))
             }
         }
-        val option = FilterTab.valueOf(tab)
+        if (tab == "Catalog" && homeCatalogs != null) {
+            ExploreInlineChoices(homeCatalogs.entries, homeCatalogs.selected,
+                modifier = if (remote) Modifier.focusRequester(optionsFocus) else Modifier, choose = homeCatalogs.select)
+            return@Column
+        }
+        val option = FilterTab.entries.firstOrNull { it.name == tab } ?: FilterTab.Language
         val choices: List<Pair<String, String>> = when (option) {
             FilterTab.Language -> exploreLocales.map { code ->
                 val locale = Locale.forLanguageTag(code)
@@ -166,10 +177,12 @@ internal fun YearChoices(
 }
 
 @Composable
-internal fun ExploreInlineChoices(choices: List<Pair<String, String>>, selected: String, choose: (String) -> Unit) {
+internal fun ExploreInlineChoices(
+    choices: List<Pair<String, String>>, selected: String, modifier: Modifier = Modifier, choose: (String) -> Unit,
+) {
     val index = choices.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val state = rememberLazyListState(initialFirstVisibleItemIndex = index)
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp).focusGroup(), state = state) {
+    LazyColumn(modifier.fillMaxWidth().heightIn(max = 260.dp).focusGroup(), state = state) {
         items(choices, key = { it.first }) { (value, label) ->
             val checked = value == selected
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).tvFocusHighlight(MaterialTheme.shapes.small)
