@@ -22,6 +22,7 @@ internal suspend fun resolveDirectPlayback(
     chooseSource: Boolean = false,
     refreshSources: (suspend (String, MediaEpisode?, StreamResult) -> List<StreamResult>)? = null,
     allowOffline: Boolean = true,
+    audioLanguage: String = "",
     getSources: suspend (String, MediaEpisode?) -> List<StreamResult>,
 ): PlaybackLaunch? {
     val target = episode?.let { episodeMediaItem(item, it) } ?: item
@@ -31,8 +32,9 @@ internal suspend fun resolveDirectPlayback(
         val available = getSources(playbackToken, episode)
             .filter { if (downloadOnly) it.isDownloadCandidate() else it.canPlayInApp() }
         val ranked = orderSources(available, preference, filter)
-        if (downloadOnly) orderDownloadSources(available, preference, filter)
-        else if (chooseSource) (ranked + available).distinctBy(StreamResult::sourceChoiceKey) else ranked
+        if (downloadOnly) orderDownloadSources(available, preference, filter, audioLanguage)
+        else if (chooseSource) orderDiscoverySources(available, preference, filter, audioLanguage, audioFirst = true)
+        else ranked
     }
     val source = saved ?: candidates.firstOrNull()?.takeIf { downloadOnly || chooseSource || it.hasDeclaredPlayableFormat() || it.playbackLicense() != null }
         ?: firstPlayableLink(candidates) ?: return null
@@ -170,6 +172,7 @@ internal suspend fun resolveNuvioQuickPlay(
     val finished = mutableSetOf<Pair<NuvioManifest, NuvioScraper>>()
     var continuous: ContinuousProviderScan? = null
     val playback = resolveDirectPlayback(item, item.url, episode, downloads, preference, settings.qualityFilter, downloadOnly,
+        audioLanguage = settings.audioLanguage,
         chooseSource = !downloadOnly, allowOffline = allowOffline, refreshSources = refresh@{ _, selected, expired ->
             val (repo, scraper) = plugins.singleOrNull { (_, entry) -> entry.name == expired.providerName }
                 ?: return@refresh emptyList()
@@ -180,7 +183,7 @@ internal suspend fun resolveNuvioQuickPlay(
         if (downloadOnly) {
             val target = selected?.let { episodeMediaItem(item, it) } ?: item
             scanNuvioSources(plugins, onProgress = { progress ->
-                onDownloadSources?.invoke(target, orderDownloadSources(progress.streams, preference, settings.qualityFilter))
+                onDownloadSources?.invoke(target, orderDownloadSources(progress.streams, preference, settings.qualityFilter, settings.audioLanguage))
             }) { resolvePlugin(it, selected) }
         } else if (selected?.url != episode?.url) {
             scanNuvioSources(plugins) { resolvePlugin(it, selected) }

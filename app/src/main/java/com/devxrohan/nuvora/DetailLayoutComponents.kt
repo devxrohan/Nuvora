@@ -92,9 +92,14 @@ internal fun DetailEpisodeCard(
 }
 
 @Composable
+internal fun detailSeasonLabel(number: Int): String =
+    if (number > 0) appStringResource(R.string.ui_season_number, number)
+    else appStringResource(R.string.ui_extra_special_episodes)
+
+@Composable
 internal fun SeasonPicker(seasons: List<TmdbSeason>, selected: Int?, close: () -> Unit, pick: (TmdbSeason) -> Unit) {
     val unique = remember(seasons) { seasons.distinctBy(TmdbSeason::number) }
-    ChoiceDialog(appStringResource(R.string.ui_season), unique.map { it.number.toString() to it.name }, selected?.toString().orEmpty(), close) { id ->
+    ChoiceDialog(appStringResource(R.string.ui_season), unique.map { it.number.toString() to detailSeasonLabel(it.number) }, selected?.toString().orEmpty(), close) { id ->
         unique.firstOrNull { it.number.toString() == id }?.let(pick)
     }
 }

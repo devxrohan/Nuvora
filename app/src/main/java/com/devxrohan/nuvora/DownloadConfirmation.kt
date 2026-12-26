@@ -264,8 +264,9 @@ internal class DownloadSourceRequest(
     val resolve: suspend (publish: (MediaItem, List<StreamResult>) -> Unit) -> Unit,
 )
 
-internal fun orderDownloadSources(sources: List<StreamResult>, quality: QualityPreference, filter: QualityFilterMode) =
-    (orderSources(sources, quality, filter) + sources).distinctBy(StreamResult::sourceChoiceKey)
+internal fun orderDownloadSources(
+    sources: List<StreamResult>, quality: QualityPreference, filter: QualityFilterMode, audioLanguage: String = "",
+) = orderDiscoverySources(sources, quality, filter, audioLanguage, audioFirst = true)
 
 internal fun StreamResult.isDownloadCandidate(): Boolean = runCatching { downloadAddress(this) }.isSuccess
 
@@ -273,6 +274,9 @@ internal fun StreamResult.isDownloadCandidate(): Boolean = runCatching { downloa
 internal fun DownloadSourcePickerDialog(
     request: DownloadSourceRequest,
     close: () -> Unit,
+    quality: QualityPreference = QualityPreference.any,
+    filter: QualityFilterMode = QualityFilterMode.any,
+    audioLanguage: String = "",
     pick: (MediaItem, StreamResult) -> Unit,
 ) {
     var retry by remember(request) { mutableIntStateOf(0) }
@@ -288,7 +292,8 @@ internal fun DownloadSourcePickerDialog(
                 if (sources.isNotEmpty()) sawSources = true
                 val downloadable = sources.filter(StreamResult::isDownloadCandidate)
                 if (downloadable.isNotEmpty()) {
-                    result = item to (result?.second.orEmpty() + downloadable).distinctBy { it.url to it.headers }
+                    val combined = result?.second.orEmpty() + downloadable
+                    result = item to orderDownloadSources(combined, quality, filter, audioLanguage)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -322,7 +327,9 @@ internal fun DownloadSourcePickerDialog(
                         modifier = Modifier.heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        itemsIndexed(selected.second) { index, stream ->
+                        itemsIndexed(selected.second, key = { _, stream ->
+                            listOf(stream.linkProviderKey(), stream.url, stream.headers.toSortedMap()).joinToString("\u0000")
+                        }) { index, stream ->
                             val shape = MaterialTheme.shapes.medium
                             val focus = if (remote && index == 0) Modifier.focusRequester(firstSource) else Modifier
                             if (remote && index == 0) LaunchedEffect(firstSource) {

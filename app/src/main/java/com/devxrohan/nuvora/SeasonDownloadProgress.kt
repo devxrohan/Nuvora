@@ -83,6 +83,7 @@ internal fun SeasonDownloadAction(
     downloads: DownloadRepository,
     modifier: Modifier = Modifier,
     queue: SeasonDownloadQueue,
+    enqueue: (suspend (MediaEpisode) -> Boolean)? = null,
     resolve: suspend (MediaEpisode, (MediaItem, List<StreamResult>) -> Unit) -> Unit,
 ) {
     val targets = episodes.filter { it.url.isNotBlank() }.distinctBy { it.url }.take(50)
@@ -99,7 +100,7 @@ internal fun SeasonDownloadAction(
             DialogActionButton(onClick = {
                 confirm = false
                 queue.start(targets) { episode ->
-                    downloads.enqueueFromUpdates { publish ->
+                    enqueue?.invoke(episode) ?: downloads.enqueueFromUpdates { publish ->
                         resolve(episode, publish)
                     }
                 }

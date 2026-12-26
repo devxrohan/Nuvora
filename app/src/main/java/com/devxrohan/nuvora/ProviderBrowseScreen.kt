@@ -79,6 +79,7 @@ internal fun ProviderDetailDialog(
     selectSeason: (Int) -> Unit,
     preference: QualityPreference,
     filter: QualityFilterMode,
+    audioLanguage: String = "",
     download: (MediaItem, StreamResult) -> Unit,
     bookmarked: Boolean,
     bookmark: (MediaItem, Boolean) -> Unit,
@@ -113,7 +114,7 @@ internal fun ProviderDetailDialog(
     fun launchDownload(target: MediaItem, token: String) {
         if (downloadSourcePick != null) return
         downloadSourcePick = DownloadSourceRequest(target.title) { publish ->
-            publish(target, orderDownloadSources(catalog.sources(title, token), preference, filter))
+            publish(target, orderDownloadSources(catalog.sources(title, token), preference, filter, audioLanguage))
         }
     }
 
@@ -336,17 +337,18 @@ internal fun ProviderDetailDialog(
                     if (choices.any { it.url.isNotBlank() }) item(key = "season-download") {
                         SeasonDownloadAction(choices, downloads, Modifier.padding(horizontal = inset), seasonDownloads) { episode, publish ->
                             publish(episodeMediaItem(current, episode), orderDownloadSources(
-                                catalog.sources(title, episode.url), preference, filter))
+                                catalog.sources(title, episode.url), preference, filter, audioLanguage))
                         }
                     }
                     item(key = "episode-filters") {
                         val seasons = episodes.seasons.map { id ->
-                            val name = current.seasonNames.firstOrNull { it.number("season") == id }?.text("name")
-                            id to if (id <= 0 && (name.isNullOrBlank() || name.equals("Season $id", true))) "Specials" else (name ?: "Season $id")
+                            val display = current.seasonNames.firstOrNull { it.number("season") == id }
+                                ?.number("displaySeason") ?: id
+                            id to detailSeasonLabel(display)
                         }
                         Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ProviderEpisodeFilters(seasonName = seasons.firstOrNull { it.first == selectedSeason }?.second
-                                ?: if (selectedSeason == 0) "Specials" else "Season $selectedSeason", seasons = seasons, selectedSeason = selectedSeason,
+                                ?: detailSeasonLabel(selectedSeason), seasons = seasons, selectedSeason = selectedSeason,
                                 chooseSeason = { selectedSeason = it; selectSeason(it) }, dub = dub.takeIf { episodes.hasDubChoices(selectedSeason) },
                                 changeDub = { dub = it }, currentRange = if (pages.size < 2) null else episodeRangeLabel(page, visibleEpisodes),
                                 chooseRange = { rangePicker = true }, ascending = ascending, reverse = reverseOrder)
@@ -389,7 +391,8 @@ internal fun ProviderDetailDialog(
         rangePicker = false
     }
     downloadSourcePick?.let { request ->
-        DownloadSourcePickerDialog(request, close = { downloadSourcePick = null }) { target, chosen ->
+        DownloadSourcePickerDialog(request, close = { downloadSourcePick = null },
+            quality = preference, filter = filter, audioLanguage = audioLanguage) { target, chosen ->
             downloadSourcePick = null
             download(target, chosen)
         }
