@@ -11,12 +11,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +86,7 @@ private fun distinctLinkText(values: List<String?>): List<String> =
 @Composable
 internal fun LinkCardDetails(
     stream: StreamResult, item: MediaItem, episode: MediaEpisode?, artwork: TmdbService,
+    compactBadges: Boolean = false,
 ) {
     val metadata = stream.linkDetails
     val label = remember(stream) { playerSourceLabel(stream) }
@@ -111,7 +126,7 @@ internal fun LinkCardDetails(
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
-        StreamFormatBadges(stream, artwork)
+        StreamFormatBadges(stream, artwork, compact = compactBadges)
     }
 }
 
@@ -123,6 +138,7 @@ internal fun LinkResultCard(
     artwork: TmdbService,
     icon: String?,
     showDetails: Boolean = stream.addonOrigin != null,
+    compactBadges: Boolean = false,
     play: () -> Unit,
 ) {
     Surface(
@@ -134,9 +150,10 @@ internal fun LinkResultCard(
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ProviderBadge(stream.providerName, icon, artwork, Modifier.size(35.dp))
+            ProviderBadge(stream.providerName, icon, artwork, Modifier.size(35.dp),
+                fallbackIcon = R.drawable.ic_player_sources)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (showDetails) LinkCardDetails(stream, item, episode, artwork)
+                if (showDetails) LinkCardDetails(stream, item, episode, artwork, compactBadges)
                 else {
                     val label = playerSourceLabel(stream)
                     Text(label.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -158,6 +175,34 @@ private fun advertisedLinkAudio(stream: StreamResult): String? =
         taggedAudio.find(text)?.groupValues?.get(1) ?: audioLabel.find(text)?.value
     }
 
+internal fun StreamResult.hasPreferredDiscoveryAudio(language: String): Boolean {
+    val preferred = languageCodeOf(language) ?: return false
+    val declared = sequenceOf(advertisedLinkAudio(this), linkDetails["audioLanguage"], linkDetails["language"])
+        .filterNotNull().flatMap { it.split(audioSeparators).asSequence() }.mapNotNull(::languageCodeOfTrack)
+    return preferred in declared || languageMentionedInRelease(preferred)
+}
+
+private fun StreamResult.languageMentionedInRelease(language: String): Boolean {
+    val name = trackLanguageName(language) ?: return false
+    val marker = Regex("""(?i)(?<![\p{L}\p{N}])""" + Regex.escape(name) + """(?![\p{L}\p{N}])""")
+    return sequenceOf(source, formatHint, linkDetails["title"], linkDetails["filename"])
+        .filterNotNull().any(marker::containsMatchIn)
+}
+
+internal fun orderDiscoverySources(
+    streams: List<StreamResult>,
+    quality: QualityPreference,
+    filter: QualityFilterMode,
+    audioLanguage: String,
+    audioFirst: Boolean = false,
+): List<StreamResult> {
+    val preferred = orderLinkPageSources(streams, quality, filter, audioLanguage)
+    val all = (preferred + streams).distinctBy(StreamResult::sourceChoiceKey)
+    if (!audioFirst) return all
+    val (preferredAudio, otherAudio) = all.partition { it.hasPreferredDiscoveryAudio(audioLanguage) }
+    return preferredAudio + otherAudio
+}
+
 internal fun orderLinkPageSources(
     streams: List<StreamResult>,
     quality: QualityPreference,
@@ -174,29 +219,80 @@ internal fun orderLinkPageSources(
             declared.isEmpty() -> 1
             else -> 2
         }
-        stream to audioRank
-    }.sortedWith(compareBy<Pair<StreamResult, Int>> {
-        if (quality == QualityPreference.any || qualityBadge(it.first) == preferredQuality) 0 else 1
-    }.thenBy { it.second }).map { it.first }
+        val qualityRank = if (quality == QualityPreference.any || qualityBadge(stream) == preferredQuality) 0 else 1
+        Triple(stream, qualityRank, audioRank)
+    }.sortedWith(compareBy<Triple<StreamResult, Int, Int>> { it.second }.thenBy { it.third }).map { it.first }
+}
+
+internal data class LinkQualitySection(val key: String, val quality: String, val streams: List<StreamResult>)
+
+internal fun groupDiscoveryLinks(
+    streams: List<StreamResult>,
+    audioLanguage: String? = null,
+): List<LinkQualitySection> {
+    return streams.groupBy(::qualityBadge).map { (quality, group) ->
+        val rows = if (audioLanguage == null) group else {
+            val (preferred, other) = group.partition { it.hasPreferredDiscoveryAudio(audioLanguage) }
+            preferred + other
+        }
+        LinkQualitySection(quality, quality, rows)
+    }
+}
+
+@Composable
+internal fun <Input : Any, Output> rememberLinkPresentation(
+    identity: Any,
+    input: Input,
+    initial: Output,
+    deferWhileScrolling: LazyListState? = null,
+    transform: (Input) -> Output,
+): State<Output> {
+    val latestInput = rememberUpdatedState(input)
+    val latestTransform = rememberUpdatedState(transform)
+    val result = remember(identity) { mutableStateOf(initial) }
+    LaunchedEffect(identity, deferWhileScrolling) {
+        snapshotFlow {
+            if (deferWhileScrolling?.isScrollInProgress == true) null else latestInput.value
+        }.filterNotNull().conflate().collect { value ->
+            val build = latestTransform.value
+            val presentation = withContext(Dispatchers.Default) { build(value) }
+            if (deferWhileScrolling?.isScrollInProgress == true) {
+                snapshotFlow { deferWhileScrolling.isScrollInProgress }.first { !it }
+            }
+            result.value = presentation
+        }
+    }
+    return result
+}
+
+@Composable
+internal fun linkListEntrance(visible: Boolean): Modifier {
+    val opacity = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        if (visible && opacity.value < 1f) opacity.animateTo(1f, tween(145))
+    }
+    return Modifier.graphicsLayer { this.alpha = opacity.value }
 }
 
 internal fun LazyListScope.rankedLinkCards(
-    streams: List<StreamResult>,
+    sections: List<LinkQualitySection>,
     item: MediaItem,
     episode: MediaEpisode?,
     artwork: TmdbService,
     icon: (StreamResult) -> String?,
     play: (StreamResult) -> Unit,
 ) {
-    itemsIndexed(streams, key = { _, stream ->
-        listOf(stream.linkProviderKey(), stream.url, stream.headers.toSortedMap()).joinToString("\u0000")
-    }) { index, stream ->
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (index == 0 || streams[index - 1].linkProviderKey() != stream.linkProviderKey()) {
-                Text(stream.providerName, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+    for (section in sections) {
+        item(key = "quality-" + section.key, contentType = "quality-header") {
+            Text(section.quality, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(section.streams, key = { stream ->
+            listOf(stream.linkProviderKey(), stream.url, stream.headers.toSortedMap()).joinToString("\u0000")
+        }, contentType = { "link-card" }) { stream ->
+            LinkResultCard(stream, item, episode, artwork, icon(stream), showDetails = true, compactBadges = true) {
+                play(stream)
             }
-            LinkResultCard(stream, item, episode, artwork, icon(stream), showDetails = true) { play(stream) }
         }
     }
 }

@@ -51,10 +51,15 @@ internal fun ExtensionManagerCard(
 internal fun ProviderBadge(
     name: String, image: String?, artwork: TmdbService, modifier: Modifier = Modifier.size(34.dp),
     iconPadding: androidx.compose.ui.unit.Dp = 3.dp,
+    fallbackIcon: Int? = null,
 ) {
-    val bitmap by androidx.compose.runtime.key(image, artwork) {
+    val compact = fallbackIcon != null
+    val bitmap by androidx.compose.runtime.key(image, artwork, compact) {
         androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null) {
-            value = image?.let { artwork.artwork(it, wide = false, providerIcon = true) }
+            value = image?.let {
+                if (compact) kotlinx.coroutines.delay(130)
+                artwork.artwork(it, wide = false, providerIcon = true, compactIcon = compact)
+            }
         }
     }
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -64,6 +69,8 @@ internal fun ProviderBadge(
         ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (name.equals("Cinemeta", ignoreCase = true)) {
                 Icon(painterResource(R.drawable.ic_action_play), null, Modifier.size(21.dp))
+            } else if (fallbackIcon != null) {
+                Icon(painterResource(fallbackIcon), null, Modifier.size(21.dp))
             } else Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
         }
     }

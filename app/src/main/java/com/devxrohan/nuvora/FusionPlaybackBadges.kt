@@ -26,6 +26,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
 
@@ -49,7 +52,9 @@ private object PlaybackBadgePack {
     fun cachedImage(url: String): android.graphics.Bitmap? = images.get(url)
 
     suspend fun image(url: String, artwork: TmdbService): android.graphics.Bitmap? =
-        images.get(url) ?: artwork.artwork(url, wide = false, providerIcon = true)?.also { images.put(url, it) }
+        images.get(url) ?: artwork.artwork(url, wide = false, providerIcon = true)?.also {
+            images.put(url, it)
+        }
 
     suspend fun rules(context: Context): List<FusionBadge> = loaded ?: requests.await(manifest) {
         loaded ?: if (android.os.SystemClock.elapsedRealtime() < retryAt) emptyList() else try {
@@ -89,46 +94,36 @@ internal fun StreamFormatBadges(
     size: String? = null,
     playerHeader: Boolean = false,
     decodedHeight: Int? = null,
+    compact: Boolean = false,
 ) {
     val context = LocalContext.current.applicationContext
     val rules by produceState(emptyList<FusionBadge>(), context) {
         value = PlaybackBadgePack.rules(context)
     }
-    val badges = remember(rules, stream.source, stream.formatHint, stream.quality, decodedHeight) {
-        val height = (decodedHeight ?: stream.quality)?.takeIf { it > 0 }
-        val label = listOfNotNull(stream.source, stream.formatHint)
-            .joinToString(" ").take(1024).replace(Regex("""\s+"""), " ")
-        val resolution = height?.let { if (it >= 2160) "4K" else "${it}p" }
-        rules.filter { badge ->
-            val input = if (badge.group == "gr") resolution ?: label else label
-            val affirmative = when (badge.label) {
-                "SDR" -> Regex("""(?i)\bsdr\b""").containsMatchIn(label)
-                "TrueHD" -> Regex("""(?i)\btrue[ ._-]?hd\b""").containsMatchIn(label)
-                "WebDL" -> Regex("""(?i)\bweb[ ._-]?dl\b""").containsMatchIn(label)
-                "WebRip" -> Regex("""(?i)\bweb[ ._-]?rip\b""").containsMatchIn(label)
-                else -> true
-            }
-            affirmative && badge.match.containsMatchIn(input)
-        }.distinctBy { badge ->
-            if (badge.group in setOf("gr", "gq", "gco", "ga", "gc")) badge.group else badge.label
-        }
+    val badges by produceState(emptyList<FusionBadge>(), rules, stream, decodedHeight, compact) {
+        value = withContext(Dispatchers.Default) { matchBadges(rules, stream, decodedHeight) }
     }
+
     val fallback = if (badges.isEmpty()) remember(stream.source, stream.formatHint, stream.quality, decodedHeight) {
         playbackFormatBadges(listOfNotNull(stream.source, stream.formatHint).joinToString(" "), decodedHeight ?: stream.quality)
     } else emptyList()
     if (badges.isEmpty() && fallback.isEmpty() && size == null) return
+    val limit = if (compact) (if (size != null) 4 else 5) else Int.MAX_VALUE
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        size?.let { PlaybackBadgeLabel(it) }
-        for (label in fallback) {
-            PlaybackBadgeLabel(label)
+        size?.let { PlaybackBadgeLabel(it, transparent = compact || playerHeader) }
+        for (label in fallback.take(limit)) {
+            PlaybackBadgeLabel(label, transparent = compact || playerHeader)
         }
-        for (badge in badges) key(badge.imageUrl) {
+        for (badge in badges.take(limit)) key(badge.imageUrl) {
             val bitmap by produceState(PlaybackBadgePack.cachedImage(badge.imageUrl), badge.imageUrl, artwork) {
-                if (value == null) value = PlaybackBadgePack.image(badge.imageUrl, artwork)
+                if (value == null) {
+                    if (compact) delay(140)
+                    value = PlaybackBadgePack.image(badge.imageUrl, artwork)
+                }
             }
             val image = bitmap
             if (image == null) {
-                PlaybackBadgeLabel(badge.label)
+                PlaybackBadgeLabel(badge.label, transparent = compact || playerHeader)
             } else {
                 Box(Modifier.height(if (playerHeader) 19.dp else 23.dp)
                     .padding(horizontal = 3.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
@@ -143,11 +138,34 @@ internal fun StreamFormatBadges(
     }
 }
 
+private fun matchBadges(rules: List<FusionBadge>, stream: StreamResult, decodedHeight: Int?): List<FusionBadge> {
+    val height = (decodedHeight ?: stream.quality)?.takeIf { it > 0 }
+    val metadata = stream.linkDetails
+    val label = listOfNotNull(stream.source, stream.formatHint, metadata["title"], metadata["filename"],
+        metadata["description"], metadata["videoCodec"], metadata["audioCodec"], metadata["audio"])
+        .distinct().joinToString(" ").take(1024).replace(Regex("""\s+"""), " ")
+    val resolution = height?.let { if (it >= 2160) "4K" else "${it}p" }
+    return rules.filter { badge ->
+        val input = if (badge.group == "gr") resolution ?: label else label
+        val affirmative = when (badge.label) {
+            "SDR" -> Regex("""(?i)\bsdr\b""").containsMatchIn(label)
+            "TrueHD" -> Regex("""(?i)\btrue[ ._-]?hd\b""").containsMatchIn(label)
+            "WebDL" -> Regex("""(?i)\bweb[ ._-]?dl\b""").containsMatchIn(label)
+            "WebRip" -> Regex("""(?i)\bweb[ ._-]?rip\b""").containsMatchIn(label)
+            else -> true
+        }
+        affirmative && badge.match.containsMatchIn(input)
+    }.distinctBy { badge ->
+        if (badge.group in setOf("gr", "gq", "gco", "ga", "gc")) badge.group else badge.label
+    }
+}
+
 @Composable
-private fun PlaybackBadgeLabel(label: String) {
+private fun PlaybackBadgeLabel(label: String, transparent: Boolean = false) {
     Text(
         label,
-        Modifier.background(Color.Black.copy(alpha = .78f), RoundedCornerShape(4.dp))
+        Modifier.then(if (transparent) Modifier else
+            Modifier.background(Color.Black.copy(alpha = .78f), RoundedCornerShape(4.dp)))
             .padding(horizontal = 5.dp, vertical = 2.dp),
         color = Color.White,
         style = MaterialTheme.typography.labelSmall,

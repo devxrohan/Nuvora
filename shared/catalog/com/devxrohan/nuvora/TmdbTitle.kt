@@ -17,6 +17,7 @@ internal data class TmdbTitle(
     val searchContentType: String? = null,
     val rating: Double? = null,
     val quality: String? = null,
+    val originalTitle: String? = null,
 ) {
     val key get() = if (anilist) "anilist:$id" else "$kind:$id"
     val playbackTmdbId get() = if (anilist) mappedTmdbId else id
@@ -33,5 +34,7 @@ internal fun parseTmdbTitle(json: JSONObject, kind: String): TmdbTitle? {
         json.optString("overview"), searchContentType = json.optJSONArray("genre_ids")?.let { ids ->
             if ((0 until ids.length()).any { ids.optInt(it) == 99 }) "documentary" else null
         }, rating = json.optDouble("vote_average").takeIf { it > 0.0 },
-        quality = json.text("quality") ?: json.text("videoQuality") ?: json.text("resolution"))
+        quality = json.text("quality") ?: json.text("videoQuality") ?: json.text("resolution"),
+        originalTitle = json.optString(if (kind == "movie") "original_title" else "original_name")
+            .takeIf { it.isNotBlank() && !it.equals(title, ignoreCase = true) })
 }

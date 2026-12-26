@@ -148,6 +148,7 @@ internal class TmdbService(
     private val images = object : LruCache<ArtworkKey, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: ArtworkKey, value: Bitmap) = value.allocationByteCount
     }
+    private val missingIcons = LruCache<ArtworkKey, Long>(120)
     private val imageCacheLock = Any()
     private var imageCacheGeneration = 0
 
@@ -727,6 +728,7 @@ internal class TmdbService(
     fun clearArtworkCache() = synchronized(imageCacheLock) {
         imageCacheGeneration++
         images.evictAll()
+        missingIcons.evictAll()
         runCatching { diskArtwork.evictAll() }
     }
 
@@ -751,6 +753,7 @@ internal class TmdbService(
         path: String, wide: Boolean, hero: Boolean = false, profile: Boolean = false,
         target: ArtworkTarget? = null, providerIcon: Boolean = false,
         headers: Map<String, String> = emptyMap(),
+        compactIcon: Boolean = false,
     ): Bitmap? {
         val size = when {
             profile -> if (television) "h632" else "w185"
@@ -761,6 +764,7 @@ internal class TmdbService(
         val resolved = if (providerIcon) path.replace("%size%", "160").replace("%25size%25", "160", ignoreCase = true) else path
         val url = artworkUrl(resolved, size) ?: return null
         val maxDimension = when {
+            providerIcon && compactIcon -> 48
             providerIcon -> 160
             hero && television -> 1920
             wide -> 1280
@@ -778,6 +782,9 @@ internal class TmdbService(
         return imageRequests.await(cacheKey) {
             imageSlots.withPermit {
                 images.get(cacheKey)?.let { return@withPermit it }
+                if (providerIcon && (missingIcons.get(cacheKey) ?: 0L) > android.os.SystemClock.elapsedRealtime()) {
+                    return@withPermit null
+                }
                 val generation = synchronized(imageCacheLock) { imageCacheGeneration }
                 try {
                     val builder = Request.Builder().url(url).headers(requestHeaders)
@@ -788,13 +795,16 @@ internal class TmdbService(
                         val cacheOnly = okhttp3.CacheControl.Builder().onlyIfCached().maxStale(2, TimeUnit.DAYS).build()
                         readBitmap(request.newBuilder().cacheControl(cacheOnly).build(), target, maxDimension)
                     } else null
-                    (cached ?: readBitmap(request, target, maxDimension,
-                        if (hasHeaders) headerArtworkClient else artworkClient))?.also { bitmap ->
-                        synchronized(imageCacheLock) {
-                            if (generation == imageCacheGeneration) images.put(cacheKey, bitmap)
+                    cached ?: readBitmap(request, target, maxDimension,
+                        if (hasHeaders) headerArtworkClient else artworkClient)
+                } catch (_: IOException) { null }.also { bitmap ->
+                    synchronized(imageCacheLock) {
+                        if (generation == imageCacheGeneration) {
+                            if (bitmap != null) images.put(cacheKey, bitmap)
+                            else if (providerIcon) missingIcons.put(cacheKey, android.os.SystemClock.elapsedRealtime() + 120_000L)
                         }
                     }
-                } catch (_: IOException) { null }
+                }
             }
         }
     }
@@ -805,7 +815,7 @@ internal class TmdbService(
             if (!response.isSuccessful) null
             else {
                 val input = response.body.source()
-                val limit = if (maxDimension == 160) 2L * 1024 * 1024 else 5L * 1024 * 1024
+                val limit = if (maxDimension <= 160) 2L * 1024 * 1024 else 5L * 1024 * 1024
                 if (input.request(limit + 1)) return@read null
                 val bytes = input.readByteArray()
                 val mime = response.body.contentType()?.toString()
