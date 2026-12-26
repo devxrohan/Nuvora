@@ -65,8 +65,8 @@ android {
         applicationId = "com.devxrohan.nuvora"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
         buildConfigField("boolean", "PLAYER_DEBUG_COLORS", debugColors.get().toString())
         buildConfigField("boolean", "UPDATE_PREVIEW", "false")
         buildConfigField("boolean", "UPDATE_INSTALL_ENABLED", "true")
