@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">כל המקורות</string>
+    <string name="player_playback_speed">מהירות הניגון</string>
+    <string name="settings_catalog_only_home">קטלוג בלבד במסך הבית</string>
+    <string name="settings_catalog_only_home_description">רק הקטלוג שנבחר יוצג. המקורות המותקנים יישארו זמינים לניגון.</string>
+    <string name="settings_hide_find_in">הסתרת לוחות החיפוש במקורות</string>
+    <string name="settings_hide_find_in_description">לחיצה על נגן או בחירת פרק פותחת את דף הקישורים.</string>
+    <string name="catalog_search_addons">חיפוש בתוספים</string>
+    <string name="catalog_search_named">חיפוש ב־%1$s</string>
+    <string name="catalog_search_anime">חיפוש אנימה</string>
+</resources>

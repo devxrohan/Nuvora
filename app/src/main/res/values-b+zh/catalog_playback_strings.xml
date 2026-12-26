@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">所有来源</string>
+    <string name="player_playback_speed">播放速度</string>
+    <string name="settings_catalog_only_home">首页仅显示目录</string>
+    <string name="settings_catalog_only_home_description">只显示所选目录。播放时仍可使用已安装的来源。</string>
+    <string name="settings_hide_find_in">隐藏来源搜索面板</string>
+    <string name="settings_hide_find_in_description">点按播放按钮或选择剧集即可打开链接页面。</string>
+    <string name="catalog_search_addons">在扩展中搜索</string>
+    <string name="catalog_search_named">在 %1$s 中搜索</string>
+    <string name="catalog_search_anime">搜索动漫</string>
+</resources>

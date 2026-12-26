@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">تمام ذرائع</string>
+    <string name="player_playback_speed">پلے بیک کی رفتار</string>
+    <string name="settings_catalog_only_home">ہوم پر صرف کیٹلاگ</string>
+    <string name="settings_catalog_only_home_description">صرف منتخب کیٹلاگ دکھایا جائے گا۔ انسٹال شدہ ذرائع سے ویڈیو چلائی جا سکتی ہے۔</string>
+    <string name="settings_hide_find_in">ذرائع میں تلاش کے پینل چھپائیں</string>
+    <string name="settings_hide_find_in_description">چلائیں کا بٹن دبانے یا کوئی قسط منتخب کرنے سے لنکس کا صفحہ کھلے گا۔</string>
+    <string name="catalog_search_addons">ایڈ آنز میں تلاش کریں</string>
+    <string name="catalog_search_named">%1$s میں تلاش کریں</string>
+    <string name="catalog_search_anime">اینیمی تلاش کریں</string>
+</resources>

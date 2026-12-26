@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Všechny zdroje</string>
+    <string name="player_playback_speed">Rychlost přehrávání</string>
+    <string name="settings_catalog_only_home">Na úvodní stránce jen katalog</string>
+    <string name="settings_catalog_only_home_description">Zobrazí se pouze vybraný katalog. Nainstalované zdroje zůstávají dostupné pro přehrávání.</string>
+    <string name="settings_hide_find_in">Skrýt panely hledání ve zdrojích</string>
+    <string name="settings_hide_find_in_description">Tlačítko Přehrát i výběr epizody otevřou stránku s odkazy.</string>
+    <string name="catalog_search_addons">Hledat v doplňcích</string>
+    <string name="catalog_search_named">Hledat v %1$s</string>
+    <string name="catalog_search_anime">Hledat anime</string>
+</resources>

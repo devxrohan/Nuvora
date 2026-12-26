@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Сите извори</string>
+    <string name="player_playback_speed">Брзина на репродукција</string>
+    <string name="settings_catalog_only_home">Само каталог на почетниот екран</string>
+    <string name="settings_catalog_only_home_description">Се прикажува само избраниот каталог. Инсталираните извори остануваат достапни за репродукција.</string>
+    <string name="settings_hide_find_in">Сокриј ги панелите за пребарување извори</string>
+    <string name="settings_hide_find_in_description">Копчето Пушти и изборот на епизода ја отвораат страницата со врски.</string>
+    <string name="catalog_search_addons">Пребарај во додатоците</string>
+    <string name="catalog_search_named">Пребарај во %1$s</string>
+    <string name="catalog_search_anime">Пребарај аниме</string>
+</resources>

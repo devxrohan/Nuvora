@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Svi izvori</string>
+    <string name="player_playback_speed">Brzina reprodukcije</string>
+    <string name="settings_catalog_only_home">Samo katalog na početnoj</string>
+    <string name="settings_catalog_only_home_description">Prikazuje se samo odabrani katalog. Instalirani izvori ostaju dostupni za reprodukciju.</string>
+    <string name="settings_hide_find_in">Sakrij panele za pretraživanje izvora</string>
+    <string name="settings_hide_find_in_description">Gumb Reproduciraj i odabir epizode otvaraju stranicu s poveznicama.</string>
+    <string name="catalog_search_addons">Pretraži dodatke</string>
+    <string name="catalog_search_named">Pretraži %1$s</string>
+    <string name="catalog_search_anime">Traži anime</string>
+</resources>

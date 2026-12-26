@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">அனைத்து மூலங்களும்</string>
+    <string name="player_playback_speed">இயக்க வேகம்</string>
+    <string name="settings_catalog_only_home">முகப்பில் பட்டியல் மட்டும்</string>
+    <string name="settings_catalog_only_home_description">தேர்ந்தெடுத்த பட்டியல் மட்டும் காட்டப்படும். நிறுவிய மூலங்களிலிருந்து வீடியோவை இயக்கலாம்.</string>
+    <string name="settings_hide_find_in">மூலங்களில் தேடும் பலகைகளை மறை</string>
+    <string name="settings_hide_find_in_description">இயக்கு பொத்தானையோ அத்தியாயத்தையோ தேர்ந்தெடுத்தால் இணைப்புப் பக்கம் திறக்கும்.</string>
+    <string name="catalog_search_addons">துணை நிரல்களில் தேடு</string>
+    <string name="catalog_search_named">%1$s-இல் தேடு</string>
+    <string name="catalog_search_anime">அனிமே தேடு</string>
+</resources>

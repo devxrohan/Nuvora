@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">ಎಲ್ಲ ಮೂಲಗಳು</string>
+    <string name="player_playback_speed">ಪ್ಲೇಬ್ಯಾಕ್ ವೇಗ</string>
+    <string name="settings_catalog_only_home">ಮುಖಪುಟದಲ್ಲಿ ಕ್ಯಾಟಲಾಗ್ ಮಾತ್ರ</string>
+    <string name="settings_catalog_only_home_description">ಆಯ್ದ ಕ್ಯಾಟಲಾಗ್ ಮಾತ್ರ ಕಾಣುತ್ತದೆ. ಸ್ಥಾಪಿಸಿದ ಮೂಲಗಳಿಂದ ವೀಡಿಯೊ ಪ್ಲೇ ಮಾಡಬಹುದು.</string>
+    <string name="settings_hide_find_in">ಮೂಲಗಳಲ್ಲಿ ಹುಡುಕುವ ಫಲಕಗಳನ್ನು ಮರೆಮಾಡಿ</string>
+    <string name="settings_hide_find_in_description">ಪ್ಲೇ ಬಟನ್ ಒತ್ತಿದಾಗ ಅಥವಾ ಸಂಚಿಕೆ ಆಯ್ದಾಗ ಲಿಂಕ್‌ಗಳ ಪುಟ ತೆರೆದುಕೊಳ್ಳುತ್ತದೆ.</string>
+    <string name="catalog_search_addons">ಆಡ್-ಆನ್‌ಗಳಲ್ಲಿ ಹುಡುಕಿ</string>
+    <string name="catalog_search_named">%1$s ನಲ್ಲಿ ಹುಡುಕಿ</string>
+    <string name="catalog_search_anime">ಅನಿಮೆ ಹುಡುಕಿ</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Wszystkie źródła</string>
+    <string name="player_playback_speed">Szybkość odtwarzania</string>
+    <string name="settings_catalog_only_home">Tylko katalog na ekranie głównym</string>
+    <string name="settings_catalog_only_home_description">Wyświetla tylko wybrany katalog. Zainstalowane źródła pozostają dostępne podczas odtwarzania.</string>
+    <string name="settings_hide_find_in">Ukryj panele wyszukiwania w źródłach</string>
+    <string name="settings_hide_find_in_description">Przycisk Odtwórz i wybór odcinka otwierają stronę z linkami.</string>
+    <string name="catalog_search_addons">Szukaj w dodatkach</string>
+    <string name="catalog_search_named">Szukaj w %1$s</string>
+    <string name="catalog_search_anime">Szukaj anime</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Όλες οι πηγές</string>
+    <string name="player_playback_speed">Ταχύτητα αναπαραγωγής</string>
+    <string name="settings_catalog_only_home">Μόνο ο κατάλογος στην αρχική</string>
+    <string name="settings_catalog_only_home_description">Εμφανίζεται μόνο ο επιλεγμένος κατάλογος. Οι εγκατεστημένες πηγές παραμένουν διαθέσιμες για αναπαραγωγή.</string>
+    <string name="settings_hide_find_in">Απόκρυψη των πλαισίων αναζήτησης σε πηγές</string>
+    <string name="settings_hide_find_in_description">Το κουμπί αναπαραγωγής και η επιλογή επεισοδίου ανοίγουν τη σελίδα συνδέσμων.</string>
+    <string name="catalog_search_addons">Αναζήτηση στα πρόσθετα</string>
+    <string name="catalog_search_named">Αναζήτηση στο %1$s</string>
+    <string name="catalog_search_anime">Αναζήτηση anime</string>
+</resources>

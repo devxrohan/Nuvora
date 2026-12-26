@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Alla källor</string>
+    <string name="player_playback_speed">Uppspelningshastighet</string>
+    <string name="settings_catalog_only_home">Bara katalogen på startsidan</string>
+    <string name="settings_catalog_only_home_description">Endast den valda katalogen visas. Installerade källor finns kvar för uppspelning.</string>
+    <string name="settings_hide_find_in">Dölj panelerna för sökning i källor</string>
+    <string name="settings_hide_find_in_description">Uppspelningsknappen och avsnittsvalet öppnar länksidan.</string>
+    <string name="catalog_search_addons">Sök i tillägg</string>
+    <string name="catalog_search_named">Sök i %1$s</string>
+    <string name="catalog_search_anime">Sök efter anime</string>
+</resources>

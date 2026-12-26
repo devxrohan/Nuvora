@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">모든 소스</string>
+    <string name="player_playback_speed">재생 속도</string>
+    <string name="settings_catalog_only_home">홈에 카탈로그만 표시</string>
+    <string name="settings_catalog_only_home_description">선택한 카탈로그만 표시합니다. 설치된 소스는 재생할 때 사용할 수 있습니다.</string>
+    <string name="settings_hide_find_in">소스 검색 패널 숨기기</string>
+    <string name="settings_hide_find_in_description">재생 버튼이나 에피소드를 선택하면 링크 페이지가 열립니다.</string>
+    <string name="catalog_search_addons">애드온에서 검색</string>
+    <string name="catalog_search_named">%1$s에서 검색</string>
+    <string name="catalog_search_anime">애니메이션 검색</string>
+</resources>

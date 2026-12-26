@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">બધા સ્રોતો</string>
+    <string name="player_playback_speed">પ્લેબૅકની ગતિ</string>
+    <string name="settings_catalog_only_home">હોમ પર માત્ર કૅટલૉગ</string>
+    <string name="settings_catalog_only_home_description">માત્ર પસંદ કરેલો કૅટલૉગ દેખાશે. ઇન્સ્ટૉલ કરેલા સ્રોતોમાંથી વિડિયો ચલાવી શકાશે.</string>
+    <string name="settings_hide_find_in">સ્રોતોમાં શોધવાની પૅનલ છુપાવો</string>
+    <string name="settings_hide_find_in_description">ચલાવો બટન અથવા એપિસોડ પસંદ કરવાથી લિંક્સનું પેજ ખૂલશે.</string>
+    <string name="catalog_search_addons">ઍડ-ઑનમાં શોધો</string>
+    <string name="catalog_search_named">%1$s માં શોધો</string>
+    <string name="catalog_search_anime">ઍનિમે શોધો</string>
+</resources>

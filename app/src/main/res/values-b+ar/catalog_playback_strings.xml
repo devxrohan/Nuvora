@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">كل المصادر</string>
+    <string name="player_playback_speed">سرعة التشغيل</string>
+    <string name="settings_catalog_only_home">الكتالوج فقط على الرئيسية</string>
+    <string name="settings_catalog_only_home_description">تُعرض المجموعة المحددة فقط. تبقى المصادر المثبّتة متاحة للتشغيل.</string>
+    <string name="settings_hide_find_in">إخفاء لوحات البحث في المصادر</string>
+    <string name="settings_hide_find_in_description">تظل صفحة الروابط متاحة من زر التشغيل أو عند اختيار حلقة.</string>
+    <string name="catalog_search_addons">البحث في الإضافات</string>
+    <string name="catalog_search_named">البحث في %1$s</string>
+    <string name="catalog_search_anime">البحث في الأنمي</string>
+</resources>

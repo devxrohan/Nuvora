@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Tutte le fonti</string>
+    <string name="player_playback_speed">Velocità di riproduzione</string>
+    <string name="settings_catalog_only_home">Solo il catalogo nella Home</string>
+    <string name="settings_catalog_only_home_description">Mostra solo il catalogo selezionato. Le fonti installate restano disponibili per la riproduzione.</string>
+    <string name="settings_hide_find_in">Nascondi i pannelli di ricerca nelle fonti</string>
+    <string name="settings_hide_find_in_description">Il pulsante Riproduci e la selezione di un episodio aprono la pagina dei link.</string>
+    <string name="catalog_search_addons">Cerca nei componenti aggiuntivi</string>
+    <string name="catalog_search_named">Cerca in %1$s</string>
+    <string name="catalog_search_anime">Cerca anime</string>
+</resources>

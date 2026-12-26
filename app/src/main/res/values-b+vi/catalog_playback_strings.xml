@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Tất cả nguồn</string>
+    <string name="player_playback_speed">Tốc độ phát</string>
+    <string name="settings_catalog_only_home">Chỉ hiện danh mục trên Trang chủ</string>
+    <string name="settings_catalog_only_home_description">Chỉ hiển thị danh mục đã chọn. Các nguồn đã cài vẫn dùng được khi phát nội dung.</string>
+    <string name="settings_hide_find_in">Ẩn các bảng tìm trong nguồn</string>
+    <string name="settings_hide_find_in_description">Nút Phát và thao tác chọn tập đều mở trang liên kết.</string>
+    <string name="catalog_search_addons">Tìm trong tiện ích bổ sung</string>
+    <string name="catalog_search_named">Tìm trong %1$s</string>
+    <string name="catalog_search_anime">Tìm anime</string>
+</resources>

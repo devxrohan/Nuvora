@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Alle Quellen</string>
+    <string name="player_playback_speed">Wiedergabegeschwindigkeit</string>
+    <string name="settings_catalog_only_home">Nur Katalog auf der Startseite</string>
+    <string name="settings_catalog_only_home_description">Zeigt nur den ausgewählten Katalog an. Installierte Quellen bleiben für die Wiedergabe verfügbar.</string>
+    <string name="settings_hide_find_in">Suchbereiche für Quellen ausblenden</string>
+    <string name="settings_hide_find_in_description">Über „Abspielen“ oder die Episodenauswahl öffnet sich die Linkseite.</string>
+    <string name="catalog_search_addons">In Add-ons suchen</string>
+    <string name="catalog_search_named">In %1$s suchen</string>
+    <string name="catalog_search_anime">Anime suchen</string>
+</resources>

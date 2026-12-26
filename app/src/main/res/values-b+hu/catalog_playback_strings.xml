@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Minden forrás</string>
+    <string name="player_playback_speed">Lejátszási sebesség</string>
+    <string name="settings_catalog_only_home">Csak katalógus a kezdőlapon</string>
+    <string name="settings_catalog_only_home_description">Csak a kiválasztott katalógus jelenik meg. A telepített források továbbra is elérhetők lejátszáskor.</string>
+    <string name="settings_hide_find_in">Forráskereső panelek elrejtése</string>
+    <string name="settings_hide_find_in_description">A Lejátszás gomb vagy az epizód kiválasztása megnyitja a hivatkozások oldalát.</string>
+    <string name="catalog_search_addons">Keresés a bővítményekben</string>
+    <string name="catalog_search_named">Keresés itt: %1$s</string>
+    <string name="catalog_search_anime">Anime keresése</string>
+</resources>

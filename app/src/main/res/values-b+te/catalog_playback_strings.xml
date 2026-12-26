@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">అన్ని మూలాలు</string>
+    <string name="player_playback_speed">ప్లేబ్యాక్ వేగం</string>
+    <string name="settings_catalog_only_home">హోమ్‌లో కేటలాగ్ మాత్రమే</string>
+    <string name="settings_catalog_only_home_description">ఎంచుకున్న కేటలాగ్ మాత్రమే కనిపిస్తుంది. ఇన్‌స్టాల్ చేసిన మూలాల నుంచి వీడియోలను ప్లే చేయవచ్చు.</string>
+    <string name="settings_hide_find_in">మూలాల్లో వెతికే ప్యానెల్‌లను దాచు</string>
+    <string name="settings_hide_find_in_description">ప్లే బటన్ నొక్కినా లేదా ఎపిసోడ్ ఎంచుకున్నా లింకుల పేజీ తెరుచుకుంటుంది.</string>
+    <string name="catalog_search_addons">యాడ్-ఆన్‌లలో వెతుకు</string>
+    <string name="catalog_search_named">%1$sలో వెతుకు</string>
+    <string name="catalog_search_anime">అనిమే వెతుకు</string>
+</resources>

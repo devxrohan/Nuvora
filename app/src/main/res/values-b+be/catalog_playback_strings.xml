@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Усе крыніцы</string>
+    <string name="player_playback_speed">Хуткасць прайгравання</string>
+    <string name="settings_catalog_only_home">Толькі каталог на галоўнай</string>
+    <string name="settings_catalog_only_home_description">Паказваецца толькі выбраны каталог. Усталяваныя крыніцы даступныя для прайгравання.</string>
+    <string name="settings_hide_find_in">Схаваць панэлі пошуку ў крыніцах</string>
+    <string name="settings_hide_find_in_description">Кнопка прайгравання і выбар серыі адкрываюць старонку спасылак.</string>
+    <string name="catalog_search_addons">Пошук у дапаўненнях</string>
+    <string name="catalog_search_named">Пошук у %1$s</string>
+    <string name="catalog_search_anime">Пошук анімэ</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">എല്ലാ ഉറവിടങ്ങളും</string>
+    <string name="player_playback_speed">പ്ലേബാക്ക് വേഗം</string>
+    <string name="settings_catalog_only_home">ഹോമിൽ കാറ്റലോഗ് മാത്രം</string>
+    <string name="settings_catalog_only_home_description">തിരഞ്ഞെടുത്ത കാറ്റലോഗ് മാത്രം കാണിക്കും. ഇൻസ്റ്റാൾ ചെയ്ത ഉറവിടങ്ങളിൽ നിന്ന് വീഡിയോ പ്ലേ ചെയ്യാം.</string>
+    <string name="settings_hide_find_in">ഉറവിട തിരയൽ പാനലുകൾ മറയ്ക്കുക</string>
+    <string name="settings_hide_find_in_description">പ്ലേ ബട്ടൺ അമർത്തിയാലോ എപ്പിസോഡ് തിരഞ്ഞെടുത്താലോ ലിങ്കുകളുടെ പേജ് തുറക്കും.</string>
+    <string name="catalog_search_addons">ആഡ്-ഓണുകളിൽ തിരയുക</string>
+    <string name="catalog_search_named">%1$s-ൽ തിരയുക</string>
+    <string name="catalog_search_anime">ആനിമെ തിരയുക</string>
+</resources>

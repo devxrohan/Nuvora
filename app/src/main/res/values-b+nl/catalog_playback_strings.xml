@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Alle bronnen</string>
+    <string name="player_playback_speed">Afspeelsnelheid</string>
+    <string name="settings_catalog_only_home">Alleen catalogus op Start</string>
+    <string name="settings_catalog_only_home_description">Toont alleen de geselecteerde catalogus. Geïnstalleerde bronnen blijven beschikbaar voor het afspelen.</string>
+    <string name="settings_hide_find_in">Zoekpanelen voor bronnen verbergen</string>
+    <string name="settings_hide_find_in_description">De afspeelknop en het kiezen van een aflevering openen de linkpagina.</string>
+    <string name="catalog_search_addons">Zoeken in add-ons</string>
+    <string name="catalog_search_named">Zoeken in %1$s</string>
+    <string name="catalog_search_anime">Anime zoeken</string>
+</resources>

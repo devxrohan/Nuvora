@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">সব উৎস</string>
+    <string name="player_playback_speed">প্লেব্যাকের গতি</string>
+    <string name="settings_catalog_only_home">হোমে শুধু ক্যাটালগ</string>
+    <string name="settings_catalog_only_home_description">শুধু নির্বাচিত ক্যাটালগ দেখায়। ইনস্টল করা উৎস থেকে চালানো যাবে।</string>
+    <string name="settings_hide_find_in">উৎসে খোঁজার প্যানেল লুকান</string>
+    <string name="settings_hide_find_in_description">চালান বোতাম বা কোনো পর্ব বেছে নিলে লিংকের পাতা খুলবে।</string>
+    <string name="catalog_search_addons">অ্যাড-অনে খুঁজুন</string>
+    <string name="catalog_search_named">%1$s-এ খুঁজুন</string>
+    <string name="catalog_search_anime">অ্যানিমে খুঁজুন</string>
+</resources>

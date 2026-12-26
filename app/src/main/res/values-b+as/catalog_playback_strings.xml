@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">সকলো উৎস</string>
+    <string name="player_playback_speed">প্লেবেকৰ গতি</string>
+    <string name="settings_catalog_only_home">মুখ্য পৃষ্ঠাত কেৱল কেটেলগ</string>
+    <string name="settings_catalog_only_home_description">কেৱল নিৰ্বাচিত কেটেলগ দেখুৱায়। ইনষ্টল কৰা উৎসৰ পৰা চলাব পাৰি।</string>
+    <string name="settings_hide_find_in">উৎসত বিচৰা পেনেল লুকুৱাওক</string>
+    <string name="settings_hide_find_in_description">চলাওক বুটাম বা খণ্ড বাছিলে লিংকৰ পৃষ্ঠা খোল খায়।</string>
+    <string name="catalog_search_addons">এড-অনসমূহত বিচাৰক</string>
+    <string name="catalog_search_named">%1$s-ত বিচাৰক</string>
+    <string name="catalog_search_anime">এনিমে বিচাৰক</string>
+</resources>

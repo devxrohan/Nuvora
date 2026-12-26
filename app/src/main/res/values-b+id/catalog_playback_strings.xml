@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Semua sumber</string>
+    <string name="player_playback_speed">Kecepatan pemutaran</string>
+    <string name="settings_catalog_only_home">Hanya katalog di Beranda</string>
+    <string name="settings_catalog_only_home_description">Hanya katalog terpilih yang ditampilkan. Sumber yang terpasang tetap tersedia untuk pemutaran.</string>
+    <string name="settings_hide_find_in">Sembunyikan panel pencarian sumber</string>
+    <string name="settings_hide_find_in_description">Tombol Putar dan pilihan episode membuka halaman tautan.</string>
+    <string name="catalog_search_addons">Cari di pengaya</string>
+    <string name="catalog_search_named">Cari di %1$s</string>
+    <string name="catalog_search_anime">Cari anime</string>
+</resources>

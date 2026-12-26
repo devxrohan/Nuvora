@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">所有來源</string>
+    <string name="player_playback_speed">播放速度</string>
+    <string name="settings_catalog_only_home">首頁僅顯示目錄</string>
+    <string name="settings_catalog_only_home_description">只顯示所選目錄。播放時仍可使用已安裝的來源。</string>
+    <string name="settings_hide_find_in">隱藏來源搜尋面板</string>
+    <string name="settings_hide_find_in_description">點選播放按鈕或選擇集數即可開啟連結頁面。</string>
+    <string name="catalog_search_addons">在擴充功能中搜尋</string>
+    <string name="catalog_search_named">在 %1$s 中搜尋</string>
+    <string name="catalog_search_anime">搜尋動畫</string>
+</resources>

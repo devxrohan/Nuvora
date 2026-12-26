@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Все источники</string>
+    <string name="player_playback_speed">Скорость воспроизведения</string>
+    <string name="settings_catalog_only_home">Только каталог на главной</string>
+    <string name="settings_catalog_only_home_description">Отображается только выбранный каталог. Установленные источники доступны для воспроизведения.</string>
+    <string name="settings_hide_find_in">Скрыть панели поиска по источникам</string>
+    <string name="settings_hide_find_in_description">Кнопка воспроизведения и выбор серии открывают страницу со ссылками.</string>
+    <string name="catalog_search_addons">Поиск в дополнениях</string>
+    <string name="catalog_search_named">Поиск в %1$s</string>
+    <string name="catalog_search_anime">Поиск аниме</string>
+</resources>

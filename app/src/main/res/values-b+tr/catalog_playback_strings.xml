@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_discovery_all_sources">Tüm kaynaklar</string>
+    <string name="player_playback_speed">Oynatma hızı</string>
+    <string name="settings_catalog_only_home">Ana ekranda yalnızca katalog</string>
+    <string name="settings_catalog_only_home_description">Yalnızca seçili katalog gösterilir. Yüklü kaynaklar oynatma için kullanılabilir.</string>
+    <string name="settings_hide_find_in">Kaynak arama panellerini gizle</string>
+    <string name="settings_hide_find_in_description">Oynat düğmesi ve bölüm seçimi bağlantı sayfasını açar.</string>
+    <string name="catalog_search_addons">Eklentilerde ara</string>
+    <string name="catalog_search_named">%1$s içinde ara</string>
+    <string name="catalog_search_anime">Anime ara</string>
+</resources>
