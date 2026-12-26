@@ -9,6 +9,10 @@ on:
         description: Tag matching the app version, such as v1.0.3
         required: true
         type: string
+      draft:
+        description: Leave the release unpublished for manual review
+        default: true
+        type: boolean
       universal:
         description: Also build a larger APK for every architecture
         default: true
@@ -128,6 +132,7 @@ jobs:
           done
           (cd dist && sha256sum -- *.apk > SHA256SUMS.txt)
       - name: Prepare English release notes
+        if: ${{ !inputs.draft }}
         env:
           RELEASE_TAG: ${{ inputs.tag || 'v1.0.3' }}
         run: |
@@ -159,8 +164,9 @@ jobs:
           if [[ -n "$previous" ]]; then range="$previous..HEAD"; fi
           changes="$(git log --format='- %s' --no-merges -n 80 "$range")"
           printf '## Changes\n\n%s\n' "${changes:-- Android release $RELEASE_TAG}" > "$RUNNER_TEMP/notes.md"
-      - name: Publish GitHub release
+      - name: Upload verified Android packages
         env:
+          DRAFT_ONLY: ${{ inputs.draft }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || 'v1.0.3' }}
           UNIVERSAL: ${{ github.event_name == 'push' || inputs.universal }}
@@ -175,5 +181,11 @@ jobs:
             assets+=("$apk")
           done
           (cd dist && sha256sum --check SHA256SUMS.txt)
+          if [[ "$DRAFT_ONLY" == true ]]; then
+            [[ "$UNIVERSAL" == true && "${#assets[@]}" == 5 ]]
+            options=(--draft --notes "")
+          else
+            options=(--notes-file "$RUNNER_TEMP/notes.md")
+          fi
           gh release create "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "Nuvora ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+            --target "$GITHUB_SHA" --title "Nuvora ${RELEASE_TAG#v}" "${options[@]}"
