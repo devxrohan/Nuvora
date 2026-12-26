@@ -8,7 +8,7 @@ internal val LocalShowExplicitTvCatalogContent = compositionLocalOf { false }
 
 @Composable
 internal fun hideExplicitTvCatalogContent(): Boolean =
-    usesTelevisionLayout() && !LocalShowExplicitTvCatalogContent.current
+    !LocalShowExplicitTvCatalogContent.current
 
 private val explicitTypes = setOf("nsfw", "adult", "porn", "pornography", "explicit")
 private val explicitTitle = Regex(

@@ -268,6 +268,12 @@ internal fun SettingsScreen(
             }
             if (page == SettingsPage.Misc) item {
                 SettingsGroup("Misc") {
+                    SettingsSwitchRow(appStringResource(R.string.settings_catalog_only_home), settings.catalogOnlyHome,
+                        repository::setCatalogOnlyHome, appStringResource(R.string.settings_catalog_only_home_description))
+                    HorizontalDivider()
+                    SettingsSwitchRow(appStringResource(R.string.settings_hide_find_in), settings.hideFindInPanels,
+                        repository::setHideFindInPanels, appStringResource(R.string.settings_hide_find_in_description))
+                    HorizontalDivider()
                     SettingsSwitchRow("Use title posters in Continue Watching", settings.continueWatchingCover,
                         repository::setContinueWatchingCover, "Use wide title artwork from TMDB when available")
                     HorizontalDivider()
@@ -277,11 +283,10 @@ internal fun SettingsScreen(
                     SettingsSwitchRow("Show quality badges", settings.showCatalogQuality, repository::setShowCatalogQuality,
                         "Show HD, 4K, CAM and other labels when the provider supplies quality")
                     HorizontalDivider()
-                    if (usesTelevisionLayout()) {
-                        SettingsSwitchRow(appStringResource(R.string.tv_show_explicit_catalog_content),
-                            settings.showExplicitTvCatalogContent, repository::setShowExplicitTvCatalogContent,
-                            appStringResource(R.string.tv_show_explicit_catalog_content_description))
-                    }
+                    SettingsSwitchRow(appStringResource(R.string.tv_show_explicit_catalog_content),
+                        settings.showExplicitTvCatalogContent, repository::setShowExplicitTvCatalogContent,
+                        appStringResource(R.string.tv_show_explicit_catalog_content_description))
+                    HorizontalDivider()
                     SettingsSwitchRow("Floating navigation bar", settings.floatingNavigation == true, repository::setFloatingNavigation,
                         "Show the bottom bar or TV side rail as a floating panel.")
                 }

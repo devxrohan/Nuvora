@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tv_show_explicit_catalog_content">Show explicit adult content</string>
+    <string name="tv_show_explicit_catalog_content">Show explicit 18+ content</string>
     <string name="tv_show_explicit_catalog_content_description">Include explicitly sexual titles from providers and catalogs. Movies and shows rated 18+ stay visible when this is off.</string>
+    <string name="add_home_rows">Add rows</string>
 </resources>

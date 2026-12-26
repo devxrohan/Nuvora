@@ -7,6 +7,15 @@
     <string name="source_discovery_find_links">Find links</string>
     <string name="source_discovery_refresh_links">Refresh links</string>
     <string name="source_discovery_find_providers">Find in providers</string>
+    <string name="source_discovery_all_sources">All sources</string>
+    <string name="player_playback_speed">Play rate</string>
+    <string name="settings_catalog_only_home">Catalog-only Home</string>
+    <string name="settings_catalog_only_home_description">Show only the selected Home catalog. Installed sources are still available when you play a title.</string>
+    <string name="settings_hide_find_in">Hide Find in panels</string>
+    <string name="settings_hide_find_in_description">Hide provider search panels on details. Play and episode buttons still open the links page.</string>
+    <string name="catalog_search_addons">Search add-ons</string>
+    <string name="catalog_search_named">Search %1$s</string>
+    <string name="catalog_search_anime">Search anime</string>
     <string name="source_discovery_finding_providers">Finding providers…</string>
     <string name="app_text_1080p_and_above">"1080p and above"</string>
     <string name="app_text_above_100_vlc_amplifies_the_audio_boost_can_distort_some_recor">"Above 100%, VLC amplifies the audio. Boost can distort some recordings."</string>

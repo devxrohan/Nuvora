@@ -52,6 +52,8 @@ internal data class SettingsState(
     val showCatalogQuality: Boolean = true,
     val showExplicitTvCatalogContent: Boolean = false,
     val floatingNavigation: Boolean? = null,
+    val catalogOnlyHome: Boolean = false,
+    val hideFindInPanels: Boolean = false,
     val recordHistory: Boolean = true,
     val episodesOldestFirst: Boolean = true,
     val playbackDiagnostics: Boolean = false,
@@ -145,6 +147,8 @@ internal class SettingsRepository(context: Context) {
     fun setShowExplicitTvCatalogContent(value: Boolean) = edit { putBoolean("show_explicit_tv_catalog_content", value) }
     fun setColorTheme(theme: NuvoraColorTheme) = edit { putString("color_theme", theme.name) }
     fun setFloatingNavigation(value: Boolean) = edit { putBoolean("floating_navigation", value) }
+    fun setCatalogOnlyHome(value: Boolean) = edit { putBoolean("catalog_only_home", value) }
+    fun setHideFindInPanels(value: Boolean) = edit { putBoolean("hide_find_in_panels", value) }
     fun setTitlePosition(position: CatalogTitlePlacement) = edit { putString("title_position", position.id) }
     fun setStartScreen(value: StartScreen) = edit { putString("default_home_screen", value.route) }
     fun setTelevisionFullscreen(enabled: Boolean) = edit { putBoolean("tv_fullscreen", enabled) }
@@ -290,6 +294,8 @@ internal class SettingsRepository(context: Context) {
         floatingNavigation = if (preferences.contains("floating_navigation")) preferences.getBoolean("floating_navigation", false) else null,
         titlePosition = CatalogTitlePlacement.entries.firstOrNull { it.id == preferences.getString("title_position", null) }
             ?: CatalogTitlePlacement.Below,
+        catalogOnlyHome = preferences.getBoolean("catalog_only_home", false),
+        hideFindInPanels = preferences.getBoolean("hide_find_in_panels", false),
         recordHistory = preferences.getBoolean("watch_history_enabled", true),
         startScreen = StartScreen.choices.firstOrNull { it.route == preferences.getString("default_home_screen", null) }
             ?: StartScreen.Home,
