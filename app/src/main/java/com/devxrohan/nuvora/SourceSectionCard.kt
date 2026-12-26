@@ -29,11 +29,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
@@ -46,12 +49,22 @@ internal fun SourceSectionCard(
     badge: String? = null,
     tonal: Boolean = false,
     collapsible: Boolean = false,
+    resumeKey: Long? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    var expanded by rememberSaveable(title) { mutableStateOf(true) }
+    var expanded by rememberSaveable(title, resumeKey) { mutableStateOf(true) }
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var revealed by rememberSaveable(title, resumeKey) { mutableStateOf(false) }
+    LaunchedEffect(resumeKey) {
+        if (resumeKey != null && !revealed) {
+            withFrameNanos { }
+            requester.bringIntoView()
+            revealed = true
+        }
+    }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester),
         color = if (tonal) colors.surfaceContainer else colors.surfaceContainerHighest.copy(alpha = .30f),
         contentColor = colors.onSurface,
         shape = MaterialTheme.shapes.large,
