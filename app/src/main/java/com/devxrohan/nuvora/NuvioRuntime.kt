@@ -40,14 +40,14 @@ internal class NuvioRuntime(context: Context) {
     private val sourceRequests = RequestCoalescer<Pair<SourceKey, Boolean>, List<StreamResult>>()
 
     suspend fun sources(code: String, scraper: NuvioScraper, item: TmdbTitle, season: Int?, episode: Int?,
-                        settings: JSONObject, tmdbKey: String, refresh: Boolean = false): List<StreamResult> {
+                        settings: JSONObject, tmdbKey: String, refresh: Boolean = false, log: DiscoveryLog? = null): List<StreamResult> {
         val scan = currentCoroutineContext()[ProviderScanSession]
         val force = refresh || scan?.forceRefresh == true
         val key = SourceKey(scraper, code.hashCode(), item.key, season, episode, settings.toString(), tmdbKey)
         return sourceRequests.await(key to force) {
             if (force) sourceCache.remove(key)
             val cached = sourceCache.get(key)?.takeIf { it.expires > SystemClock.elapsedRealtime() }
-            cached?.streams ?: loadSources(code, scraper, item, season, episode, settings, tmdbKey).also { streams ->
+            cached?.streams ?: loadSources(code, scraper, item, season, episode, settings, tmdbKey, log).also { streams ->
                 val ttl = when {
                     streams.isEmpty() -> 30_000L
                     streams.any(StreamResult::mayExpireQuickly) -> 75_000L
@@ -59,7 +59,7 @@ internal class NuvioRuntime(context: Context) {
     }
 
     private suspend fun loadSources(code: String, scraper: NuvioScraper, item: TmdbTitle, season: Int?, episode: Int?,
-                                    settings: JSONObject, tmdbKey: String): List<StreamResult> =
+                                    settings: JSONObject, tmdbKey: String, log: DiscoveryLog?): List<StreamResult> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val id = item.playbackTmdbId ?: throw IOException("TMDB mapping is unavailable")
             val type = normalizeNuvioType(item.kind)
@@ -97,7 +97,8 @@ internal class NuvioRuntime(context: Context) {
                     }
                 }
             }.orEmpty()
-            val streams = rows.flatMap(::nuvioStreamVariants).mapNotNull { stream ->
+            val variants = rows.flatMap(::nuvioStreamVariants)
+            val streams = variants.mapNotNull { stream ->
                 val address = stream.text("url")
                 val url = address?.toHttpUrlOrNull()?.takeIf { it.username.isEmpty() && it.password.isEmpty() }?.toString()
                     ?: address?.takeIf { TorrentSelection.fromMagnet(it) != null }
@@ -121,6 +122,9 @@ internal class NuvioRuntime(context: Context) {
                         stream.text("description"), stream.text("title"), stream.text("quality"), stream.text("audio"),
                         stream.text("filename"), stream.text("codec"), stream.text("videoCodec"), stream.text("audioCodec"), stream.text("hdr")
                     ).joinToString(" ").take(512), linkDetails = sourceLinkDetails(stream, scraper.name))
+            }
+            if (log != null && variants.size > streams.size) {
+                log.record(scraper.name, "Rejected: " + (variants.size - streams.size) + " · Missing or invalid media URL")
             }
             val report = result.text("_httpReport")
             if (!report.isNullOrBlank()) diagnosticReports.put(scraper.id, report)

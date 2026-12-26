@@ -56,17 +56,18 @@ private data class ScraperResult(val streams: List<StreamResult>?, val verificat
 internal suspend fun <T> scanNuvioSources(
     plugins: List<T>,
     onProgress: (NuvioSourceProgress) -> Unit = {},
+    workers: Int = NUVIO_SCAN_WORKERS,
     resolve: suspend (T) -> List<StreamResult>,
 ): List<StreamResult> = coroutineScope {
     var progress = NuvioSourceProgress(plugins.size)
     onProgress(progress)
     if (plugins.isEmpty()) return@coroutineScope emptyList()
 
-    val completed = Channel<ScraperResult>(capacity = NUVIO_SCAN_WORKERS)
+    val completed = Channel<ScraperResult>(capacity = workers)
     val queue = plugins.iterator()
     // Workers claim each scraper once. Only the consumer updates the sheet.
     val queueLock = Any()
-    repeat(minOf(plugins.size, NUVIO_SCAN_WORKERS)) {
+    repeat(minOf(plugins.size, workers)) {
         launch {
             while (true) {
                 val next = synchronized(queueLock) { if (queue.hasNext()) queue.next() else return@launch }

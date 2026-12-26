@@ -52,7 +52,12 @@ private fun JSONObject.providerReleaseYear(): Int? =
 internal data class ProviderSection(val name: String, val titles: List<ProviderTitle>, val id: String = name)
 internal data class ProviderCardArtwork(val poster: ArtworkCandidate?, val backdrop: ArtworkCandidate?)
 
-internal data class ProviderTitleDetail(val title: ProviderTitle, val item: MediaItem, val movieData: String?)
+internal data class ProviderTitleDetail(
+    val title: ProviderTitle,
+    val item: MediaItem,
+    val movieData: String?,
+    val episodeNumbers: List<ProviderEpisodeNumber> = emptyList(),
+)
 
 internal class ProviderCatalog(
     private val engine: ProviderEngine,
@@ -249,7 +254,8 @@ internal class ProviderCatalog(
             val data = objectCall("load", title.provider.params().put("url", title.url)
                 .put("backgroundArtwork", backgroundArtwork))
             val detailType = data.text("type") ?: data.text("contentType")
-            val episodeItems = data.objects("episodes").map { episode ->
+            val rawEpisodes = data.objects("episodes")
+            val episodeItems = rawEpisodes.map { episode ->
                 MediaEpisode.from(JSONObject(episode.toString())
                     .put("url", episode.text("data"))
                     .put("runtime", episode.number("runTime"))
@@ -257,6 +263,14 @@ internal class ProviderCatalog(
                     .put("airedAt", episode.opt("date"))
                     .put("dubStatus", episode.text("dub")))
             }
+            val numbered = numberProviderEpisodes(episodeItems)
+            val episodeNumbers = if (rawEpisodes.any { it.isNull("season") || (it.number("episode") ?: 0) <= 0 }) {
+                // MediaItem.from sorts the display list. Keep the original numbers in the same order.
+                numbered.indices.sortedWith(compareBy({ numbered[it].season }, { numbered[it].episode })).map { index ->
+                    val row = rawEpisodes[index]
+                    ProviderEpisodeNumber(row.number("season"), row.number("episode"))
+                }
+            } else emptyList()
             val item = MediaItem.from(JSONObject(data.toString())
                 .put("type", detailType ?: title.contentType ?: title.kind.name)
                 .put("title", data.text("name") ?: title.name)
@@ -268,10 +282,13 @@ internal class ProviderCatalog(
                 .put("source", "cloudstream")
                 .put("syncData", data.optJSONObject("syncIds"))
                 .put("headers", JSONObject(data.stringMap("posterHeaders").ifEmpty { title.posterHeaders }))
-                .put("episodes", JSONArray(numberProviderEpisodes(episodeItems).map(MediaEpisode::json))))
+                .put("episodes", JSONArray(numbered.map(MediaEpisode::json))))
             val typeMetadata = detailType?.let { mapOf("providerContentType" to it) } ?: title.contentTypeMetadata()
             ProviderTitleDetail(
-                title, item.copy(syncData = item.syncData + ("providerKey" to title.provider.key) + typeMetadata), data.text("dataUrl"),
+                title,
+                item.copy(syncData = item.syncData + ("providerKey" to title.provider.key) + typeMetadata),
+                data.text("dataUrl"),
+                episodeNumbers,
             ).also {
                 if (!backgroundArtwork) {
                     detailsCache.put(title.key, DetailCacheEntry(android.os.SystemClock.elapsedRealtime() + 600_000L, modified, it))
@@ -280,12 +297,13 @@ internal class ProviderCatalog(
         }
     }
 
-    suspend fun sources(title: ProviderTitle, token: String, refresh: Boolean = false): List<StreamResult> {
+    suspend fun sources(title: ProviderTitle, token: String, refresh: Boolean = false,
+        log: DiscoveryLog? = null): List<StreamResult> {
         val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
         return linkRequests.await(key) {
             val now = android.os.SystemClock.elapsedRealtime()
             if (refresh) linkCache.remove(key)
-            linkCache.get(key)?.takeIf { it.until > now }?.result ?: resolveSources(title, token).also { results ->
+            linkCache.get(key)?.takeIf { it.until > now }?.result ?: resolveSources(title, token, log).also { results ->
                 if (results.isNotEmpty()) {
                     val ttl = if (results.any(StreamResult::mayExpireQuickly)) 90_000L else 20 * 60_000L
                     linkCache.put(key, Timed(android.os.SystemClock.elapsedRealtime() + ttl, results))
@@ -299,10 +317,16 @@ internal class ProviderCatalog(
         return (emptySources.get(key) ?: 0L) > android.os.SystemClock.elapsedRealtime()
     }
 
-    private suspend fun resolveSources(title: ProviderTitle, token: String): List<StreamResult> {
+    private suspend fun resolveSources(title: ProviderTitle, token: String, log: DiscoveryLog?): List<StreamResult> {
         val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
         val result = objectCall("loadLinks", title.provider.params().put("data", token))
         val links = result.objects("links")
+        if (log != null) {
+            val missing = links.count { it.text("url") == null }
+            if (missing > 0) log.record(title.provider.name, "Rejected: $missing missing URLs")
+            if (result.text("error") != null) log.record(title.provider.name, "Provider reported an extraction error")
+            if (result.optBoolean("fullScreen")) log.record(title.provider.name, "Provider requested a browser")
+        }
         if (links.isEmpty() && !result.optBoolean("fullScreen") && !result.optBoolean("completed", true)) {
             throw ProviderIssueException(ProviderIssue.Timeout)
         }

@@ -68,6 +68,9 @@ internal data class InstalledAddon(val address: String, val manifest: JSONObject
     fun json() = JSONObject().put("address", address).put("manifest", manifest).put("enabled", enabled).put("error", error)
 }
 
+internal fun InstalledAddon.streamIcon(): String? =
+    manifest.text("logo") ?: manifest.text("icon")
+
 internal fun InstalledAddon.hasHomeCatalog(): Boolean = hasResource("catalog") && catalogs.any { catalog ->
     catalog.type.lowercase() in setOf("movie", "series", "tv", "anime") &&
         catalog.requiredOptions.all { it == "genre" || it == "year" }
@@ -513,19 +516,35 @@ internal class AddonRepository(context: Context) {
         onProgress: ((finished: Int, total: Int, streams: List<StreamResult>) -> Unit)? = null,
         skipOwner: Boolean = false,
         excludedOrigins: Set<String> = emptySet(),
+        workers: Int = 4,
+        log: DiscoveryLog? = null,
     ): List<StreamResult> = coroutineScope {
         val ownerAddress = if (skipOwner) ownStreamAddon(media)?.address else null
         val candidates = eligibleStreamAddons(media, video, season, episode).filter {
             it.address != ownerAddress && it.streamOrigin !in excludedOrigins
         }
+        if (log != null) state.value.filter { it.enabled && it.hasResource("stream") && it !in candidates }.forEach {
+            log.record(it.name, "No matching content type or ID")
+        }
         val results = arrayOfNulls<List<StreamResult>>(candidates.size)
-        val slots = Semaphore(4)
+        val slots = Semaphore(workers)
         val updates = Mutex()
         fun snapshot() = results.filterNotNull().flatten().distinctBy(StreamResult::sourceChoiceKey)
         candidates.mapIndexed { index, addon ->
             async {
                 val found = slots.withPermit {
-                    withTimeoutOrNull(18_000) { resolveAddonSources(addon, media, video, season, episode) }.orEmpty()
+                    log?.record(addon.name, "Searching")
+                    try {
+                        val sources = withTimeoutOrNull(18_000) { resolveAddonSources(addon, media, video, season, episode) }
+                        if (sources == null) log?.record(addon.name, "Timed out")
+                        else log?.result(addon.name, sources)
+                        sources.orEmpty()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        log?.failure(addon.name, "Extraction", error)
+                        emptyList()
+                    }
                 }
                 updates.withLock {
                     results[index] = found
@@ -535,6 +554,10 @@ internal class AddonRepository(context: Context) {
         }.forEach { it.await() }
         snapshot()
     }
+
+    suspend fun episodeSources(media: AddonMedia, episode: MediaEpisode, emit: (List<StreamResult>) -> Unit): List<StreamResult> =
+        allSources(media, episode.url, episode.season, episode.episode, workers = 2,
+            onProgress = { _, _, sources -> emit(sources) })
 
     private suspend fun resolveAddonSources(
         addon: InstalledAddon, media: AddonMedia, video: String, season: Int?, episode: Int?,
@@ -677,14 +700,16 @@ internal class AddonRepository(context: Context) {
     private suspend fun request(url: HttpUrl, ttl: Long, metadata: Boolean = false, refresh: Boolean = false): JSONObject? =
         jsonRequests.await(if (refresh) "refresh:$url" else if (metadata) "manifest:$url" else url.toString()) {
             if (refresh) cache.remove(url.toString())
-            fetchJson(url, ttl, metadata)
+            fetchJson(url, ttl, metadata, refresh)
         }
 
-    private suspend fun fetchJson(url: HttpUrl, ttl: Long, metadata: Boolean): JSONObject? {
+    private suspend fun fetchJson(url: HttpUrl, ttl: Long, metadata: Boolean, refresh: Boolean): JSONObject? {
         val key = url.toString()
         val now = android.os.SystemClock.elapsedRealtime()
-        if (ttl > 0) cache.get(key)?.takeIf { it.expires > now }?.let { return JSONObject(it.data) }
-        val request = Request.Builder().url(url).header("Accept", "application/json").build()
+        if (ttl > 0 && !refresh) cache.get(key)?.takeIf { it.expires > now }?.let { return JSONObject(it.data) }
+        val request = Request.Builder().url(url).header("Accept", "application/json").apply {
+            if (refresh) cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+        }.build()
         return (if (metadata) metadataClient else client).read(request) {
             if (it.code == 404) return@read null
             if (!it.isSuccessful) throw IOException("${url.host} returned HTTP ${it.code}")
