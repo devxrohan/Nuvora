@@ -147,7 +147,10 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
             val preferences by repository.settings.collectAsState()
             val maintenanceContext = LocalContext.current.applicationContext
             LaunchedEffect(maintenanceContext) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { pruneTemporarySubtitles(maintenanceContext) }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    pruneTemporarySubtitles(maintenanceContext)
+                    LocalPlaybackRelay.cleanupLegacyCache(maintenanceContext)
+                }
                 AppUpdateInstaller.cleanupInstalledUpdates(maintenanceContext)
             }
             val notices = remember { AppNotices() }
@@ -617,7 +620,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 autoSelectSource = catalogPage != null && settings.hideCatalogLinkPage,
                 sourceLimit = if (catalogPage != null) settings.catalogSourceLimit else 150,
                 sourcePriority = settings.catalogSourcePriority).also { request ->
-                if (chooseSource) linkSessions.restore(linkKey, request, resumePosition)
+                if (request.autoSelectSource) {
+                    request.refreshCatalogSources = !allowSessionReplay
+                } else if (chooseSource) linkSessions.restore(linkKey, request, resumePosition)
             }
         }
     }
@@ -1178,7 +1183,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     var playbackInstance by remember { mutableIntStateOf(0) }
     val currentVideo = playing
-    val playerOpening = currentVideo != null || pendingPlayback?.chooseSource == false || checkingResume != null
+    val playerOpening = currentVideo != null || pendingPlayback?.opensPlayerDirectly == true || checkingResume != null
     SideEffect { setPlaybackActive(playerOpening) }
     val owner = LocalContext.current.findActivity() as? androidx.lifecycle.LifecycleOwner
     val lifecycleState = owner?.lifecycle?.currentStateFlow?.collectAsState()?.value
@@ -1254,7 +1259,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     DisposableEffect(scanOwner) {
         onDispose { scanOwner?.stopScan() }
     }
-    val links = pendingPlayback?.takeIf { it.chooseSource && !inPip && (!handingOffSource || !landscapeReady) }
+    val links = pendingPlayback?.takeIf { it.chooseSource && !it.autoSelectSource && !inPip && (!handingOffSource || !landscapeReady) }
     val rotating = !landscapeReady && !inPip
     val rotatingFromDetail = rotating && links == null &&
         (selected != null || providerTitle != null || addonTitle != null || nuvioTitle != null)
@@ -1286,7 +1291,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             }
             return@playbackContent
         }
-        pendingPlayback?.takeUnless(PendingPlayback::chooseSource)?.takeIf { currentVideo == null && !rotating }?.let {
+        pendingPlayback?.takeIf { it.opensPlayerDirectly && currentVideo == null && !rotating }?.let {
             sourcePage(it)
             return@playbackContent
         }
@@ -1867,9 +1872,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             },
             requestResume = { display, entry ->
                 val episode = entry.catalogEpisodeSelection()
-                if (!settings.catalogOnlyHome && !catalogNuvioOnly && entry.usesDiscoveryPanel() && !settings.hideFindInPanels) {
-                    resumeDiscoveryPanel(entry)
-                } else if (!catalogNuvioOnly && (episode != null || display.kind == "movie")) {
+                if (!catalogNuvioOnly && (episode != null || display.kind == "movie")) {
                     openCatalogLinks(display, episode, entry.item.logoUrl, entry.position)
                 } else resumeFromDetail(entry, display.key, chooseSource = catalogNuvioOnly) {
                     if ((entry.episode != null || entry.item.playbackEpisode != null) && episode == null) null
@@ -1967,9 +1970,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 CatalogLinkPage(detailDiscovery, discoveryCache, item.discoveryTitle(), item, episode, existingMedia = media)
             }) else null,
             requestCatalogPlayback = if (title.item.isHomeCatalogTitle) ({ media, item, episode, resume ->
-                if (!settings.catalogOnlyHome && resume != null && resume.usesDiscoveryPanel() && !settings.hideFindInPanels) {
-                    resumeDiscoveryPanel(resume)
-                } else openAddonCatalogLinks(media, item, episode, resume?.position)
+                openAddonCatalogLinks(media, item, episode, resume?.position)
             }) else null,
             discoveryContent = if (!title.item.isHomeCatalogTitle || settings.hideFindInPanels) null else ({ media, item, season ->
                 val identity = item.discoveryTitle()

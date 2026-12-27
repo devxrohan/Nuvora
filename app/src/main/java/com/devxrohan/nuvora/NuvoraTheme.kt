@@ -3,6 +3,7 @@ package com.devxrohan.nuvora
 import android.os.Build
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,7 +32,7 @@ private val dark = darkColorScheme(
 @Composable
 internal fun NuvoraTheme(theme: NuvoraColorTheme = NuvoraColorTheme.Default, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val colors = when {
+    val palette = when {
         theme != NuvoraColorTheme.Default -> theme.colorScheme(dark)
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicDarkColorScheme(context).copy(
             background = Color.Black, surface = Color.Black,
@@ -40,6 +41,7 @@ internal fun NuvoraTheme(theme: NuvoraColorTheme = NuvoraColorTheme.Default, con
         )
         else -> dark
     }
+    val colors = remember(palette) { palette.withVisibleControls() }
     MaterialTheme(
         colorScheme = colors,
         typography = nuvoraTypography(Outfit),

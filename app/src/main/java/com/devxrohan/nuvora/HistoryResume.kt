@@ -106,10 +106,7 @@ internal fun quickHistoryPlayback(
     }
     val sources: (suspend (MediaEpisode?, Boolean) -> List<StreamResult>)? = when (sourceFamily) {
         "cloudstream" -> ({ selected, refresh ->
-            val providerTitle = title()
-            val data = selected?.url ?: token ?: providerTitle?.let { catalog.details(it).movieData }
-            if (providerTitle != null && data != null) catalog.sources(providerTitle, data, refresh)
-            else emptyList()
+            providerHistorySources(entry, selected ?: episode, providers, catalog, refresh)
         })
         "stremio" -> ({ selected, refresh ->
             val media = addonMedia()
@@ -147,7 +144,7 @@ internal fun quickHistoryPlayback(
         startPositionMs = entry.position, explicitResume = true, skipFindingScreen = true,
         hydrateEpisodes = hydrate, retrySavedSourceOnFailure = sources != null,
         additionalSources = sources?.takeUnless { saved.appLocalMedia }?.let { load ->
-            { load(episode, false).filter(StreamResult::canPlayInApp) }
+            { load(episode, sourceFamily == "cloudstream").filter(StreamResult::canPlayInApp) }
         },
         autoLoadAdditionalSources = sources != null && !saved.appLocalMedia,
         refreshSources = sources?.let { load -> { selected, _ -> load(selected, true) } },
@@ -200,8 +197,41 @@ internal suspend fun resolveHistoryPlayback(
             }
         }
     }
-    return (refreshed ?: saved?.takeIf(StreamResult::canPlayInApp)?.let { PlaybackLaunch(entry.item, it) })
-        ?.copy(startPositionMs = entry.position, explicitResume = true)
+    val fallback = saved?.takeIf(StreamResult::canPlayInApp)?.let { stream ->
+        if (parent.source != "cloudstream") PlaybackLaunch(entry.item, stream)
+        else PlaybackLaunch(entry.item, stream,
+            additionalSources = { providerHistorySources(entry, null, providers, providerCatalog, refresh = true) },
+            autoLoadAdditionalSources = true, retrySavedSourceOnFailure = true,
+            refreshSources = { selected, _ -> providerHistorySources(entry, selected, providers, providerCatalog, refresh = true) },
+            resolveEpisodeSources = { selected -> providerHistorySources(entry, selected, providers, providerCatalog, refresh = false) })
+    }
+    return (refreshed ?: fallback)?.copy(startPositionMs = entry.position, explicitResume = true)
+}
+
+internal fun providerHistoryToken(
+    movieData: String?, episodes: List<MediaEpisode>, selected: MediaEpisode?, entry: HistoryItem,
+): String? {
+    if (entry.item.kind == MediaKind.movie) return movieData ?: entry.resumeEpisodeToken
+    if (selected == null) return entry.resumeEpisode(episodes)?.url ?: entry.resumeEpisodeToken
+    return episodes.firstOrNull { it.url == selected.url && it.season == selected.season && it.episode == selected.episode }?.url
+        ?: episodes.firstOrNull { it.season == selected.season && it.episode == selected.episode && it.episode > 0 }?.url
+        ?: selected.url
+}
+
+private suspend fun providerHistorySources(
+    entry: HistoryItem, selected: MediaEpisode?, providers: ProviderRepository,
+    catalog: ProviderCatalog, refresh: Boolean,
+): List<StreamResult> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val parent = entry.parentItem()
+    providers.restore()
+    val registered = providers.registeredProviders()
+    val provider = registered.firstOrNull { it.key == parent.syncData["providerKey"] }
+        ?: registered.firstOrNull { it.name == parent.provider } ?: return@withContext emptyList()
+    val title = ProviderTitle(provider, parent.title, parent.url, parent.posterUrl.ifBlank { null }, parent.kind, parent.year)
+    val details = catalog.details(title, refresh = refresh)
+    val token = providerHistoryToken(details.movieData, details.item.episodes, selected, entry)
+        ?: return@withContext emptyList()
+    catalog.sources(title, token, refresh).filter(StreamResult::canPlayInApp)
 }
 
 private suspend fun prepareResume(

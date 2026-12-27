@@ -144,6 +144,20 @@ private fun linkCardText(stream: StreamResult, season: Int?, number: Int?): Link
     return LinkCardText(heading, provider, facts, description)
 }
 
+private fun cachedLinkCardText(stream: StreamResult, season: Int?, number: Int?): LinkCardText {
+    val key = LinkCardKey(stream, season, number)
+    return linkCardTextCache.get(key) ?: linkCardText(stream, season, number).also { linkCardTextCache.put(key, it) }
+}
+
+internal fun prepareLinkCardRows(streams: List<StreamResult>, item: MediaItem, episode: MediaEpisode?) {
+    val season = episode?.season ?: item.playbackSeason
+    val number = episode?.episode ?: item.playbackEpisode
+    streams.forEach { stream ->
+        linkRowKey(stream)
+        cachedLinkCardText(stream, season, number)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LinkCardDetails(
@@ -152,10 +166,7 @@ internal fun LinkCardDetails(
 ) {
     val season = episode?.season ?: item.playbackSeason
     val number = episode?.episode ?: item.playbackEpisode
-    val text = remember(stream, season, number) {
-        val key = LinkCardKey(stream, season, number)
-        linkCardTextCache.get(key) ?: linkCardText(stream, season, number).also { linkCardTextCache.put(key, it) }
-    }
+    val text = remember(stream, season, number) { cachedLinkCardText(stream, season, number) }
     val (heading, provider, facts, description) = text
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(heading, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -341,7 +352,7 @@ internal fun <Input : Any, Output> rememberLinkPresentation(
                     delivered = admitted
                 }
                 if (admitted == target || stage == null) break
-                delay(100)
+                delay(160)
             }
         }
     }

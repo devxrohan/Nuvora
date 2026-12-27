@@ -52,6 +52,7 @@ internal data class LinkPagePresentation(
     val sections: List<LinkQualitySection> = emptyList(),
     val recovery: List<StreamResult> = emptyList(),
     val catalogCounts: Map<CatalogSource, Int> = emptyMap(),
+    val providers: Map<String, List<StreamResult>> = emptyMap(),
 )
 
 internal class PendingPlayback(
@@ -65,6 +66,7 @@ internal class PendingPlayback(
     sourceLimit: Int = 100,
     val sourcePriority: CatalogSourcePriority = CatalogSourcePriority.Balanced,
 ) {
+    val opensPlayerDirectly: Boolean get() = !chooseSource || autoSelectSource
     var openedPlayer by mutableStateOf(false)
     var prepared by mutableStateOf<PlaybackLaunch?>(null)
     var candidates by mutableStateOf(emptyList<StreamResult>())
@@ -86,8 +88,8 @@ internal class PendingPlayback(
 
     fun returnToLinks() { collectingForPlayback = false }
 
-    fun acceptCandidates(streams: List<StreamResult>) {
-        val unique = streams.distinctBy(StreamResult::sourceChoiceKey)
+    fun acceptCandidates(streams: List<StreamResult>, deduplicated: Boolean = false) {
+        val unique = if (deduplicated) streams else streams.distinctBy(StreamResult::sourceChoiceKey)
         candidates = if (collectingForPlayback && candidates.size < playbackSourceLimit) unique.take(playbackSourceLimit) else unique
         if (collectingForPlayback && candidates.size >= playbackSourceLimit) stopScan()
     }
@@ -208,6 +210,10 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
     val owner = LocalContext.current.findActivity() as? androidx.lifecycle.LifecycleOwner
     LaunchedEffect(request, attempt, owner, closing) {
         if (closing) return@LaunchedEffect
+        if (request.autoSelectSource) {
+            withFrameNanos { }
+            withFrameNanos { }
+        }
         val page = request.catalogPage
         if (page != null) {
             if (request.scanning) return@LaunchedEffect
@@ -224,9 +230,16 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                         else page.sources(page.episode, refresh = attempt > 0 || request.refreshCatalogSources)
                     results.collect { batch ->
                         if (!request.isCurrent(session)) return@collect
-                        request.acceptCandidates(if (recoverCloudstream) request.candidates + batch else batch)
-                        if (request.prepared == null && request.candidates.isNotEmpty()) {
-                            request.prepared = page.launch(request.candidates.first(), request.candidates)
+                        val existing = if (recoverCloudstream) request.candidates else emptyList()
+                        val candidates = withContext(Dispatchers.Default) {
+                            (existing + batch).distinctBy(StreamResult::sourceChoiceKey)
+                        }
+                        if (!request.isCurrent(session)) return@collect
+                        request.acceptCandidates(candidates, deduplicated = true)
+                        if (request.prepared == null && candidates.isNotEmpty()) {
+                            val launch = withContext(Dispatchers.Default) { page.launch(candidates.first(), candidates) }
+                            if (!request.isCurrent(session)) return@collect
+                            request.prepared = launch
                             request.loadedAt = android.os.SystemClock.elapsedRealtime()
                         }
                     }
@@ -375,10 +388,12 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                 preferred + other
             }
             val counts = if (page == null) emptyMap() else ordered.groupingBy(StreamResult::catalogSource).eachCount()
-            LinkPagePresentation(ordered, sections, playback, counts)
+            val providers = if (page == null) ordered.groupBy(StreamResult::linkProviderKey) else emptyMap()
+            prepareLinkCardRows(visible, ready?.item ?: request.item, ready?.initialEpisode)
+            LinkPagePresentation(ordered, sections, playback, counts, providers)
         }
         val (ranked, sections, recoveryOrder) = presentation
-        val groups = remember(ranked, page) { if (page == null) ranked.groupBy(StreamResult::linkProviderKey) else emptyMap() }
+        val groups = presentation.providers
         val selectedProvider = provider?.takeIf(groups::containsKey)
         val selectedSource = CatalogSource.entries.firstOrNull { it.name == provider }
         val catalogCounts = presentation.catalogCounts

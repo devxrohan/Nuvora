@@ -237,4 +237,6 @@
     <string name="catalog_no_limit_warning">Collect all available sources. This may increase data use, battery drain and device temperature, and can cause lag or freezes on phones and TVs.</string>
     <string name="catalog_enable_no_limit">Enable no limit</string>
     <string name="catalog_playback_options">Playback and sources</string>
+    <string name="settings_see_more">See more</string>
+    <string name="settings_see_less">See less</string>
 </resources>

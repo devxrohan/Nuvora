@@ -2,7 +2,7 @@ package com.devxrohan.nuvora
 
 /** Keep existing rows and admit a bounded number of new links per presentation. */
 internal fun nextPresentedLinks(
-    previous: List<StreamResult>?, latest: List<StreamResult>, batchSize: Int = 20,
+    previous: List<StreamResult>?, latest: List<StreamResult>, batchSize: Int = 6,
 ): List<StreamResult> {
     if (previous == null) return latest.take(batchSize.coerceAtLeast(1))
     if (previous === latest || previous == latest) return latest
