@@ -10,31 +10,39 @@ internal data class RankedProviderSearch(
     val bestMatches: List<ProviderTitle>,
 )
 
-internal fun rankProviderSearch(term: String, sections: Collection<ProviderSection>, usage: Map<String, Int> = emptyMap()): RankedProviderSearch {
-    val order = SearchTitleOrder(term)
-    val scored = sections.map { section ->
-        section to section.titles.map { it to order.score(it.name) }
+internal class ProviderSearchRanking(term: String, private val usage: Map<String, Int>) {
+    private val order = SearchTitleOrder(term)
+    private data class RankedRow(val section: ProviderSection, val matches: List<Pair<ProviderTitle, Int>>)
+
+    private val scored = sortedMapOf<Int, RankedRow>()
+
+    fun add(index: Int, section: ProviderSection) {
+        val matches = section.titles.map { it to order.score(it.name) }
+            .filter { (_, score) -> score > 0 }
             .sortedByDescending { (_, score) -> score }
-    }
-    val relevant = scored.mapNotNull { (section, titles) ->
-        val matches = titles.filter { (_, score) -> score > 0 }
-        matches.takeIf { it.isNotEmpty() }?.let { section to it }
-    }
-
-    if (relevant.isEmpty()) {
-        return RankedProviderSearch(emptyList(), emptyList())
+        if (matches.isNotEmpty()) {
+            scored[index] = RankedRow(section.copy(titles = matches.map { it.first }), matches)
+        }
     }
 
-    val ranked = relevant.sortedByDescending { (section, _) -> usage[section.id] ?: 0 }.map { (section, matches) -> section.copy(titles = matches.map { it.first }) }
-    if (ranked.size == 1) return RankedProviderSearch(ranked, emptyList())
+    fun snapshot(): RankedProviderSearch {
+        val relevant = scored.values
 
-    val best = relevant.flatMap { (_, matches) ->
-        matches.mapIndexed { position, (title, score) -> Triple(title, score, position) }
-    }.sortedWith(compareByDescending<Triple<ProviderTitle, Int, Int>> { it.second }.thenByDescending { usage[it.first.provider.key] ?: 0 })
-        .map { it.first }
-        .distinctBy { Triple(foldForSearch(it.name), it.kind, it.year) }
-        .take(12)
-    return RankedProviderSearch(ranked, best.takeIf { it.size > 1 }.orEmpty())
+        if (relevant.isEmpty()) {
+            return RankedProviderSearch(emptyList(), emptyList())
+        }
+
+        val ranked = relevant.sortedByDescending { usage[it.section.id] ?: 0 }.map { it.section }
+        if (ranked.size == 1) return RankedProviderSearch(ranked, emptyList())
+
+        val best = relevant.flatMap(RankedRow::matches)
+            .sortedWith(compareByDescending<Pair<ProviderTitle, Int>> { it.second }
+                .thenByDescending { usage[it.first.provider.key] ?: 0 })
+            .map { it.first }
+            .distinctBy { Triple(foldForSearch(it.name), it.kind, it.year) }
+            .take(12)
+        return RankedProviderSearch(ranked, best.takeIf { it.size > 1 }.orEmpty())
+    }
 }
 
 internal fun matchingProviderTitle(title: TmdbTitle, result: ProviderTitle): Boolean {
