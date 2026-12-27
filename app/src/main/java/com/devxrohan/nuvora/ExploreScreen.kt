@@ -5,6 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed as rowItemsIndexed
+import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -149,7 +153,7 @@ internal fun ExploreScreen(
             if (!LocalCatalogOnlyHome.current) CatalogSearchIcon(openSearch)
         }) { topPadding ->
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "explore-hero") {
                     TmdbExploreHero(catalog, apiKey, language, filters, heroActions, refresh)
                 }
@@ -285,7 +289,7 @@ internal fun <T> ExploreGrid(
     load: suspend (Int) -> ExplorePage<T>,
     close: (() -> Unit)?,
     firstSearchFocus: FocusRequester? = null,
-    compactResults: Boolean = false,
+    searchCategory: ((T) -> CatalogSearchFilter)? = null,
     card: @Composable (T, Modifier) -> Unit,
 ) {
     val grid = rememberLazyGridState()
@@ -300,6 +304,10 @@ internal fun <T> ExploreGrid(
     val visibleTitles by remember(hideExplicit) {
         derivedStateOf { if (hideExplicit) titles.filterNot(::hasExplicitCatalogContent) else titles }
     }
+    val categories = remember(visibleTitles, searchCategory) {
+        searchCategory?.let { category -> visibleTitles.groupBy(category).toSortedMap(compareBy { it.ordinal }) }
+    }
+    var loadNextSearchPage by remember { mutableStateOf(false) }
     val nearEnd by remember(grid, hideExplicit) {
         derivedStateOf {
             val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -309,7 +317,11 @@ internal fun <T> ExploreGrid(
     val currentLoad by rememberUpdatedState(load)
     LaunchedEffect(grid, hideExplicit) {
         while (more) {
-            snapshotFlow { !failure && (visibleTitles.isEmpty() || nearEnd) }.first { it }
+            snapshotFlow {
+                val moreRequested = if (searchCategory == null) nearEnd else loadNextSearchPage
+                !failure && (visibleTitles.isEmpty() || moreRequested)
+            }.first { it }
+            loadNextSearchPage = false
             loading = true
             val result = fetchExplorePage { currentLoad(nextPage) }
             loading = false
@@ -350,36 +362,83 @@ internal fun <T> ExploreGrid(
                 Icon(painterResource(R.drawable.ic_action_chevron), appStringResource(R.string.app_text_close_collection))
             }
         }
-        val compactSearch = searchResults && compactResults
+        val categorizedSearch = searchResults && searchCategory != null
         val columns = when {
-            compactSearch -> GridCells.Fixed(3)
+            categorizedSearch -> GridCells.Fixed(1)
             remote -> GridCells.Adaptive(televisionBrowseMetrics().posterWidth)
             expanded -> GridCells.Fixed(3)
             searchResults -> GridCells.Adaptive(120.dp)
             else -> GridCells.Adaptive(128.dp)
         }
-        val gridWidth = if (compactSearch) {
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = if (remote) 520.dp else 392.dp)
-        } else Modifier
+        val inset = when {
+            categorizedSearch -> 0.dp
+            expanded -> 8.dp
+            else -> 16.dp
+        }
         LazyVerticalGrid(columns, state = grid,
-            modifier = gridWidth.fillMaxWidth().weight(1f)
+            modifier = Modifier.fillMaxWidth().weight(1f)
                 .then(if (remote && searchResults) Modifier.focusRestorer() else Modifier),
-            contentPadding = PaddingValues(start = if (expanded) 8.dp else 16.dp, end = if (expanded) 8.dp else 16.dp,
+            contentPadding = PaddingValues(start = inset, end = inset,
                 top = 8.dp, bottom = navigationEndPadding(8.dp)),
             verticalArrangement = Arrangement.spacedBy(if (expanded) 14.dp else 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else 10.dp)) {
-            itemsIndexed(visibleTitles, key = { _, title -> itemKey(title) }, contentType = { _, _ -> "poster" }) { index, title ->
-                val focus = if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
-                card(title, focus)
+            horizontalArrangement = Arrangement.spacedBy(if (expanded || categorizedSearch) 6.dp else 10.dp)) {
+            if (categories == null) {
+                itemsIndexed(visibleTitles, key = { _, title -> itemKey(title) }, contentType = { _, _ -> "poster" }) { index, title ->
+                    val focus = if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
+                    card(title, focus)
+                }
+            } else {
+                val firstCategory = categories.keys.firstOrNull()
+                categories.forEach { (category, entries) ->
+                    item(key = "search-category:" + category.name, contentType = "search-category") {
+                        CatalogSearchResultRow(category, entries, itemKey,
+                            firstFocus.takeIf { category == firstCategory },
+                            requestMore = if (more && !loading && !failure) ({ loadNextSearchPage = true }) else null,
+                            card = card)
+                    }
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 when {
-                    failure -> TextButton(onClick = { failure = false }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
+                    failure -> TextButton(onClick = {
+                        failure = false
+                        loadNextSearchPage = true
+                    }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) {
                         ActionLabel(appStringResource(R.string.app_text_couldn_t_load_titles_retry))
                     }
                     loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    categorizedSearch && more -> TextButton(onClick = { loadNextSearchPage = true },
+                        modifier = Modifier.padding(horizontal = 16.dp).tvFocusHighlight(verticalInset = 4.dp)) {
+                        ActionLabel(appStringResource(R.string.catalog_search_more))
+                    }
                     !hasResults && !more -> Text(appStringResource(if (searchResults) R.string.app_text_no_results else R.string.app_text_no_titles_found))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> CatalogSearchResultRow(
+    category: CatalogSearchFilter, entries: List<T>, itemKey: (T) -> String, firstFocus: FocusRequester?,
+    requestMore: (() -> Unit)?, card: @Composable (T, Modifier) -> Unit,
+) {
+    val remote = usesTelevisionLayout()
+    val row = rememberLazyListState()
+    val width = if (remote) televisionBrowseMetrics().posterWidth else 142.dp
+    val loadMore by rememberUpdatedState(requestMore)
+    LaunchedEffect(row, entries.size) {
+        snapshotFlow {
+            row.canScrollBackward && (row.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= entries.lastIndex - 2
+        }.collect { nearEnd -> if (nearEnd) loadMore?.invoke() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(category.displayLabel(), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
+        LazyRow(Modifier.fillMaxWidth().then(if (remote) Modifier.focusGroup() else Modifier), state = row,
+            contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            rowItemsIndexed(entries, key = { _, item -> itemKey(item) }, contentType = { _, _ -> "poster" }) { index, title ->
+                val focus = if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
+                card(title, Modifier.width(width).then(focus))
             }
         }
     }

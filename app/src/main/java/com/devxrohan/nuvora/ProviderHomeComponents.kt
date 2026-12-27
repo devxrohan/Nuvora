@@ -40,6 +40,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -99,17 +103,20 @@ internal fun CatalogHero(
     val heroHeight = catalogHeroHeight(remote)
     var televisionPage by remember(slides) { mutableIntStateOf(0) }
     val loops = !remote && slides.size > 1
-    val pager = key(loops) { rememberPagerState(initialPage = if (loops) 1 else 0) { slides.size + if (loops) 2 else 0 } }
-    fun slideIndex(page: Int) = if (loops) (page - 1 + slides.size) % slides.size else page
-    var hasFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(slides.size, pager.settledPage) {
-        if (loops && pager.settledPage == 0) pager.scrollToPage(slides.size)
-        else if (loops && pager.settledPage == slides.size + 1) pager.scrollToPage(1)
+    val pager = key(slides.size, loops) {
+        val initialPage = if (loops) (Int.MAX_VALUE / 2 / slides.size) * slides.size else 0
+        rememberPagerState(initialPage = initialPage) { if (loops) Int.MAX_VALUE else slides.size }
     }
-    LaunchedEffect(slides, remote, pager.settledPage, hasFocus) {
-        if (remote || hasFocus || slides.size < 2) return@LaunchedEffect
+    fun slideIndex(page: Int) = if (loops) page % slides.size else page
+    var hasFocus by remember { mutableStateOf(false) }
+    var visibleInWindow by remember { mutableStateOf(false) }
+    val owner = LocalContext.current.findActivity() as? LifecycleOwner
+    val lifecycle = owner?.lifecycle?.currentStateFlow?.collectAsState()?.value
+    val visible = (remote || visibleInWindow) && lifecycle?.isAtLeast(Lifecycle.State.RESUMED) != false
+    LaunchedEffect(slides, remote, pager.settledPage, hasFocus, visible) {
+        if (!visible || remote || hasFocus || slides.size < 2) return@LaunchedEffect
         delay(6500)
-        if (!pager.isScrollInProgress && pager.settledPage <= slides.size) pager.animateScrollToPage(pager.settledPage + 1)
+        if (!pager.isScrollInProgress && pager.settledPage < pager.pageCount - 1) pager.animateScrollToPage(pager.settledPage + 1)
     }
     val background = MaterialTheme.colorScheme.background
     val richSlides = remember(slides) {
@@ -119,8 +126,8 @@ internal fun CatalogHero(
     }
     val activePage = if (remote) televisionPage else slideIndex(pager.settledPage)
     fun displaySlide(index: Int): CatalogHeroSlide = richSlides[index] ?: slides[index]
-    LaunchedEffect(slides, activePage) {
-        if (enrich == null) return@LaunchedEffect
+    LaunchedEffect(slides, activePage, visible) {
+        if (!visible || enrich == null) return@LaunchedEffect
         val index = activePage.coerceIn(slides.indices)
         val candidates = if (remote || slides.size == 1) listOf(index) else listOf(index, (index + 1) % slides.size)
         candidates.forEach { candidate ->
@@ -151,22 +158,27 @@ internal fun CatalogHero(
         )
         return
     }
-    Box(Modifier.fillMaxWidth().clipToBounds().onFocusChanged { hasFocus = it.hasFocus }) {
-        HorizontalPager(pager) { page ->
+    Box(Modifier.fillMaxWidth().clipToBounds()
+        .onGloballyPositioned {
+            val bounds = it.boundsInWindow()
+            visibleInWindow = bounds.width > 0f && bounds.height > 0f
+        }
+        .onFocusChanged { hasFocus = it.hasFocus }) {
+        HorizontalPager(pager, beyondViewportPageCount = if (loops) 1 else 0) { page ->
             val index = slideIndex(page)
             val slide = displaySlide(index)
             Box(Modifier.fillMaxWidth().height(heroHeight).clipToBounds()
                 .background(MaterialTheme.colorScheme.surfaceContainer)) {
-                TmdbArtwork(slide.backdrop, true, artwork, Modifier.matchParentSize().graphicsLayer {
+                CatalogBannerArtwork(slide.backdrop, artwork, Modifier.matchParentSize().graphicsLayer {
                     val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                     scaleX = 1f + distance * .045f
                     scaleY = scaleX
-                }, hero = true, flat = true, shimmer = true, headers = slide.artworkHeaders)
+                }, headers = slide.artworkHeaders)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     0f to Color.Transparent, .40f to Color.Black.copy(alpha = .12f), 1f to Color.Black)))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, background))))
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 96.dp),
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 76.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val logo by key(slide.logo, slide.artworkHeaders) {
                         produceState<android.graphics.Bitmap?>(null) {
@@ -187,11 +199,35 @@ internal fun CatalogHero(
             }
         }
         val index = slideIndex(pager.currentPage).coerceIn(slides.indices)
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp),
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CatalogHeroActions(actions.isSaved(index), { actions.play(index) },
                 { actions.toggleSaved(index) }, { actions.open(index) })
+        }
+    }
+}
+
+@Composable
+private fun CatalogBannerArtwork(
+    path: String?, artwork: TmdbService, modifier: Modifier, headers: Map<String, String>,
+    animateChanges: Boolean = false,
+) {
+    BoxWithConstraints(modifier) {
+        val target = artworkTarget(constraints.maxWidth, constraints.maxHeight, false)
+        val cached = remember(path, artwork, target, headers) { path?.let { artwork.cachedBannerArtwork(it, target, headers) } }
+        val image by produceState(cached, path, artwork, target, headers) {
+            val next = cached ?: path?.let { artwork.artwork(it, wide = true, hero = true, target = target, headers = headers) }
+            if (next != null || path == null) value = next
+        }
+        val bitmap = cached ?: image.takeIf { path != null }
+        if (animateChanges) {
+            Crossfade(bitmap, Modifier.matchParentSize(), animationSpec = tween(210), label = "TV banner artwork") { frame ->
+                if (frame != null) Image(remember(frame) { frame.asImageBitmap() }, null,
+                    Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        } else if (bitmap != null) {
+            Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         }
     }
 }
@@ -242,7 +278,7 @@ private fun TelevisionCatalogHero(
     val action = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 6.dp, bottom = 2.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().height(catalogHeroHeight(remote = true))
             .focusRequester(banner).focusProperties {
@@ -258,9 +294,7 @@ private fun TelevisionCatalogHero(
             .clip(shape).border(3.dp, if (focused) Color.White else Color.Transparent, shape)
             .background(Color.Black)
             .clickable(role = Role.Button, onClickLabel = appStringResource(R.string.app_text_show_details), onClick = open)) {
-            Crossfade(slide.backdrop, Modifier.matchParentSize(), animationSpec = tween(210), label = "TV banner artwork") { image ->
-                TmdbArtwork(image, true, artwork, Modifier.fillMaxSize(), hero = true, flat = true, shimmer = true, headers = slide.artworkHeaders)
-            }
+            CatalogBannerArtwork(slide.backdrop, artwork, Modifier.matchParentSize(), slide.artworkHeaders, animateChanges = true)
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
                 0f to Color.Black.copy(alpha = .90f), .66f to Color.Transparent,
             )))

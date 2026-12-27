@@ -179,7 +179,7 @@ internal fun AddonExploreScreen(
             if (!LocalCatalogOnlyHome.current) CatalogSearchIcon(openSearch)
         }) { topPadding ->
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (rows.isNotEmpty()) item(key = "stremio-hero") {
                     val hero = featured?.visibleCatalogTitles()
                     when {
@@ -302,6 +302,7 @@ internal fun AddonExploreDetails(
     artwork: TmdbService,
     downloads: DownloadRepository,
     history: HistoryRepository,
+    seasonDownloads: SeasonDownloadQueue,
     close: () -> Unit,
     initialEpisodeToken: String? = null,
     preferredSeason: Int? = null,
@@ -320,8 +321,6 @@ internal fun AddonExploreDetails(
     audioLanguage: String = "",
 ) {
     val downloaded = rememberDownloadEntries(downloads)
-    val seasonDownloads = rememberSeasonDownload()
-    seasonDownloads.status.value?.let { SeasonDownloadProgress(it, seasonDownloads::close) }
     var issue by remember(preview.key) { mutableStateOf<String?>(null) }
     var retry by remember(preview.key) { mutableIntStateOf(0) }
     val loaded by produceState<Pair<AddonMedia, List<AddonEpisode>>?>(null, preview.key, retry) {
@@ -491,7 +490,7 @@ internal fun AddonExploreDetails(
             }, episodes = {
                 if (visible.isNotEmpty()) {
                     item(key = "season-download") {
-                        SeasonDownloadAction(visible.map(AddonEpisode::toMediaEpisode), downloads,
+                        SeasonDownloadAction(item.title, visible.map(AddonEpisode::toMediaEpisode), downloads,
                             Modifier.padding(horizontal = inset), seasonDownloads,
                             enqueue = catalogDownloadPage?.let { createPage ->
                                 { episode -> downloads.enqueueCatalogSources(createPage(media, item, episode),

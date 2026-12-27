@@ -36,7 +36,6 @@ internal fun <T> ExploreCatalogSearch(
     scopedProvider: SearchProviderOption? = null,
     supportedTypes: Set<CatalogSearchFilter>? = null,
     scopedSearch: (suspend (String, Int, Set<String>?, List<String>) -> ExplorePage<T>)? = null,
-    compactResults: Boolean = true,
     open: (T) -> Unit,
     browse: @Composable (submitRecent: (String) -> Unit, openSearch: () -> Unit) -> Unit,
 ) {
@@ -116,7 +115,13 @@ internal fun <T> ExploreCatalogSearch(
                             filter.accepts(if (title.anilist) MediaKind.anime else MediaKind.from(title.kind), title.searchContentType ?: title.kind.takeUnless { title.anilist })
                         }
                         reply.copy(titles = matches).also { if (page == 1) cachedPage = results to it }
-                    }, close = null, firstSearchFocus = firstMatch, compactResults = compactResults) { item, modifier ->
+                    }, close = null, firstSearchFocus = firstMatch, searchCategory = { item ->
+                        val title = titleOf(item)
+                        if (title.kind == "movie") CatalogSearchFilter.Movies
+                        else if (title.anilist || title.kind == "anime" || title.searchContentType == "anime") CatalogSearchFilter.Anime
+                        else if (MediaKind.from(title.kind) == MediaKind.series) CatalogSearchFilter.Shows
+                        else CatalogSearchFilter.Other
+                    }) { item, modifier ->
                     val title = titleOf(item)
                     MultimediaCard(title.title, title.poster, artwork, overlay = false, modifier.fillMaxWidth(),
                         catalogCard = true, backdrop = title.backdrop) { open(item) }

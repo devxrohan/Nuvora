@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -100,7 +102,7 @@ internal fun ProviderBrowseScreen(
     val searchFocus = remember { FocusRequester() }
     val firstMatchFocus = remember { FocusRequester() }
     var moveToResults by remember { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf(if (search) null else store.homeProviderKey()) }
+    var selected by remember(store, search) { mutableStateOf(if (search) null else store.homeProviderKey()) }
     val providerWindowOpen = LocalProviderWindowOpen.current
     var choosing by remember(providerWindowOpen) { mutableStateOf(false) }
     val sourcePicker = LocalHomeSourcePicker.current.takeUnless { search }
@@ -141,10 +143,18 @@ internal fun ProviderBrowseScreen(
     var retry by remember { mutableIntStateOf(0) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
-    val active = providers.firstOrNull { it.key == selected } ?: if (search) null else providers.maxByOrNull { provider ->
+    val preferred = providers.firstOrNull { it.key == selected }
+    val waitingForSelected = !search && !ready && selected != null && preferred == null
+    val active = preferred ?: if (search || waitingForSelected) null else providers.maxByOrNull { provider ->
         val language = provider.language?.let(::languageCodeOf) ?: provider.language
         (if (language != null && language in preferredLanguages) 2 else 0) +
             (if (preferredMediaFilters.any { it.accepts(provider) }) 1 else 0)
+    }
+    LaunchedEffect(ready, search, active?.key) {
+        if (!search && ready && restoreError == null && active != null && selected != active.key) {
+            selected = active.key
+            store.setHomeProviderKey(active.key)
+        }
     }
     val providerOptions = remember(providers, addons, nuvioKey) {
         buildList {
@@ -153,7 +163,7 @@ internal fun ProviderBrowseScreen(
             if (nuvioKey != null) add(SearchProviderOption("catalog:nuvio", "Nuvio", NUVIO_SEARCH_ICON))
         }
     }
-    val scopedProvider = if (homeSearchOnly) providers.firstOrNull { it.key == store.homeProviderKey() }
+    val scopedProvider = if (homeSearchOnly && ready) providers.firstOrNull { it.key == store.homeProviderKey() }
         ?: providers.firstOrNull(ProviderRef::hasHome) else null
     val term = submitted
     val typed = query.trim()
@@ -243,23 +253,25 @@ internal fun ProviderBrowseScreen(
                         selectedFilter in setOf(CatalogSearchFilter.All, CatalogSearchFilter.Movies, CatalogSearchFilter.Shows, CatalogSearchFilter.Documentaries)
                 }
                 val includeExtra = searchStremio != null || searchNuvio != null
-                val completed = linkedMapOf<Int, ProviderSection>()
+                val ranking = ProviderSearchRanking(term, priority)
                 var answered = 0
                 val cloud = launch {
                     val issues = sortedMapOf<Int, Pair<ProviderRef, String>>()
                     catalog.searchAll(orderedTargets, term, onFailure = { index, provider, issue ->
                         issues[index] = provider to issue
                         searchIssues = issues.values.toList()
-                    }) { index, section ->
+                    }, onResult = { index, section ->
                         answered++
                         val filtered = section.titles.filter {
                             selectedFilter.accepts(it.kind, it.contentType) && (!hideExplicit || !hasExplicitCatalogContent(it))
                         }
                         if (filtered.isNotEmpty()) {
-                            completed[index] = section.copy(titles = filtered)
-                            providerResults = rankProviderSearch(term, completed.values, priority)
+                            providerResults = withContext(Dispatchers.Default) {
+                                ranking.add(index, section.copy(titles = filtered))
+                                ranking.snapshot()
+                            }
                         }
-                    }
+                    })
                 }
                 val extra = if (includeExtra) launch {
                     kotlinx.coroutines.withTimeoutOrNull(15_000L) {
@@ -394,7 +406,7 @@ internal fun ProviderBrowseScreen(
                 }
             } else LazyColumn(Modifier.fillMaxSize(), state = listState,
                 contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(22.dp)),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                verticalArrangement = Arrangement.spacedBy(if (search) 14.dp else 10.dp)) {
                 if (!search && BuildConfig.CATALOG_PREVIEW == "shelf" && previewPicker != null) {
                     item(key = "catalog-shortcuts") {
                         Column {
@@ -528,7 +540,7 @@ internal fun ProviderBrowseScreen(
             }
         } else CatalogBrowseFrame(listState, hero.isNotEmpty() || initialLoading, title = null,
             actions = {
-                CatalogSelector(active?.name ?: "Provider") {
+                CatalogSelector(active?.name ?: selected?.substringAfter(':')?.takeIf { waitingForSelected } ?: "Provider") {
                     if (providers.isEmpty() && sourcePicker == null) openProviders() else setChoosing(true)
                 }
                 if (BuildConfig.CATALOG_PREVIEW == "header" && previewPicker != null) PreviewCatalogButton(previewPicker)
@@ -559,8 +571,10 @@ internal fun ProviderBrowseScreen(
             else retry++
         }
         if (!search) browseScope.launch { listState.scrollToItem(0) }
-        selected = it?.key
-        if (!search) store.setHomeProviderKey(selected)
+        if (it != null) {
+            selected = it.key
+            if (!search) store.setHomeProviderKey(it.key)
+        }
         setChoosing(false)
     }
 }

@@ -78,7 +78,7 @@ internal class ProviderCatalog(
     private data class DetailCacheEntry(val until: Long, val modified: Long, val value: ProviderTitleDetail)
     private val detailsCache = android.util.LruCache<String, DetailCacheEntry>(20)
     private data class ProviderRequest(
-        val provider: String, val version: Long, val value: String, val backgroundArtwork: Boolean = false,
+        val provider: String, val version: Long, val value: String, val backgroundArtwork: Boolean = false, val rejectVerification: Boolean = false,
     )
     private data class Timed<T>(val until: Long, val result: T)
     private val detailRequests = RequestCoalescer<ProviderRequest, ProviderTitleDetail>()
@@ -175,13 +175,13 @@ internal class ProviderCatalog(
             .distinctBy(ProviderTitle::key)
     }
 
-    suspend fun search(provider: ProviderRef, query: String, refresh: Boolean = false): List<ProviderTitle> {
-        val key = ProviderRequest(provider.key, versionOf(provider), query.trim())
+    suspend fun search(provider: ProviderRef, query: String, refresh: Boolean = false, rejectVerification: Boolean = false): List<ProviderTitle> {
+        val key = ProviderRequest(provider.key, versionOf(provider), query.trim(), rejectVerification = rejectVerification)
         return searches.await(key) {
             val now = android.os.SystemClock.elapsedRealtime()
             if (refresh) searchCache.remove(key)
             searchCache.get(key)?.takeIf { it.until > now }?.result ?: objectCall("search",
-                provider.params().put("query", key.value))
+                provider.params().put("query", key.value).put("rejectVerification", rejectVerification))
                 .objects("items").mapNotNull { title(provider, it) }.distinctBy(ProviderTitle::key)
                 .rankSearchTitles(query, ProviderTitle::name).also { results ->
                     searchCache.put(key, Timed(now + if (results.isEmpty()) 20_000 else 120_000, results))
@@ -206,25 +206,26 @@ internal class ProviderCatalog(
         providers: List<ProviderRef>,
         query: String,
         onFailure: (index: Int, provider: ProviderRef, issue: String) -> Unit = { _, _, _ -> },
-        onResult: (index: Int, section: ProviderSection) -> Unit,
+        onResult: suspend (index: Int, section: ProviderSection) -> Unit,
     ) {
         kotlinx.coroutines.withTimeoutOrNull(30_000L) {
             coroutineScope {
                 val gate = Semaphore(6)
+                val delivery = kotlinx.coroutines.sync.Mutex()
                 providers.forEachIndexed { index, provider ->
                     launch {
-                        gate.withPermit {
-                            val found = try {
+                        val found = try {
+                            gate.withPermit {
                                 kotlinx.coroutines.withTimeoutOrNull(8_000L) { search(provider, query) }
                                     ?: throw java.io.IOException("Provider search timed out")
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (error: Exception) {
-                                onFailure(index, provider, providerFailureMessage(error))
-                                return@withPermit
                             }
-                            onResult(index, ProviderSection(provider.name, found, provider.key))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            onFailure(index, provider, providerFailureMessage(error))
+                            return@launch
                         }
+                        delivery.withLock { onResult(index, ProviderSection(provider.name, found, provider.key)) }
                     }
                 }
             }
@@ -253,14 +254,14 @@ internal class ProviderCatalog(
         }
     }
 
-    suspend fun details(title: ProviderTitle, backgroundArtwork: Boolean = false, refresh: Boolean = false): ProviderTitleDetail {
+    suspend fun details(title: ProviderTitle, backgroundArtwork: Boolean = false, refresh: Boolean = false, rejectVerification: Boolean = false): ProviderTitleDetail {
         val modified = versionOf(title.provider)
-        return detailRequests.await(ProviderRequest(title.provider.key, modified, title.url, backgroundArtwork)) {
+        return detailRequests.await(ProviderRequest(title.provider.key, modified, title.url, backgroundArtwork, rejectVerification)) {
             val elapsed = android.os.SystemClock.elapsedRealtime()
             if (refresh) detailsCache.remove(title.key)
             detailsCache.get(title.key)?.takeIf { it.modified == modified && elapsed < it.until }?.let { return@await it.value }
             val data = objectCall("load", title.provider.params().put("url", title.url)
-                .put("backgroundArtwork", backgroundArtwork))
+                .put("backgroundArtwork", backgroundArtwork).put("rejectVerification", rejectVerification))
             val detailType = data.text("type") ?: data.text("contentType")
             val rawEpisodes = data.objects("episodes")
             val episodeItems = rawEpisodes.map { episode ->
@@ -299,20 +300,26 @@ internal class ProviderCatalog(
                 data.text("dataUrl"),
                 episodeNumbers,
             ).also {
-                if (!backgroundArtwork) {
+                val complete = it.movieData?.isNotBlank() == true || it.item.episodes.any { episode -> episode.url.isNotBlank() }
+                if (!backgroundArtwork || complete) {
                     detailsCache.put(title.key, DetailCacheEntry(android.os.SystemClock.elapsedRealtime() + 600_000L, modified, it))
                 }
             }
         }
     }
 
-    suspend fun sources(title: ProviderTitle, token: String, refresh: Boolean = false,
-        log: DiscoveryLog? = null): List<StreamResult> {
+    fun cachedSources(title: ProviderTitle, token: String): List<StreamResult>? {
         val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
+        return linkCache.get(key)?.takeIf { it.until > android.os.SystemClock.elapsedRealtime() }?.result
+    }
+
+    suspend fun sources(title: ProviderTitle, token: String, refresh: Boolean = false,
+        log: DiscoveryLog? = null, rejectVerification: Boolean = false): List<StreamResult> {
+        val key = ProviderRequest(title.provider.key, versionOf(title.provider), token, rejectVerification = rejectVerification)
         return linkRequests.await(key) {
             val now = android.os.SystemClock.elapsedRealtime()
             if (refresh) linkCache.remove(key)
-            linkCache.get(key)?.takeIf { it.until > now }?.result ?: resolveSources(title, token, log).also { results ->
+            linkCache.get(key)?.takeIf { it.until > now }?.result ?: resolveSources(title, token, log, rejectVerification).also { results ->
                 if (results.isNotEmpty()) {
                     val ttl = if (results.any(StreamResult::mayExpireQuickly)) 90_000L else 20 * 60_000L
                     linkCache.put(key, Timed(android.os.SystemClock.elapsedRealtime() + ttl, results))
@@ -326,9 +333,9 @@ internal class ProviderCatalog(
         return (emptySources.get(key) ?: 0L) > android.os.SystemClock.elapsedRealtime()
     }
 
-    private suspend fun resolveSources(title: ProviderTitle, token: String, log: DiscoveryLog?): List<StreamResult> {
+    private suspend fun resolveSources(title: ProviderTitle, token: String, log: DiscoveryLog?, rejectVerification: Boolean): List<StreamResult> {
         val key = ProviderRequest(title.provider.key, versionOf(title.provider), token)
-        val result = objectCall("loadLinks", title.provider.params().put("data", token))
+        val result = objectCall("loadLinks", title.provider.params().put("data", token).put("rejectVerification", rejectVerification))
         val links = result.objects("links")
         if (log != null) {
             val missing = links.count { it.text("url") == null }

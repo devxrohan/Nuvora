@@ -14,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import java.time.Year
 
 @Composable
@@ -53,7 +51,6 @@ internal fun AnimeExploreScreen(
     ExploreCatalogSearch(appStringResource(R.string.catalog_search_anime), language, history, artwork,
         tmdbKey = settings.tmdbKey,
         scopedProvider = SearchProviderOption("anilist", "AniList", null),
-        compactResults = false,
         supportedTypes = setOf(CatalogSearchFilter.Anime, CatalogSearchFilter.AnimeMovies, CatalogSearchFilter.Ova), itemKey = TmdbTitle::key, titleOf = { it },
         search = { term, page -> catalog.search(term, page, language) }, open = open) { _, openSearch ->
         val state = rememberLazyListState()
@@ -107,7 +104,7 @@ internal fun AnimeExploreScreen(
             if (!LocalCatalogOnlyHome.current) CatalogSearchIcon(openSearch)
         }) { topPadding ->
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = topPadding, bottom = navigationEndPadding(24.dp)),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = AnimeShelf.Trending.name) {
                     key(language, genre, year, rating) {
                     AnimeShelfRow(AnimeShelf.Trending, catalog, artwork, loadShelf, open, heroActions,
@@ -156,11 +153,9 @@ private fun AnimeShelfRow(
                     titles.isEmpty() -> MissingCatalogHero()
                     else -> {
                         val featured = remember(titles) { titles.take(5) }
-                        val images by produceState<List<CatalogHeroSlide>?>(null, featured) {
-                            value = coroutineScope { featured.map { title -> async { anime.hero(title) } }.map { it.await() } }
-                        }
-                        CatalogHero(images ?: featured.map { it.heroSlide() }, artwork, usesTelevisionLayout(),
-                            heroActions.forItems { index: Int -> featured[index] })
+                        CatalogHero(featured.map { it.heroSlide() }, artwork, usesTelevisionLayout(),
+                            heroActions.forItems { index: Int -> featured[index] },
+                            enrich = { index -> anime.hero(featured[index]) })
                     }
                 }
             }

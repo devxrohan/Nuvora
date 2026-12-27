@@ -24,6 +24,7 @@ internal fun AddonsScreen(
     artwork: TmdbService,
     downloads: DownloadRepository,
     history: HistoryRepository,
+    seasonDownloads: SeasonDownloadQueue,
     open: (PlaybackLaunch) -> Unit,
     download: (MediaItem, StreamResult) -> Unit,
     bookmarked: (MediaItem) -> Boolean,
@@ -171,7 +172,7 @@ internal fun AddonsScreen(
     }
 
     title?.let { selected ->
-        AddonExploreDetails(selected, store, artwork, downloads, history, close = { title = null },
+        AddonExploreDetails(selected, store, artwork, downloads, history, seasonDownloads, close = { title = null },
             requestPlayback = requestPlayback, requestResume = requestResume, preference = preference, filter = filter, play = { launch ->
             title = null
             open(launch)

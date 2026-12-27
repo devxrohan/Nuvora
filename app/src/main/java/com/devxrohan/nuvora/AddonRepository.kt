@@ -518,6 +518,8 @@ internal class AddonRepository(context: Context) {
         excludedOrigins: Set<String> = emptySet(),
         workers: Int = 4,
         log: DiscoveryLog? = null,
+        onBatch: ((List<StreamResult>) -> Unit)? = null,
+        budget: CatalogSearchBudget? = null,
     ): List<StreamResult> = coroutineScope {
         val ownerAddress = if (skipOwner) ownStreamAddon(media)?.address else null
         val candidates = eligibleStreamAddons(media, video, season, episode).filter {
@@ -535,7 +537,8 @@ internal class AddonRepository(context: Context) {
                 val found = slots.withPermit {
                     log?.record(addon.name, "Searching")
                     try {
-                        val sources = withTimeoutOrNull(18_000) { resolveAddonSources(addon, media, video, season, episode) }
+                        suspend fun load() = withTimeoutOrNull(18_000) { resolveAddonSources(addon, media, video, season, episode) }
+                        val sources = if (budget == null) load() else budget.run { load() }
                         if (sources == null) log?.record(addon.name, "Timed out")
                         else log?.result(addon.name, sources)
                         sources.orEmpty()
@@ -548,6 +551,7 @@ internal class AddonRepository(context: Context) {
                 }
                 updates.withLock {
                     results[index] = found
+                    onBatch?.invoke(found)
                     onProgress?.invoke(results.count { it != null }, candidates.size, snapshot())
                 }
             }

@@ -519,7 +519,7 @@ internal class TmdbService(
         val title = toTitle(data, kind) ?: return null
         val today = LocalDate.now()
         fun JSONObject.date(key: String) = text(key)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        fun eligible(date: LocalDate?) = date != null && date.isAfter(follow.since) && !date.isAfter(today)
+        fun eligible(date: LocalDate?) = releaseDateQualifies(date, follow.since, today)
         return when (follow.type) {
             ReleaseAlertType.Episode -> {
                 val last = data.optJSONObject("last_episode_to_air") ?: return null
@@ -749,12 +749,10 @@ internal class TmdbService(
         }
     }
 
-    suspend fun artwork(
-        path: String, wide: Boolean, hero: Boolean = false, profile: Boolean = false,
-        target: ArtworkTarget? = null, providerIcon: Boolean = false,
-        headers: Map<String, String> = emptyMap(),
-        compactIcon: Boolean = false,
-    ): Bitmap? {
+    private fun artworkKey(
+        path: String, wide: Boolean, hero: Boolean, profile: Boolean, target: ArtworkTarget?,
+        providerIcon: Boolean, headers: Map<String, String>, compactIcon: Boolean,
+    ): ArtworkKey? {
         val size = when {
             profile -> if (television) "h632" else "w185"
             hero -> if (target != null && target.width <= 780) "w780" else "w1280"
@@ -776,8 +774,23 @@ internal class TmdbService(
                 if (!name.equals("Host", true)) runCatching { set(name, value) }
             }
         }.build()
+        return ArtworkKey(url, maxDimension, target, requestHeaders)
+    }
+
+    fun cachedBannerArtwork(path: String, target: ArtworkTarget?, headers: Map<String, String>): Bitmap? =
+        artworkKey(path, true, true, false, target, false, headers, false)?.let(images::get)
+
+    suspend fun artwork(
+        path: String, wide: Boolean, hero: Boolean = false, profile: Boolean = false,
+        target: ArtworkTarget? = null, providerIcon: Boolean = false,
+        headers: Map<String, String> = emptyMap(),
+        compactIcon: Boolean = false,
+    ): Bitmap? {
+        val cacheKey = artworkKey(path, wide, hero, profile, target, providerIcon, headers, compactIcon) ?: return null
+        val url = cacheKey.url
+        val maxDimension = cacheKey.size
+        val requestHeaders = cacheKey.headers
         val hasHeaders = requestHeaders.size > 0
-        val cacheKey = ArtworkKey(url, maxDimension, target, requestHeaders)
         images.get(cacheKey)?.let { return it }
         return imageRequests.await(cacheKey) {
             imageSlots.withPermit {

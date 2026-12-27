@@ -71,6 +71,7 @@ internal fun ProviderDetailDialog(
     artwork: TmdbService,
     downloads: DownloadRepository,
     history: HistoryRepository,
+    seasonDownloads: SeasonDownloadQueue,
     tmdbKey: String,
     tmdbLanguage: String,
     close: () -> Unit,
@@ -89,8 +90,6 @@ internal fun ProviderDetailDialog(
     play: (PlaybackLaunch) -> Unit,
 ) {
     val downloadEntries = rememberDownloadEntries(downloads)
-    val seasonDownloads = rememberSeasonDownload()
-    seasonDownloads.status.value?.let { SeasonDownloadProgress(it, seasonDownloads::close) }
     var detail by remember(title) { mutableStateOf<ProviderTitleDetail?>(null) }
     var error by remember(title) { mutableStateOf<String?>(null) }
     var episode by remember(title) { mutableStateOf<MediaEpisode?>(null) }
@@ -103,7 +102,9 @@ internal fun ProviderDetailDialog(
     var sourceToken by remember(title) { mutableStateOf<String?>(null) }
     val sourceEpisodeKey = episode?.let(::providerEpisodeKey)
     var sourceRevision by remember(title, sourceToken, sourceEpisodeKey) { mutableIntStateOf(0) }
-    var sources by remember(title, sourceToken, sourceEpisodeKey, sourceRevision) { mutableStateOf<List<StreamResult>?>(null) }
+    var sources by remember(title, sourceToken, sourceEpisodeKey, sourceRevision) {
+        mutableStateOf(sourceToken?.let { catalog.cachedSources(title, it) })
+    }
     var sourceQuery by remember(title, sourceToken) { mutableStateOf("") }
     var hdOnly by remember(title, sourceToken) { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
@@ -148,9 +149,8 @@ internal fun ProviderDetailDialog(
     }
     LaunchedEffect(title, sourceToken, sourceEpisodeKey, sourceRevision) {
         val token = sourceToken ?: return@LaunchedEffect
-        sources = null
         error = null
-        try { sources = catalog.sources(title, token) }
+        try { sources = catalog.sources(title, token, refresh = sourceRevision > 0) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) { error = providerIssue(failure).message }
     }
@@ -301,10 +301,10 @@ internal fun ProviderDetailDialog(
                     Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (sources == null && issue == null) item(key = "finding-sources") { PlaybackStartupProgress("Finding sources…") }
-                if (sources?.isEmpty() == true) item(key = "no-sources") { Text(appStringResource(R.string.app_text_no_playback_sources)) }
+                if (sources?.isEmpty() == true) item(key = "no-sources") { SourceEmptyMessage(appStringResource(R.string.no_links_found)) }
                 if (ordered.isNotEmpty()) item(key = "source-filters") {
                     SourceSheetFilters(sourceQuery, { sourceQuery = it }, hdOnly, { hdOnly = !hdOnly })
-                    if (visibleSources.isEmpty()) Text(appStringResource(R.string.app_text_no_sources_match_these_filters))
+                    if (visibleSources.isEmpty()) SourceEmptyMessage(appStringResource(R.string.app_text_no_sources_match_these_filters))
                 }
                 items(visibleSources, key = { it.url + "\u0000" + it.headers.toSortedMap() }) { stream ->
                     if (stream !in playable) {
@@ -340,7 +340,7 @@ internal fun ProviderDetailDialog(
                 if (hasEpisodePane && current != null) {
                     val choices = episodes.pages(selectedSeason, dub).flatten()
                     if (choices.any { it.url.isNotBlank() }) item(key = "season-download") {
-                        SeasonDownloadAction(choices, downloads, Modifier.padding(horizontal = inset), seasonDownloads) { episode, publish ->
+                        SeasonDownloadAction(current.title, choices, downloads, Modifier.padding(horizontal = inset), seasonDownloads) { episode, publish ->
                             publish(episodeMediaItem(current, episode), orderDownloadSources(
                                 catalog.sources(title, episode.url), preference, filter, audioLanguage))
                         }
