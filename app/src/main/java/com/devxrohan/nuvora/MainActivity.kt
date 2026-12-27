@@ -743,6 +743,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val item = catalogItem.copy(episodes = episodes.map(AddonEpisode::toMediaEpisode))
         val episode = when {
             item.kind == MediaKind.movie || item.kind == MediaKind.livestream -> null
+            episodes.isEmpty() && addons.canPlayTitleWithoutEpisodes(media) -> null
             resume != null -> resume.resumeEpisode(item.episodes) ?: resume.catalogEpisodeSelection()?.let { selected ->
                 val episode = catalogSourceEpisode(selected.season, selected.episode)
                 val originalToken = resume.resumeEpisodeToken?.takeIf { it.startsWith("${media.id}:") }

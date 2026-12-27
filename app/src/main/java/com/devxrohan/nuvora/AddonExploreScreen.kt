@@ -339,6 +339,9 @@ internal fun AddonExploreDetails(
     }
     val episodic = media.item.kind != MediaKind.movie && media.item.kind != MediaKind.livestream
     val episodes = loaded?.second.orEmpty().takeIf { episodic }.orEmpty()
+    val standaloneTitle = remember(loaded, episodic, store) {
+        episodic && loaded != null && episodes.isEmpty() && store.canPlayTitleWithoutEpisodes(media)
+    }
     val catalogItem = media.item.let { if (preview.item.isHomeCatalogTitle) it.asHomeCatalogTitle() else it }
     val item = catalogItem.copy(episodes = episodes.map(AddonEpisode::toMediaEpisode))
     val groups = episodes.groupBy { it.season ?: 0 }
@@ -429,18 +432,18 @@ internal fun AddonExploreDetails(
             val visible = groups[season].orEmpty()
             val television = usesTelevisionLayout()
             val movieOrLive = item.kind == MediaKind.movie || item.kind == MediaKind.livestream
-            val showActions = resumePlayback != null || movieOrLive
+            val showActions = resumePlayback != null || movieOrLive || standaloneTitle
             val primaryActions: @Composable () -> Unit = {
                 Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val playAction: (() -> Unit)? = when {
                         resumePlayback != null -> ({
                             (resumePlayback.season ?: resumePlayback.item.playbackSeason)?.let(selectSeason)
                             val episode = resumePlayback.resumeEpisode(item.episodes)
-                            if (requestCatalogPlayback != null && (!episodic || episode != null)) {
+                            if (requestCatalogPlayback != null && (!episodic || standaloneTitle || episode != null)) {
                                 requestCatalogPlayback(media, item, episode, resumePlayback)
                             } else requestResume(resumePlayback)
                         })
-                        movieOrLive -> ({ playVideo(null) })
+                        movieOrLive || standaloneTitle -> ({ playVideo(null) })
                         else -> visible.firstOrNull()?.let { episode -> { playVideo(episode) } }
                     }
                     if (television) TelevisionDetailActions(bookmarked, { bookmark?.invoke(item, !bookmarked) },

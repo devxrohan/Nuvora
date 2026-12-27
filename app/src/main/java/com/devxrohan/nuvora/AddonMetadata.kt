@@ -36,10 +36,21 @@ internal fun addonMetadata(base: MediaItem, row: JSONObject, id: String): MediaI
         imdbId = imdbId, tmdbId = tmdbId,
         contentRating = row.text("certification") ?: row.text("contentRating") ?: base.contentRating,
         syncData = base.syncData + listOfNotNull(
+            row.optJSONObject("behaviorHints")?.text("defaultVideoId")?.let { "stremioDefaultVideoId" to it },
             catalogQualityLabel(row.text("quality") ?: row.text("videoQuality") ?: row.text("resolution"),
                 row.text("name") ?: base.title)?.let { "catalogQuality" to it }
         ).toMap(),
     )
+}
+
+internal fun JSONObject.addonStreamRows(id: String): Map<String, List<JSONObject>> = buildMap {
+    val titleStreams = objects("streams")
+    if (titleStreams.isNotEmpty()) put(id, titleStreams)
+    for (video in objects("videos")) {
+        val token = video.text("id") ?: continue
+        val streams = video.objects("streams")
+        if (streams.isNotEmpty()) put(token, streams)
+    }
 }
 
 private fun JSONObject.addonStrings(key: String): List<String> {

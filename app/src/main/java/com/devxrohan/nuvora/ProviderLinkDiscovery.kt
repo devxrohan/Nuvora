@@ -296,6 +296,8 @@ internal suspend fun DetailDiscovery.fallbackLinks(
     }
     val scrapers = nuvio.repositories.value.sourceScrapers(title.kind).sortedByDescending { nuvio.sourceUsage(it.second.id) }
     val owner = addons.installed.value.firstOrNull { it.enabled && it.hasResource("stream") }
+        ?: existingMedia?.owner?.takeIf { it.enabled && it.hasResource("meta") }
+        ?: existingMedia?.takeIf { it.inlineStreamRows.isNotEmpty() }?.owner
     if (scrapers.isEmpty()) log?.record("Nuvio", "No enabled scrapers for this title")
     if (owner == null) log?.record("Stremio", "No enabled stream add-ons")
     val scanTimeout = if (budget == null) 25_000L else null

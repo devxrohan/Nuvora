@@ -88,6 +88,7 @@ internal data class AddonMedia(
     val item: MediaItem,
     val describingAddon: InstalledAddon? = null,
     val catalogEpisodes: List<AddonEpisode> = emptyList(),
+    val inlineStreamRows: Map<String, List<JSONObject>> = emptyMap(),
 ) {
     val key get() = "${owner.address}|$type|$id"
 }
@@ -467,9 +468,43 @@ internal class AddonRepository(context: Context) {
                     else -> it
                 }
             }
-            return media.copy(type = type, item = item, describingAddon = addon) to episodes
+            return media.copy(type = type, item = item, describingAddon = addon, catalogEpisodes = episodes,
+                inlineStreamRows = media.inlineStreamRows + info.addonStreamRows(media.id)) to episodes
         }
         return media to emptyList()
+    }
+
+    fun canPlayTitleWithoutEpisodes(media: AddonMedia): Boolean {
+        if (inlineSources(media, media.id, null, null).isNotEmpty()) return true
+        val ids = addonSourceIds(media.id, media.id, media.item, null, null)
+        return state.value.any { addon ->
+            addon.enabled && (addon.address == media.owner.address || addon.address == media.describingAddon?.address) &&
+                ids.any { addon.requestTypes("stream", media.type, it).isNotEmpty() }
+        }
+    }
+
+    private fun inlineSources(media: AddonMedia, video: String, season: Int?, episode: Int?): List<StreamResult> {
+        if (media.inlineStreamRows.isEmpty()) return emptyList()
+        val rows = addonSourceIds(media.id, video, media.item, season, episode)
+            .flatMap { media.inlineStreamRows[it].orEmpty() }
+        return orderedAddonStreams(rows, media.owner.name, media.item)
+            .filter(StreamResult::canPlayInApp).map { it.copy(addonOrigin = media.owner.streamOrigin) }
+    }
+
+    private suspend fun playbackInlineSources(
+        media: AddonMedia, video: String, season: Int?, episode: Int?,
+    ): List<StreamResult> {
+        val inline = inlineSources(media, video, season, episode)
+        if (inline.isNotEmpty() || media.describingAddon != null || media.owner.hasResource("stream")) return inline
+        if (state.value.none { it.enabled && it.address == media.owner.address }) return inline
+        val info = withTimeoutOrNull(8_000) {
+            media.owner.requestTypes("meta", media.type, media.id).firstSuccessful { type ->
+                request(endpoint(media.owner, "meta", type, media.id), ttl = 2_700_000)?.optJSONObject("meta")
+            }
+        } ?: return inline
+        val detailed = media.copy(item = addonMetadata(media.item, info, media.id),
+            inlineStreamRows = info.addonStreamRows(media.id))
+        return inlineSources(detailed, video, season, episode)
     }
 
     fun ownStreamAddon(media: AddonMedia): InstalledAddon? {
@@ -505,8 +540,12 @@ internal class AddonRepository(context: Context) {
     suspend fun firstSources(
         media: AddonMedia, video: String, season: Int?, episode: Int?, completedOrigins: MutableSet<String>,
     ): List<StreamResult> {
+        val inline = inlineSources(media, video, season, episode)
+        if (inline.isNotEmpty()) return inline
+        val candidates = eligibleStreamAddons(media, video, season, episode)
+        if (candidates.isEmpty()) return playbackInlineSources(media, video, season, episode)
         val finished = mutableSetOf<InstalledAddon>()
-        return firstPlayableProviderBatch(eligibleStreamAddons(media, video, season, episode), finished, workers = 4) { addon ->
+        return firstPlayableProviderBatch(candidates, finished, workers = 4) { addon ->
             withTimeoutOrNull(10_000) { resolveAddonSources(addon, media, video, season, episode) }.orEmpty()
         }.also { completedOrigins += finished.map(InstalledAddon::streamOrigin) }
     }
@@ -531,7 +570,13 @@ internal class AddonRepository(context: Context) {
         val results = arrayOfNulls<List<StreamResult>>(candidates.size)
         val slots = Semaphore(workers)
         val updates = Mutex()
-        fun snapshot() = results.filterNotNull().flatten().distinctBy(StreamResult::sourceChoiceKey)
+        val inline = if (candidates.isEmpty()) playbackInlineSources(media, video, season, episode)
+            else inlineSources(media, video, season, episode)
+        fun snapshot() = (inline + results.filterNotNull().flatten()).distinctBy(StreamResult::sourceChoiceKey)
+        if (inline.isNotEmpty()) {
+            onBatch?.invoke(inline)
+            onProgress?.invoke(0, candidates.size, inline)
+        }
         candidates.mapIndexed { index, addon ->
             async {
                 val found = slots.withPermit {
@@ -675,7 +720,8 @@ internal class AddonRepository(context: Context) {
         )
         val videos = value.objects("videos").mapNotNull(AddonEpisode::from)
             .distinctBy(AddonEpisode::id).sortedWith(compareBy({ it.season }, { it.episode }))
-        return AddonMedia(addon, mediaType, id, addonMetadata(base, value, id), catalogEpisodes = videos)
+        return AddonMedia(addon, mediaType, id, addonMetadata(base, value, id), catalogEpisodes = videos,
+            inlineStreamRows = value.addonStreamRows(id))
     }
 
     private fun endpoint(

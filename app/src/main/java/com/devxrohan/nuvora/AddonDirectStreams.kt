@@ -83,6 +83,9 @@ internal fun parseDirectAddonStream(row: JSONObject, addonName: String): StreamR
 }
 
 internal fun addonSourceIds(contentId: String, videoId: String, item: MediaItem, season: Int?, episode: Int?): List<String> {
+    val defaultVideo = item.syncData["stremioDefaultVideoId"].takeIf {
+        contentId == videoId && season == null && episode == null
+    }
     val bases = listOfNotNull(item.imdbId?.takeIf { it.matches(Regex("tt[0-9]+")) },
         item.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" },
         item.syncData["anilist"]?.toIntOrNull()?.takeIf { it > 0 }?.let { "anilist:$it" })
@@ -91,7 +94,7 @@ internal fun addonSourceIds(contentId: String, videoId: String, item: MediaItem,
         videoId == contentId && item.kind == MediaKind.movie -> bases
         else -> emptyList()
     }
-    return (listOf(videoId) + alternate).filter(String::isNotBlank).distinct()
+    return (listOfNotNull(defaultVideo, videoId) + alternate).filter(String::isNotBlank).distinct()
 }
 
 internal fun orderedAddonStreams(rows: List<JSONObject>, addonName: String, item: MediaItem): List<StreamResult> {
