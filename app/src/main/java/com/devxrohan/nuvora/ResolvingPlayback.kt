@@ -19,6 +19,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -39,8 +44,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+
+internal data class LinkPagePresentation(
+    val ranked: List<StreamResult> = emptyList(),
+    val sections: List<LinkQualitySection> = emptyList(),
+    val recovery: List<StreamResult> = emptyList(),
+    val catalogCounts: Map<CatalogSource, Int> = emptyMap(),
+)
 
 internal class PendingPlayback(
     val item: MediaItem,
@@ -49,24 +61,50 @@ internal class PendingPlayback(
     val chooseSource: Boolean = false,
     val onCloseLinks: (() -> Unit)? = null,
     val catalogPage: CatalogLinkPage? = null,
+    val autoSelectSource: Boolean = false,
+    sourceLimit: Int = 100,
+    val sourcePriority: CatalogSourcePriority = CatalogSourcePriority.Balanced,
 ) {
     var openedPlayer by mutableStateOf(false)
     var prepared by mutableStateOf<PlaybackLaunch?>(null)
     var candidates by mutableStateOf(emptyList<StreamResult>())
+    val hasCandidates by androidx.compose.runtime.derivedStateOf { candidates.isNotEmpty() }
     var scanning by mutableStateOf(false)
     var provider by mutableStateOf<String?>(null)
-    var resumeScan = false
     var loadedAt = 0L
+    var cachedPresentation: Pair<List<Any?>, LinkPagePresentation>? = null
     private var scanRoot: Job? = null
+    private var collectingForPlayback = false
+    var refreshCatalogSources = false
+    val playbackSourceLimit = catalogSourceLimit(sourceLimit)
+
+    fun beginPlayback() {
+        openedPlayer = true
+        collectingForPlayback = true
+        if (candidates.size >= playbackSourceLimit) stopScan()
+    }
+
+    fun returnToLinks() { collectingForPlayback = false }
+
+    fun acceptCandidates(streams: List<StreamResult>) {
+        val unique = streams.distinctBy(StreamResult::sourceChoiceKey)
+        candidates = if (collectingForPlayback && candidates.size < playbackSourceLimit) unique.take(playbackSourceLimit) else unique
+        if (collectingForPlayback && candidates.size >= playbackSourceLimit) stopScan()
+    }
+
 
     fun scanContext(scope: CoroutineScope, forceRefresh: Boolean = false): ProviderScanSession {
         val root = scanRoot ?: SupervisorJob(scope.coroutineContext[Job]).also { scanRoot = it }
         return ProviderScanSession(CoroutineScope(scope.coroutineContext + root), forceRefresh)
     }
 
+    fun isCurrent(session: ProviderScanSession): Boolean =
+        scanRoot?.isActive == true && session.scope.coroutineContext[Job] === scanRoot
+
     fun stopScan() {
         scanRoot?.cancel()
         scanRoot = null
+        scanning = false
     }
 
     fun collectMore(launch: PlaybackLaunch, scope: CoroutineScope) {
@@ -74,9 +112,11 @@ internal class PendingPlayback(
         val load = launch.additionalSources
         if (progressive == null && load == null) return
         scanning = true
-        scanContext(scope).scope.launch {
+        val session = scanContext(scope)
+        session.scope.launch {
             fun append(streams: List<StreamResult>) {
-                candidates = (candidates + streams.filter(StreamResult::canPlayInApp)).distinctBy(StreamResult::sourceChoiceKey)
+                if (!isCurrent(session)) return
+                acceptCandidates(candidates + streams.filter(StreamResult::canPlayInApp))
             }
             try {
                 if (progressive != null) progressive(::append) else load?.invoke()?.let(::append)
@@ -85,7 +125,7 @@ internal class PendingPlayback(
             } catch (_: Exception) {
                 // Keep the sources already found.
             } finally {
-                scanning = false
+                if (isCurrent(session)) scanning = false
             }
         }
     }
@@ -99,7 +139,9 @@ internal data class LinkPageKey(val title: String, val season: Int?, val episode
 internal class LinkPageSession {
     private data class EntryKey(val links: LinkPageKey, val catalog: Boolean)
     private data class Page(
-        val launch: PlaybackLaunch, val provider: String?, val savedAt: Long, val partial: Boolean,
+        val launch: PlaybackLaunch, val provider: String?, val savedAt: Long,
+        val presentation: Pair<List<Any?>, LinkPagePresentation>?,
+        val catalogPolicy: Pair<Int, CatalogSourcePriority>?,
     )
     private val pages = android.util.LruCache<EntryKey, Page>(12)
     private val played = android.util.LruCache<LinkPageKey, PlaybackLaunch>(8)
@@ -111,7 +153,7 @@ internal class LinkPageSession {
             startPaused = false, resumeOnPlay = false, resumeFraction = null,
             explicitResume = true, skipFindingScreen = true,
             additionalSources = null, streamAdditionalSources = null,
-            autoLoadAdditionalSources = false, providerScan = null,
+            autoLoadAdditionalSources = false,
         ))
     }
 
@@ -120,12 +162,15 @@ internal class LinkPageSession {
     fun restore(key: LinkPageKey, request: PendingPlayback, resumePosition: Long?) {
         val catalog = request.catalogPage != null
         val page = cached(EntryKey(key, catalog)) ?: return
+        if (catalog && page.catalogPolicy != (request.playbackSourceLimit to request.sourcePriority)) {
+            request.refreshCatalogSources = true
+            return
+        }
         request.prepared = page.launch.copy(startPositionMs = resumePosition, explicitResume = resumePosition != null)
         request.candidates = page.launch.candidates
         request.provider = page.provider
         request.loadedAt = page.savedAt
-        // A saved catalog result remains usable even when the user left while other providers were running.
-        request.resumeScan = page.partial && !catalog
+        request.cachedPresentation = page.presentation
     }
 
     private fun cached(key: EntryKey): Page? = pages.get(key)?.takeIf {
@@ -145,7 +190,8 @@ internal class LinkPageSession {
         val catalog = request.catalogPage
         val savedAt = if (catalog == null) request.loadedAt else android.os.SystemClock.elapsedRealtime()
         pages.put(EntryKey(key, catalog != null), Page(saved, request.provider, savedAt,
-            request.scanning || request.resumeScan))
+            request.cachedPresentation,
+            if (catalog == null) null else request.playbackSourceLimit to request.sourcePriority))
     }
 }
 
@@ -156,26 +202,33 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
     var failure by remember(request) { mutableStateOf(false) }
     var attempt by remember(request) { mutableIntStateOf(0) }
     var closing by remember(request) { mutableStateOf(false) }
+    LaunchedEffect(request, handingOff) {
+        if (!handingOff) request.returnToLinks()
+    }
     val owner = LocalContext.current.findActivity() as? androidx.lifecycle.LifecycleOwner
     LaunchedEffect(request, attempt, owner, closing) {
         if (closing) return@LaunchedEffect
         val page = request.catalogPage
         if (page != null) {
-            if (request.scanning || request.prepared != null && !request.resumeScan) return@LaunchedEffect
+            if (request.scanning) return@LaunchedEffect
+            val recoverCloudstream = request.prepared != null
+            if (recoverCloudstream && request.openedPlayer) return@LaunchedEffect
+            if (recoverCloudstream && request.candidates.any { it.catalogSource() == CatalogSource.Cloudstream }) {
+                return@LaunchedEffect
+            }
             request.scanning = true
-            request.resumeScan = false
-            request.scanContext(scanScope, forceRefresh = attempt > 0).scope.launch {
+            val session = request.scanContext(scanScope, forceRefresh = attempt > 0)
+            session.scope.launch {
                 try {
-                    val cached = request.candidates
-                    page.sources(page.episode, refresh = attempt > 0).collect { batch ->
-                        request.candidates = if (cached.isEmpty()) batch else
-                            (cached + batch).distinctBy(StreamResult::sourceChoiceKey)
+                    val results = if (recoverCloudstream) page.cloudstreamSources(page.episode, refresh = attempt > 0 || request.refreshCatalogSources)
+                        else page.sources(page.episode, refresh = attempt > 0 || request.refreshCatalogSources)
+                    results.collect { batch ->
+                        if (!request.isCurrent(session)) return@collect
+                        request.acceptCandidates(if (recoverCloudstream) request.candidates + batch else batch)
                         if (request.prepared == null && request.candidates.isNotEmpty()) {
                             request.prepared = page.launch(request.candidates.first(), request.candidates)
                             request.loadedAt = android.os.SystemClock.elapsedRealtime()
                         }
-                        // Keep the first result immediate and coalesce follow-up updates.
-                        delay(220)
                     }
                     failure = request.candidates.isEmpty()
                 } catch (cancelled: CancellationException) {
@@ -184,7 +237,7 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                     DiscoveryLog().failure("Catalog", "Discovery", error)
                     failure = request.candidates.isEmpty()
                 } finally {
-                    request.scanning = false
+                    if (request.isCurrent(session)) request.scanning = false
                 }
             }
             return@LaunchedEffect
@@ -213,7 +266,6 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                     request.candidates = (request.candidates + found.candidates.ifEmpty { listOf(found.stream) })
                         .distinctBy(StreamResult::sourceChoiceKey)
                     request.loadedAt = android.os.SystemClock.elapsedRealtime()
-                    request.resumeScan = false
                     request.collectMore(found, scanScope)
                 }
             } catch (cancelled: CancellationException) {
@@ -223,12 +275,17 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                 failure = true
             }
         }
-        if (request.prepared != null && !request.resumeScan) return@LaunchedEffect
+        if (request.prepared != null) return@LaunchedEffect
         if (request.chooseSource || owner == null) resolve()
         else owner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             if (!failure && request.prepared == null) resolve()
             awaitCancellation()
         }
+    }
+    fun dismissPage() {
+        if (handingOff || closing) return
+        request.stopScan()
+        closing = true
     }
     val transition = remember(request) { androidx.compose.animation.core.Animatable(if (request.openedPlayer) 1f else 0f) }
     LaunchedEffect(request, closing) {
@@ -237,27 +294,73 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
             androidx.compose.animation.core.tween(durationMillis = if (closing) 185 else 235))
         if (closing) close()
     }
-    if (!request.chooseSource) BackHandler(onBack = close)
+    if (!request.chooseSource || request.autoSelectSource) BackHandler(onBack = close)
     val ready = request.prepared
-    if (request.chooseSource) {
+    fun startSelectedSource(stream: StreamResult, recoveryOrder: List<StreamResult>) {
+        if (ready == null || closing || handingOff) return
+        request.beginPlayback()
+        val launch = request.catalogPage?.launch(stream, recoveryOrder) ?: ready
+        val moreSources = request.scanning || request.candidates.size > recoveryOrder.size
+        play(launch.copy(stream = stream, candidates = recoveryOrder,
+            skipFindingScreen = true, preferNextSourceOnStartup = true, refreshSources = null,
+            additionalSources = null,
+            streamAdditionalSources = if (moreSources) ({ emit ->
+                appendCatalogLinks(request, recoveryOrder, quality, settings, emit)
+            }) else null, autoLoadAdditionalSources = moreSources))
+    }
+    LaunchedEffect(request, ready, request.hasCandidates, request.scanning) {
+        if (!request.autoSelectSource || request.openedPlayer || ready == null || handingOff || closing) return@LaunchedEffect
+        val ordered = withContext(Dispatchers.Default) {
+            orderDiscoverySources(request.candidates.filter(StreamResult::canPlayInApp),
+                quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
+        }.take(request.playbackSourceLimit)
+        val first = ordered.firstOrNull()
+        if (first != null) startSelectedSource(first, ordered)
+        else if (!request.scanning) failure = true
+    }
+    if (request.chooseSource && !request.autoSelectSource) {
         fun refresh() {
             request.stopScan()
             request.prepared = null
             request.candidates = emptyList()
+            request.cachedPresentation = null
             request.provider = null
-            request.resumeScan = false
             failure = false
             attempt++
         }
-        val candidates = request.candidates
         val page = request.catalogPage
         val provider = request.provider
         val linkListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        var navigationRevision by remember(request) { mutableStateOf(0) }
+        var navigating by remember(request) { mutableStateOf(false) }
+        LaunchedEffect(navigationRevision) {
+            if (navigating) {
+                delay(180)
+                navigating = false
+            }
+        }
+        LaunchedEffect(page, linkListState, handingOff) {
+            val budget = page?.budget ?: return@LaunchedEffect
+            try {
+                snapshotFlow { !handingOff && (linkListState.isScrollInProgress || navigating) }.collect { budget.setScrolling(it) }
+            } finally {
+                budget.setScrolling(false)
+            }
+        }
+        val icons = remember(request) { LinkProviderIcons() }
+        val presentationKey = listOf(provider, quality, settings.qualityFilter, settings.audioLanguage)
         val presentation by rememberLinkPresentation(
-            identity = listOf(request, attempt, provider, quality, settings.qualityFilter, settings.audioLanguage),
-            input = candidates,
-            initial = Triple(emptyList<StreamResult>(), emptyList<LinkQualitySection>(), emptyList<StreamResult>()),
+            identity = listOf(request, attempt, presentationKey),
+            input = emptyList<StreamResult>(),
+            readInput = { request.candidates },
+            navigationPaused = { navigating },
+            initial = request.cachedPresentation?.takeIf { it.first == presentationKey }?.second ?: LinkPagePresentation(),
             deferWhileScrolling = linkListState,
+            onPresentation = { request.cachedPresentation = presentationKey to it },
+            stageInput = { previous, current ->
+                val cached = request.cachedPresentation?.takeIf { it.first == presentationKey }?.second?.ranked
+                nextPresentedLinks(previous ?: cached, current)
+            },
         ) { links ->
             val ordered = orderDiscoverySources(links, quality, settings.qualityFilter, settings.audioLanguage)
             val visible = when {
@@ -271,18 +374,17 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                 val (preferred, other) = sources.partition { it.hasPreferredDiscoveryAudio(settings.audioLanguage) }
                 preferred + other
             }
-            Triple(ordered, sections, playback)
+            val counts = if (page == null) emptyMap() else ordered.groupingBy(StreamResult::catalogSource).eachCount()
+            LinkPagePresentation(ordered, sections, playback, counts)
         }
         val (ranked, sections, recoveryOrder) = presentation
         val groups = remember(ranked, page) { if (page == null) ranked.groupBy(StreamResult::linkProviderKey) else emptyMap() }
         val selectedProvider = provider?.takeIf(groups::containsKey)
         val selectedSource = CatalogSource.entries.firstOrNull { it.name == provider }
-        val catalogGroups = remember(ranked, page) {
-            if (page != null) ranked.groupBy(StreamResult::catalogSource) else emptyMap()
-        }
+        val catalogCounts = presentation.catalogCounts
         val remote = usesTelevisionLayout()
         val backFocus = remember { FocusRequester() }
-        Dialog(onDismissRequest = { if (!handingOff) closing = true },
+        Dialog(onDismissRequest = { dismissPage() },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             val view = LocalView.current
             SideEffect {
@@ -298,9 +400,16 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                     runCatching { backFocus.requestFocus() }
                 }
             }
-            BackHandler { if (!handingOff) closing = true }
+            BackHandler { dismissPage() }
             Box(Modifier.fillMaxSize()
                 .focusGroup()
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+                        navigating = true
+                        navigationRevision++
+                    }
+                    false
+                }
                 .graphicsLayer {
                     alpha = transition.value
                     translationX = 18.dp.toPx() * (1f - transition.value)
@@ -312,7 +421,7 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val item = ready?.item ?: request.item
                     if (!remote) PlayerIcon(R.drawable.ic_player_back, appStringResource(R.string.setup_previous),
-                        modifier = Modifier.focusRequester(backFocus)) { closing = true }
+                        modifier = Modifier.focusRequester(backFocus)) { dismissPage() }
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Box(Modifier.fillMaxWidth().height(if (remote) 220.dp else 136.dp)) {
                             TmdbArtwork(item.bannerUrl ?: item.posterUrl.takeIf(String::isNotBlank),
@@ -323,7 +432,7 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                             Text(item.title, Modifier.align(Alignment.BottomStart).padding(if (remote) 20.dp else 14.dp),
                                 color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 style = if (remote) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
-                            if (remote) FilledIconButton(onClick = { closing = true },
+                            if (remote) FilledIconButton(onClick = ::dismissPage,
                                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(56.dp)
                                     .focusRequester(backFocus).tvFocusHighlight(),
                                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = .72f), contentColor = Color.White)) {
@@ -353,13 +462,14 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                             if (page != null) {
                                 item {
                                     FilterChip(selectedSource == null, onClick = { request.provider = null },
-                                        label = { ActionLabel(appStringResource(R.string.source_discovery_all_sources) + " (" + ranked.size + ")") },
+                                        label = { ActionLabel(appStringResource(R.string.source_discovery_all_sources) +
+                                            ranked.size.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()) },
                                         modifier = Modifier.tvFocusHighlight(FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                                 items(CatalogSource.entries, key = { it.name }) { source ->
-                                    val count = catalogGroups[source].orEmpty().size
+                                    val count = catalogCounts[source] ?: 0
                                     FilterChip(selectedSource == source, onClick = { request.provider = source.name },
-                                        label = { ActionLabel(source.label + " (" + count + ")") },
+                                        label = { ActionLabel(source.label + count.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()) },
                                         modifier = Modifier.tvFocusHighlight(FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                             } else {
@@ -378,29 +488,17 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                         }
                     }
                     if (request.scanning || ready == null && !failure) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (failure && ready == null) {
-                        Text(appStringResource(R.string.app_text_no_playable_link_found), color = Color.White)
-                    }
-                    if (page != null && !failure && selectedSource != null && sections.isEmpty() && ranked.isNotEmpty()) {
-                        Text(appStringResource(R.string.app_text_no_playable_link_found), style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                    }
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f).then(linkListEntrance(sections.isNotEmpty())),
+                    val noLinks = !searching && (ranked.isNotEmpty() || !request.hasCandidates) && (ranked.isEmpty() ||
+                        (selectedSource != null && catalogCounts[selectedSource] == null))
+                    val fromAddOns = selectedSource in setOf(CatalogSource.Nuvio, CatalogSource.Stremio) ||
+                        (page == null && (item.source == "stremio" || item.syncData["nuvoraDiscovery"] == "nuvio"))
+                    if (noLinks) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        SourceEmptyMessage(appStringResource(if (fromAddOns) R.string.addons_returned_no_links
+                            else R.string.no_links_found), color = Color.White)
+                    } else LazyColumn(Modifier.fillMaxWidth().weight(1f).then(linkListEntrance(sections.isNotEmpty())),
                         state = linkListState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rankedLinkCards(sections, item, ready?.initialEpisode, artwork, providerIcon) { stream ->
-                            if (ready == null || closing || handingOff) return@rankedLinkCards
-                            request.openedPlayer = true
-                            val launch = page?.launch(stream, recoveryOrder) ?: ready
-                            play(launch.copy(stream = stream, candidates = recoveryOrder,
-                                skipFindingScreen = true, preferNextSourceOnStartup = true, refreshSources = null,
-                                additionalSources = null,
-                                streamAdditionalSources = if (request.scanning) ({ emit ->
-                                    snapshotFlow { request.candidates to request.scanning }.first { (links, running) ->
-                                        emit(orderDiscoverySources(links, quality, settings.qualityFilter,
-                                            settings.audioLanguage, audioFirst = page != null))
-                                        !running
-                                    }
-                                }) else null,
-                                autoLoadAdditionalSources = request.scanning))
+                        rankedLinkCards(sections, item, ready?.initialEpisode, artwork, providerIcon, icons) { stream ->
+                            startSelectedSource(stream, recoveryOrder)
                         }
                     }
                 }
@@ -410,13 +508,43 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
     }
     PlaybackFindingScreen(request.item, artwork) {
         if (failure) {
-            Text(appStringResource(R.string.app_text_no_playable_link_found), color = Color.White)
+            SourceEmptyMessage(appStringResource(R.string.no_links_found), color = Color.White)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = close, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.setup_previous), color = Color.White) }
                 Button(onClick = { failure = false; attempt++ }, modifier = Modifier.tvFocusHighlight(verticalInset = 4.dp)) { ActionLabel(appStringResource(R.string.setup_retry)) }
             }
         } else {
             PlaybackFindingProgress()
+        }
+    }
+}
+
+private suspend fun appendCatalogLinks(
+    request: PendingPlayback, initial: List<StreamResult>, quality: QualityPreference,
+    settings: SettingsState, emit: (List<StreamResult>) -> Unit,
+) {
+    val delivered = initial.mapTo(hashSetOf(), StreamResult::sourceChoiceKey)
+    val queued = delivered.toMutableSet()
+    val pending = java.util.ArrayDeque<StreamResult>()
+    var observedSize = -1
+    while (delivered.size < request.playbackSourceLimit) {
+        val snapshot = request.candidates
+        if (snapshot.size != observedSize) {
+            observedSize = snapshot.size
+            val additions = withContext(Dispatchers.Default) {
+                orderDiscoverySources(snapshot.filter { it.sourceChoiceKey() !in queued },
+                    quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
+            }
+            additions.forEach { if (queued.add(it.sourceChoiceKey())) pending.addLast(it) }
+        }
+        if (pending.isEmpty() && !request.scanning) break
+        delay(650)
+        val batch = buildList {
+            repeat(minOf(6, pending.size, request.playbackSourceLimit - delivered.size)) { add(pending.removeFirst()) }
+        }
+        if (batch.isNotEmpty()) {
+            delivered.addAll(batch.map(StreamResult::sourceChoiceKey))
+            emit(batch)
         }
     }
 }

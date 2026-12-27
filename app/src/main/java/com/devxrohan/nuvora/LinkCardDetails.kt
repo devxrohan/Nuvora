@@ -26,14 +26,17 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,6 +45,37 @@ private val sourceUrl = Regex("""(?i)https?://[^\s]+""")
 private val audioLabel = Regex("""(?i)\b(?:dual|multi)[ ._-]?audio\b""")
 private val taggedAudio = Regex("""(?im)^(?:audio|languages?)\s*[:=]\s*([^\r\n]{1,120})""")
 private val audioSeparators = Regex("""[,/+|;&]""")
+private val repeatedWhitespace = Regex("""\s+""")
+private val rowKeys = android.util.LruCache<Triple<String, String, Map<String, String>>, String>(512)
+
+private fun linkRowKey(stream: StreamResult): String {
+    val key = stream.sourceChoiceKey()
+    return rowKeys.get(key) ?: listOf(key.first, key.second, key.third.toSortedMap())
+        .joinToString("\u0000").also { rowKeys.put(key, it) }
+}
+
+internal class LinkProviderIcons {
+    private val addresses = mutableMapOf<String, String?>()
+    private val images = android.util.LruCache<String, android.graphics.Bitmap>(40)
+    private val failed = android.util.LruCache<String, Long>(40)
+    private val requests = RequestCoalescer<String, android.graphics.Bitmap?>()
+
+    fun address(provider: String, find: () -> String?): String? {
+        if (!addresses.containsKey(provider)) addresses[provider] = find()
+        return addresses[provider]
+    }
+
+    fun cached(url: String): android.graphics.Bitmap? = images.get(url)
+
+    suspend fun load(url: String, artwork: TmdbService): android.graphics.Bitmap? = requests.await(url) {
+        cached(url) ?: if ((failed.get(url) ?: 0L) > android.os.SystemClock.elapsedRealtime()) null else {
+            val bitmap = artwork.artwork(url, wide = false, providerIcon = true, compactIcon = true)
+            if (bitmap != null) images.put(url, bitmap)
+            else failed.put(url, android.os.SystemClock.elapsedRealtime() + 30_000L)
+            bitmap
+        }
+    }
+}
 
 private fun linkText(value: Any?): String? = when (value) {
     is String -> value
@@ -80,22 +114,18 @@ internal fun sourceLinkDetails(row: JSONObject, provider: String? = null): Map<S
 
 private fun distinctLinkText(values: List<String?>): List<String> =
     values.mapNotNull { it?.trim()?.takeIf(String::isNotBlank) }
-        .distinctBy { it.lowercase().replace(Regex("""\s+"""), " ") }
+        .distinctBy { it.lowercase().replace(repeatedWhitespace, " ") }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun LinkCardDetails(
-    stream: StreamResult, item: MediaItem, episode: MediaEpisode?, artwork: TmdbService,
-    compactBadges: Boolean = false,
-) {
+private data class LinkCardKey(val stream: StreamResult, val season: Int?, val episode: Int?)
+private data class LinkCardText(val heading: String, val provider: String, val facts: List<String>, val description: String?)
+private val linkCardTextCache = android.util.LruCache<LinkCardKey, LinkCardText>(384)
+
+private fun linkCardText(stream: StreamResult, season: Int?, number: Int?): LinkCardText {
     val metadata = stream.linkDetails
-    val label = remember(stream) { playerSourceLabel(stream) }
-    val raw = remember(stream) {
-        distinctLinkText(listOf(metadata["title"], metadata["description"], metadata["filename"], linkText(stream.formatHint), linkText(stream.source)))
-    }
+    val label = playerSourceLabel(stream)
+    val raw = distinctLinkText(listOf(metadata["title"], metadata["description"], metadata["filename"],
+        linkText(stream.formatHint), linkText(stream.source)))
     val heading = metadata["filename"] ?: metadata["title"] ?: label.title
-    val season = episode?.season ?: item.playbackSeason
-    val number = episode?.episode ?: item.playbackEpisode
     val episodeLabel = number?.takeIf { it > 0 }?.let {
         if (season != null && season > 0) "S${season.toString().padStart(2, '0')} E${it.toString().padStart(2, '0')}"
         else "Episode $it"
@@ -109,6 +139,24 @@ internal fun LinkCardDetails(
     val facts = distinctLinkText(listOf(episodeLabel, resolution, size,
         audio?.let { "Audio: $it" }, metadata["audioCodec"], metadata["videoCodec"],
         metadata["seeders"]?.let { "Seeders: $it" }, metadata["bitrate"]?.let { "Bitrate: $it" }))
+    val description = metadata["description"]?.takeUnless { it.equals(heading, true) }
+        ?: raw.firstOrNull { it != heading && it.length > 20 && it != stream.source }
+    return LinkCardText(heading, provider, facts, description)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LinkCardDetails(
+    stream: StreamResult, item: MediaItem, episode: MediaEpisode?, artwork: TmdbService,
+    compactBadges: Boolean = false,
+) {
+    val season = episode?.season ?: item.playbackSeason
+    val number = episode?.episode ?: item.playbackEpisode
+    val text = remember(stream, season, number) {
+        val key = LinkCardKey(stream, season, number)
+        linkCardTextCache.get(key) ?: linkCardText(stream, season, number).also { linkCardTextCache.put(key, it) }
+    }
+    val (heading, provider, facts, description) = text
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(heading, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (provider.isNotBlank() && !provider.equals(heading, true)) {
@@ -120,8 +168,6 @@ internal fun LinkCardDetails(
             for (fact in facts) Text(fact, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val description = metadata["description"]?.takeUnless { it.equals(heading, true) }
-            ?: raw.firstOrNull { it != heading && it.length > 20 && it != stream.source }
         description?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -139,6 +185,7 @@ internal fun LinkResultCard(
     icon: String?,
     showDetails: Boolean = stream.addonOrigin != null,
     compactBadges: Boolean = false,
+    icons: LinkProviderIcons? = null,
     play: () -> Unit,
 ) {
     Surface(
@@ -151,7 +198,7 @@ internal fun LinkResultCard(
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ProviderBadge(stream.providerName, icon, artwork, Modifier.size(35.dp),
-                fallbackIcon = R.drawable.ic_player_sources)
+                fallbackIcon = R.drawable.ic_player_sources, linkIcons = icons)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (showDetails) LinkCardDetails(stream, item, episode, artwork, compactBadges)
                 else {
@@ -167,24 +214,37 @@ internal fun LinkResultCard(
 
 internal fun StreamResult.linkProviderKey(): String = addonOrigin ?: providerName
 
-private fun advertisedLinkAudio(stream: StreamResult): String? =
-    stream.linkDetails["audio"] ?: sequenceOf(
+private data class LinkAudio(val label: String?, val stated: List<String>)
+private val linkAudioCache = android.util.LruCache<StreamResult, LinkAudio>(512)
+private val languageMarkers = android.util.LruCache<String, Regex>(48)
+
+private fun linkAudio(stream: StreamResult): LinkAudio =
+    linkAudioCache.get(stream) ?: extractLinkAudio(stream).also { linkAudioCache.put(stream, it) }
+
+private fun advertisedLinkAudio(stream: StreamResult): String? = linkAudio(stream).label
+
+private fun extractLinkAudio(stream: StreamResult): LinkAudio {
+    val label = stream.linkDetails["audio"] ?: sequenceOf(
         stream.linkDetails["title"], stream.linkDetails["description"], stream.linkDetails["filename"],
         stream.formatHint, stream.source,
     ).mapNotNull { linkText(it) }.firstNotNullOfOrNull { text ->
         taggedAudio.find(text)?.groupValues?.get(1) ?: audioLabel.find(text)?.value
     }
+    return LinkAudio(label, label?.split(audioSeparators).orEmpty().mapNotNull(::languageCodeOfTrack))
+}
 
 internal fun StreamResult.hasPreferredDiscoveryAudio(language: String): Boolean {
     val preferred = languageCodeOf(language) ?: return false
-    val declared = sequenceOf(advertisedLinkAudio(this), linkDetails["audioLanguage"], linkDetails["language"])
+    val extra = sequenceOf(linkDetails["audioLanguage"], linkDetails["language"])
         .filterNotNull().flatMap { it.split(audioSeparators).asSequence() }.mapNotNull(::languageCodeOfTrack)
-    return preferred in declared || languageMentionedInRelease(preferred)
+    return preferred in linkAudio(this).stated || preferred in extra || languageMentionedInRelease(preferred)
 }
 
 private fun StreamResult.languageMentionedInRelease(language: String): Boolean {
     val name = trackLanguageName(language) ?: return false
-    val marker = Regex("""(?i)(?<![\p{L}\p{N}])""" + Regex.escape(name) + """(?![\p{L}\p{N}])""")
+    val marker = languageMarkers.get(name)
+        ?: Regex("""(?i)(?<![\p{L}\p{N}])""" + Regex.escape(name) + """(?![\p{L}\p{N}])""")
+            .also { languageMarkers.put(name, it) }
     return sequenceOf(source, formatHint, linkDetails["title"], linkDetails["filename"])
         .filterNotNull().any(marker::containsMatchIn)
 }
@@ -213,7 +273,7 @@ internal fun orderLinkPageSources(
     val audio = languageCodeOf(audioLanguage) ?: return ranked
     val preferredQuality = quality.label.substringBefore(" (")
     return ranked.map { stream ->
-        val declared = advertisedLinkAudio(stream)?.split(audioSeparators).orEmpty().mapNotNull(::languageCodeOfTrack)
+        val declared = linkAudio(stream).stated
         val audioRank = when {
             audio in declared -> 0
             declared.isEmpty() -> 1
@@ -245,21 +305,44 @@ internal fun <Input : Any, Output> rememberLinkPresentation(
     input: Input,
     initial: Output,
     deferWhileScrolling: LazyListState? = null,
+    readInput: (() -> Input)? = null,
+    navigationPaused: () -> Boolean = { false },
+    onPresentation: (Output) -> Unit = {},
+    stageInput: ((Input?, Input) -> Input)? = null,
     transform: (Input) -> Output,
 ): State<Output> {
     val latestInput = rememberUpdatedState(input)
+    val latestReader = rememberUpdatedState(readInput)
+    val latestNavigation = rememberUpdatedState(navigationPaused)
+    fun currentInput() = latestReader.value?.invoke() ?: latestInput.value
+    fun scrolling() = deferWhileScrolling?.isScrollInProgress == true || latestNavigation.value()
     val latestTransform = rememberUpdatedState(transform)
+    val latestOnPresentation = rememberUpdatedState(onPresentation)
+    val latestStage = rememberUpdatedState(stageInput)
     val result = remember(identity) { mutableStateOf(initial) }
     LaunchedEffect(identity, deferWhileScrolling) {
+        var delivered: Input? = null
         snapshotFlow {
-            if (deferWhileScrolling?.isScrollInProgress == true) null else latestInput.value
-        }.filterNotNull().conflate().collect { value ->
-            val build = latestTransform.value
-            val presentation = withContext(Dispatchers.Default) { build(value) }
-            if (deferWhileScrolling?.isScrollInProgress == true) {
-                snapshotFlow { deferWhileScrolling.isScrollInProgress }.first { !it }
+            if (scrolling()) null else currentInput()
+        }.filterNotNull().conflate().collect {
+            while (!scrolling()) {
+                val target = currentInput()
+                val build = latestTransform.value
+                val stage = latestStage.value
+                val previous = delivered
+                val (admitted, presentation) = withContext(Dispatchers.Default) {
+                    val admitted = stage?.invoke(previous, target) ?: target
+                    admitted to if (admitted == previous) null else build(admitted)
+                }
+                if (scrolling()) break
+                if (presentation != null) {
+                    result.value = presentation
+                    latestOnPresentation.value(presentation)
+                    delivered = admitted
+                }
+                if (admitted == target || stage == null) break
+                delay(100)
             }
-            result.value = presentation
         }
     }
     return result
@@ -274,12 +357,19 @@ internal fun linkListEntrance(visible: Boolean): Modifier {
     return Modifier.graphicsLayer { this.alpha = opacity.value }
 }
 
+@Composable
+internal fun SourceEmptyMessage(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        textAlign = TextAlign.Center, color = color, style = MaterialTheme.typography.bodyMedium)
+}
+
 internal fun LazyListScope.rankedLinkCards(
     sections: List<LinkQualitySection>,
     item: MediaItem,
     episode: MediaEpisode?,
     artwork: TmdbService,
     icon: (StreamResult) -> String?,
+    icons: LinkProviderIcons? = null,
     play: (StreamResult) -> Unit,
 ) {
     for (section in sections) {
@@ -287,10 +377,10 @@ internal fun LazyListScope.rankedLinkCards(
             Text(section.quality, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        items(section.streams, key = { stream ->
-            listOf(stream.linkProviderKey(), stream.url, stream.headers.toSortedMap()).joinToString("\u0000")
-        }, contentType = { "link-card" }) { stream ->
-            LinkResultCard(stream, item, episode, artwork, icon(stream), showDetails = true, compactBadges = true) {
+        items(section.streams, key = { linkRowKey(it) }, contentType = { "link-card" }) { stream ->
+            LinkResultCard(stream, item, episode, artwork,
+                icons?.address(stream.linkProviderKey()) { icon(stream) } ?: if (icons == null) icon(stream) else null,
+                showDetails = true, compactBadges = true, icons = icons) {
                 play(stream)
             }
         }

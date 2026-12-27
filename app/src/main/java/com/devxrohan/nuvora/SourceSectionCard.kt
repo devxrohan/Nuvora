@@ -53,25 +53,29 @@ internal fun SourceSectionCard(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    var expanded by rememberSaveable(title, resumeKey) { mutableStateOf(true) }
+    var expanded by rememberSaveable(title) { mutableStateOf(true) }
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    var revealed by rememberSaveable(title, resumeKey) { mutableStateOf(false) }
+    val detailList = LocalDetailListState.current
+    var lastReveal by rememberSaveable(title) { mutableStateOf<Long?>(null) }
     LaunchedEffect(resumeKey) {
-        if (resumeKey != null && !revealed) {
+        if (resumeKey != null && resumeKey != lastReveal) {
+            lastReveal = resumeKey
+            expanded = true
             withFrameNanos { }
-            requester.bringIntoView()
-            revealed = true
+            if (detailList?.isScrollInProgress != true) requester.bringIntoView()
         }
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester),
+        modifier = Modifier.fillMaxWidth(),
         color = if (tonal) colors.surfaceContainer else colors.surfaceContainerHighest.copy(alpha = .30f),
         contentColor = colors.onSurface,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, colors.outline.copy(alpha = .16f)),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(if (tonal) 12.dp else 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val contentGap = if (tonal) 12.dp else 8.dp
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth().bringIntoViewRequester(requester),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 badge?.let {
@@ -88,10 +92,17 @@ internal fun SourceSectionCard(
                     }
                 }
             }
-            if (collapsible) AnimatedVisibility(expanded,
-                enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Column(verticalArrangement = Arrangement.spacedBy(if (tonal) 12.dp else 8.dp)) { content() }
-            } else content()
+            if (collapsible) AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(expandFrom = Alignment.Top, animationSpec = androidx.compose.animation.core.tween(200)) +
+                    fadeIn(androidx.compose.animation.core.tween(150)),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = androidx.compose.animation.core.tween(190)) +
+                    fadeOut(androidx.compose.animation.core.tween(145)),
+            ) {
+                Column(Modifier.padding(top = contentGap),
+                    verticalArrangement = Arrangement.spacedBy(contentGap)) { content() }
+            } else Column(Modifier.padding(top = contentGap),
+                verticalArrangement = Arrangement.spacedBy(contentGap)) { content() }
         }
     }
 }

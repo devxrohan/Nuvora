@@ -67,7 +67,12 @@ private fun detectTier(label: String): QualityTier {
 
 private data class StreamQuality(val tier: QualityTier, val adaptive: Boolean)
 
-private fun quality(stream: StreamResult): StreamQuality {
+private val streamQualityCache = android.util.LruCache<StreamResult, StreamQuality>(512)
+
+private fun quality(stream: StreamResult): StreamQuality =
+    streamQualityCache.get(stream) ?: resolveQuality(stream).also { streamQualityCache.put(stream, it) }
+
+private fun resolveQuality(stream: StreamResult): StreamQuality {
     val height = stream.quality
     val declared = stream.linkDetails["quality"]?.let(::detectTier)?.takeUnless { it == QualityTier.Unknown }
     val tier = when {
