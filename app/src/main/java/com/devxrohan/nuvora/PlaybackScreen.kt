@@ -701,7 +701,10 @@ internal fun PlaybackScreen(
                         }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { }
-                        finally { scan.finish() }
+                        finally {
+                            scan.finish()
+                            if (episodeScanJob === kotlinx.coroutines.currentCoroutineContext()[Job]) episodeScanJob = null
+                        }
                     }
                 }
                 val nuvio = currentItem.syncData["nuvoraDiscovery"] == "nuvio" ||
@@ -742,14 +745,12 @@ internal fun PlaybackScreen(
                 resumeHintDismissed = false
                 recoveryLabel = null
                 episodeRetry = null
-                openCurrentStream(resumeTargetMs, keepPicture = false)
                 if (scan != null) scope.launch {
                     scan.updates { streams ->
-                        if (currentEpisode == target) {
-                            appendSources(streams)
-                        }
+                        if (currentEpisode == target) appendSources(streams)
                     }
                 }
+                openCurrentStream(resumeTargetMs, keepPicture = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -2560,7 +2561,7 @@ internal fun PlaybackScreen(
                     episodes = episodes, currentEpisode = currentEpisode,
                 ),
                 playbackState = state,
-                loadingAdditionalSources = loadingAdditionalSources || fallbackRunning,
+                loadingAdditionalSources = loadingAdditionalSources || fallbackRunning || episodeScanJob != null,
                 onFindMoreSources = if ((launch.additionalSources != null || launch.streamAdditionalSources != null) && !extraSourcesRequested) ({ extraSourcesRequested = true }) else null,
                 onPickQuality = { height ->
                     if (height == qualityPick) closePanel()

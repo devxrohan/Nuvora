@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag matching the app version, such as v1.0.3
+        description: Tag matching the app version, such as v1.0.6
         required: true
         type: string
       draft:
@@ -90,6 +90,7 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE" | base64 --decode > "$work/release.jks"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           latest_tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          echo "LATEST_TAG=$latest_tag" >> "$GITHUB_ENV"
           gh release download "$latest_tag" --repo "$GITHUB_REPOSITORY" \
             --pattern '*-arm64-v8a.apk' --output "$work/latest.apk"
           certificate_digest() {
@@ -131,39 +132,6 @@ jobs:
             [[ "$certificate" == "$EXPECTED_CERT" ]]
           done
           (cd dist && sha256sum -- *.apk > SHA256SUMS.txt)
-      - name: Prepare English release notes
-        if: ${{ !inputs.draft }}
-        env:
-          RELEASE_TAG: ${{ inputs.tag || 'v1.0.3' }}
-        run: |
-          set -euo pipefail
-          if [[ "$RELEASE_TAG" == v1.0.3 ]]; then
-            cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          ## Home and browsing
-          - Switch providers and catalogs from the Home source picker. The app remembers your choice.
-          - Find Continue Watching, including saved progress, across Home catalogs.
-          - Return to cached provider matches and recent links after going back from playback.
-
-          ## Playback and library
-          - Improved transitions from title details and link lists into landscape playback.
-          - Resume add-on and plugin titles through the source list and continue from the saved position.
-          - Improved subtitle controls and playback badge readability.
-          - Fixed Watchlist categories so series appear under TV shows.
-          - Opening Downloads from Home or a notification now uses the same screen as the navigation bar.
-
-          ## Setup and updates
-          - Updated the welcome screen and added short transitions between setup steps.
-          - Startup extension checks begin sooner. Saved repositories and providers are retained.
-          - The catalog picker shows enabled, installed add-on catalogs.
-          - Improved the in-app update flow on Android TV, including the download fallback.
-          NOTES
-            exit 0
-          fi
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)"
-          range=HEAD
-          if [[ -n "$previous" ]]; then range="$previous..HEAD"; fi
-          changes="$(git log --format='- %s' --no-merges -n 80 "$range")"
-          printf '## Changes\n\n%s\n' "${changes:-- Android release $RELEASE_TAG}" > "$RUNNER_TEMP/notes.md"
       - name: Upload verified Android packages
         env:
           DRAFT_ONLY: ${{ inputs.draft }}
@@ -181,17 +149,24 @@ jobs:
             assets+=("$apk")
           done
           (cd dist && sha256sum --check SHA256SUMS.txt)
+          if existing="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)"; then
+            [[ "$existing" == true && "$UNIVERSAL" == true && "${#assets[@]}" == 5 ]]
+            gh release upload "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS.txt --clobber
+            gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA"
+            if [[ "$DRAFT_ONLY" != true ]]; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+                -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" \
+                -f previous_tag_name="$LATEST_TAG" --jq .body > "$RUNNER_TEMP/notes.md"
+              test -s "$RUNNER_TEMP/notes.md"
+              gh release edit "$RELEASE_TAG" --draft=false --notes-file "$RUNNER_TEMP/notes.md"
+            fi
+            exit 0
+          fi
           if [[ "$DRAFT_ONLY" == true ]]; then
             [[ "$UNIVERSAL" == true && "${#assets[@]}" == 5 ]]
-            if existing="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)"; then
-              [[ "$existing" == true ]]
-              gh release upload "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS.txt --clobber
-              gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA"
-              exit 0
-            fi
             options=(--draft --notes "")
           else
-            options=(--notes-file "$RUNNER_TEMP/notes.md")
+            options=(--generate-notes)
           fi
           gh release create "$RELEASE_TAG" "${assets[@]}" dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Nuvora ${RELEASE_TAG#v}" "${options[@]}"
