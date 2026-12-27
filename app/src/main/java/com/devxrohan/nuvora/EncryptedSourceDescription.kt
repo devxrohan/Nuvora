@@ -33,7 +33,7 @@ internal fun StreamResult.playbackLicense(): PlaybackLicense? {
     } ?: return null
     val media = publicExtensionPage(url)?.takeIf { it.isHttps } ?: return null
     if (scheme == LicenseScheme.ClearKey) {
-        // The extension supplies the license data, just as in the upstream local callback.
+
         val kid = drmKid?.takeIf(String::isNotBlank) ?: return null
         val key = drmKey?.takeIf(String::isNotBlank) ?: return null
         val jwk = JSONObject().put("kty", drmKeyType?.takeIf(String::isNotBlank) ?: "oct")

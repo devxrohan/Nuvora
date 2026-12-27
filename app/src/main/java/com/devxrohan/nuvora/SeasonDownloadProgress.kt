@@ -1,5 +1,8 @@
 package com.devxrohan.nuvora
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -35,29 +38,80 @@ internal fun SeasonDownloadProgress(status: SeasonDownloadStatus, close: () -> U
 }
 
 @Composable
-internal fun rememberSeasonDownload(): SeasonDownloadQueue {
+internal fun rememberSeasonDownload(downloads: DownloadRepository): SeasonDownloadQueue {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    return androidx.compose.runtime.remember(scope) { SeasonDownloadQueue(scope) }
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var pending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val start = pending
+        pending = null
+        start?.invoke()
+    }
+    val queue = androidx.compose.runtime.remember(scope, context) { SeasonDownloadQueue(scope, DownloadNotifications(context)) }
+    androidx.compose.runtime.SideEffect {
+        queue.requestNotifications = { start ->
+            if (downloads.shouldRequestNotifications()) {
+                pending = start
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else if (pending == null) start()
+        }
+    }
+    return queue
 }
 
-internal class SeasonDownloadQueue(private val scope: kotlinx.coroutines.CoroutineScope) {
-    val status = androidx.compose.runtime.mutableStateOf<SeasonDownloadStatus?>(null)
+internal class SeasonDownloadQueue(
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val notifications: DownloadNotifications,
+) {
+    private val status = androidx.compose.runtime.mutableStateOf<SeasonDownloadStatus?>(null)
+    private var showProgress by androidx.compose.runtime.mutableStateOf(false)
+    val visibleStatus: SeasonDownloadStatus? get() = status.value.takeIf { showProgress }
     private var job: kotlinx.coroutines.Job? = null
+    private var notificationId: Int? = null
+    var requestNotifications: (() -> Unit) -> Unit = { it() }
 
-    fun <T> start(episodes: List<T>, enqueue: suspend (T) -> Boolean) {
-        if (job?.isActive == true || episodes.isEmpty()) return
+    fun <T> start(title: String, episodes: List<T>, enqueue: suspend (T) -> Boolean) {
+        if (job?.isActive == true) {
+            showProgress = true
+            return
+        }
+        if (episodes.isEmpty()) return
+        requestNotifications { begin(title, episodes, enqueue) }
+    }
+
+    private fun <T> begin(title: String, episodes: List<T>, enqueue: suspend (T) -> Boolean) {
+        if (job?.isActive == true) return
+        val id = nextNotification.getAndIncrement()
+        notificationId = id
         status.value = SeasonDownloadStatus(episodes.size)
+        showProgress = true
         job = scope.launch {
-            var queued = 0
-            for ((index, episode) in episodes.withIndex()) {
-                if (kotlinx.coroutines.withTimeoutOrNull(75_000) { tmdbLookup { enqueue(episode) } } == true) queued++
-                status.value = SeasonDownloadStatus(episodes.size, index + 1, queued)
+            try {
+                notifications.season(id, title, SeasonDownloadStatus(episodes.size))
+                var queued = 0
+                for ((index, episode) in episodes.withIndex()) {
+                    if (kotlinx.coroutines.withTimeoutOrNull(75_000) { tmdbLookup { enqueue(episode) } } == true) queued++
+                    val progress = SeasonDownloadStatus(episodes.size, index + 1, queued)
+                    status.value = progress
+                    if (progress.checked < progress.total) notifications.season(id, title, progress)
+                }
+            } finally {
+                notifications.dismiss(id)
+                if (notificationId == id) notificationId = null
             }
         }
     }
 
+    private companion object {
+        val nextNotification = java.util.concurrent.atomic.AtomicInteger(-30_000)
+    }
+
+    fun hideProgress() { showProgress = false }
+
     fun close() {
+        hideProgress()
         job?.cancel()
+        notificationId?.let(notifications::dismiss)
         status.value = null
     }
 }
@@ -79,6 +133,7 @@ internal suspend fun DownloadRepository.enqueueFromUpdates(
 
 @Composable
 internal fun SeasonDownloadAction(
+    title: String,
     episodes: List<MediaEpisode>,
     downloads: DownloadRepository,
     modifier: Modifier = Modifier,
@@ -99,7 +154,7 @@ internal fun SeasonDownloadAction(
         confirmButton = {
             DialogActionButton(onClick = {
                 confirm = false
-                queue.start(targets) { episode ->
+                queue.start(title, targets) { episode ->
                     enqueue?.invoke(episode) ?: downloads.enqueueFromUpdates { publish ->
                         resolve(episode, publish)
                     }

@@ -45,6 +45,6 @@ internal fun localizedDiscoveryMessage(message: String): String = when (message)
         appStringResource(R.string.ui_extra_verify_still_required) + " · " + appStringResource(R.string.app_text_no_playback_sources)
     "All Nuvio scrapers failed to finish.", "Some Nuvio scrapers failed. The others found no sources." ->
         appStringResource(R.string.ui_extra_links_load_failed, "Nuvio")
-    "The enabled Nuvio scrapers found no sources." -> appStringResource(R.string.app_text_no_playback_sources)
+    "The enabled Nuvio scrapers found no sources." -> appStringResource(R.string.addons_returned_no_links)
     else -> appTranslatedText(message)
 }

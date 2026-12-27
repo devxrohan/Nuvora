@@ -1,5 +1,6 @@
 package com.devxrohan.nuvora
 
+import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -31,39 +32,73 @@ internal fun KeepNuvioAccountSynced(settings: SettingsRepository, providers: Pro
         val checkpoint = context.getSharedPreferences("nuvora_cloud_checkpoint_$accountId", android.content.Context.MODE_PRIVATE)
         var lastLocal: String? = checkpoint.getString("local", null)
         var lastRemote: String? = checkpoint.getString("remote", null)
+        val settingsInputs = combine(settings.settings, providers.repositories, providers.installed,
+            nuvio.repositories, addons.installed) { _, _, _, _, _ ->
+            cloudFingerprint(createCloudBackup(settings, providers, nuvio, addons))
+        }
+        val cloudRemovals = combine(history.cloudRemovalChanges, library.cloudRemovalChanges, ::Pair)
+        var nextSettingsPull = 0L
+        var nextViewingPull = 0L
+        var settingsKey: String? = null
+        var syncedLibrary = library.items.value
+        var syncedRemovals = history.cloudRemovalChanges.value to library.cloudRemovalChanges.value
+        var lastViewingSync = 0L
         while (account.email() == email) {
-            val removalRevision = history.cloudRemovalChanges.value
-            val libraryRevision = library.cloudRemovalChanges.value
-            tmdbLookup {
+            val backup = createCloudBackup(settings, providers, nuvio, addons)
+            val backupKey = cloudFingerprint(backup)
+            val now = SystemClock.elapsedRealtime()
+            if (now >= nextSettingsPull || backupKey != settingsKey) tmdbLookup {
                 NuvioCloudAccount.syncRequests.withLock {
                     if (account.email() != email) return@withLock
                     val cloud = account.restoreNuvoraSettings(1)
-                    val local = createCloudBackup(settings, providers, nuvio, addons)
                     cloud?.optJSONObject("settings")?.remove("language")
-                    val localKey = cloudFingerprint(local)
+                    val localKey = backupKey
                     val cloudKey = cloud?.let(::cloudFingerprint)
+                    var appliedKey = backupKey
                     when {
                         cloud != null && cloudKey != lastRemote && (lastLocal == null || localKey == lastLocal) -> {
                             if (cloudKey != localKey) restoreCloudBackup(cloud, settings, providers, nuvio, addons)
                             lastRemote = cloudKey
-                            lastLocal = cloudFingerprint(createCloudBackup(settings, providers, nuvio, addons))
+                            appliedKey = cloudFingerprint(createCloudBackup(settings, providers, nuvio, addons))
+                            lastLocal = appliedKey
                         }
                         cloud == null || lastLocal != null && localKey != lastLocal -> {
-                            account.saveNuvoraSettings(1, local)
+                            account.saveNuvoraSettings(1, backup)
                             lastRemote = localKey
                             lastLocal = localKey
                         }
                     }
                     checkpoint.edit().putString("local", lastLocal).putString("remote", lastRemote).apply()
+                    settingsKey = appliedKey
+                    nextSettingsPull = SystemClock.elapsedRealtime() + 5 * 60_000L
                 }
             }
-            if (account.email() == email) tmdbLookup {
-                syncNuvioViewingData(context, account, library, history, catalog, settings.settings.value.tmdbKey,
-                    syncHistory = settings.settings.value.recordHistory)
+            if (nextSettingsPull <= now) {
+                settingsKey = backupKey
+                nextSettingsPull = now + 60_000L
             }
-            withTimeoutOrNull(60_000) {
-                combine(history.cloudRemovalChanges, library.cloudRemovalChanges) { historyChange, libraryChange ->
-                    historyChange != removalRevision || libraryChange != libraryRevision
+
+            val removals = history.cloudRemovalChanges.value to library.cloudRemovalChanges.value
+            val localLibrary = library.items.value
+            val localLibraryChanged = localLibrary != syncedLibrary
+            if (account.email() == email && (now >= nextViewingPull || removals != syncedRemovals ||
+                    (localLibraryChanged && now >= lastViewingSync + 15_000L))) {
+                tmdbLookup {
+                    syncNuvioViewingData(context, account, library, history, catalog, settings.settings.value.tmdbKey,
+                        syncHistory = settings.settings.value.recordHistory)
+                }
+                syncedLibrary = localLibrary
+                syncedRemovals = removals
+                lastViewingSync = SystemClock.elapsedRealtime()
+                nextViewingPull = lastViewingSync + 2 * 60_000L
+            }
+            val observedLibrary = library.items.value
+            val waitUntil = minOf(nextSettingsPull, nextViewingPull,
+                if (observedLibrary != syncedLibrary) lastViewingSync + 15_000L else Long.MAX_VALUE)
+            withTimeoutOrNull((waitUntil - SystemClock.elapsedRealtime()).coerceAtLeast(1L)) {
+                combine(settingsInputs, cloudRemovals, library.items) { key, pending, bookmarks ->
+                    key != settingsKey || pending != syncedRemovals ||
+                        bookmarks != observedLibrary
                 }.first { it }
             }
         }

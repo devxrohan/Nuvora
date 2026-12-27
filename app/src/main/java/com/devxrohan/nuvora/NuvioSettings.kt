@@ -71,7 +71,7 @@ internal fun NuvioSettings(
             item {
                 ManagerHeading(repo?.name ?: if (target == "installed") "Installed scrapers" else "Nuvio plugins")
                 if (target == "repositories") ActionFlow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    CatalogChoiceButton(onClick = { add = true }, enabled = !busy) { ActionLabel(appStringResource(R.string.ui_add_repository)) }
+                    CatalogChoiceButton(onClick = { add = true }, enabled = !busy) { ActionLabel(appStringResource(R.string.app_text_add_manifest)) }
                     CatalogChoiceButton(onClick = { installedView = true }) { ActionLabel(appStringResource(R.string.setup_installed)) }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -131,7 +131,7 @@ internal fun NuvioSettings(
     if (editTmdbKey) TmdbKeyDialog(settings.tmdbKey, catalog, { editTmdbKey = false }, saveTmdbKey)
 
     if (add && !busy) RepositoryInputDialog(
-        title = appStringResource(R.string.app_text_add_nuvio_repository),
+        title = appStringResource(R.string.app_text_add_manifest),
         label = appStringResource(R.string.app_text_manifest_url),
         value = input,
         onChange = { input = it },

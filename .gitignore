@@ -16,3 +16,6 @@ local.properties
 google-services.json
 *.iml
 **/.cxx/
+
+# Python validation caches
+__pycache__/

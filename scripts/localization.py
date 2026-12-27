@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate Android translations and exchange reviewed resource files."""
 import argparse
+from check_text_encoding import check_source_encoding
 import copy
 import re
 import sys
@@ -200,7 +201,8 @@ def main():
         base = translatable_base()
         tags = locales()
         if args.command == "check":
-            return 0 if validate(base, tags, args.details) else 1
+            encoding_ok = check_source_encoding()
+            return 0 if validate(base, tags, args.details) and encoding_ok else 1
         if args.command == "report":
             report(base, tags)
             return 0

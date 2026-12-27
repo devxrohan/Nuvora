@@ -34,10 +34,6 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
-internal enum class ReleaseAlertType(val label: String) {
-    Episode("New episode"), Season("New season"), Sequel("Next movie"),
-}
-
 internal data class FollowedRelease(val key: String, val item: MediaItem, val type: ReleaseAlertType,
                                     val since: LocalDate, val delivered: String?, val revision: Long)
 
@@ -96,7 +92,7 @@ internal class ReleaseAlerts(context: Context) {
     }
 
     suspend fun deliver(follow: FollowedRelease, event: ReleaseEvent, catalog: TmdbService) {
-        if (!canNotify() || event.key == follow.delivered) return
+        if (!canNotify() || !isNewReleaseEvent(follow.type, event.key, follow.delivered)) return
         val manager = app.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(Channel, app.localizedAppResources().getString(R.string.ui_label_7d3eb1c9d52e), NotificationManager.IMPORTANCE_DEFAULT))
         if (manager.getNotificationChannel(Channel)?.importance == NotificationManager.IMPORTANCE_NONE) return
@@ -104,7 +100,7 @@ internal class ReleaseAlerts(context: Context) {
             catalog.artwork(path, false, target = ArtworkTarget(340, 510, true))
         } }
         val current = settings.getString(follow.key, null)?.let { JSONObject(it) } ?: return
-        if (current.optLong("revision") != follow.revision || current.text("delivered") == event.key) return
+        if (current.optLong("revision") != follow.revision || !isNewReleaseEvent(follow.type, event.key, current.text("delivered"))) return
         val destination = event.destination
         val open = Intent(app, MainActivity::class.java).setAction(OpenAction)
             .setData(android.net.Uri.Builder().scheme("nuvora").authority("release")

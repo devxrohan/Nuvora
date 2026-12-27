@@ -46,19 +46,32 @@ internal class DownloadNotifications(context: Context) {
             .build())
     }
 
+    fun season(id: Int, title: String, status: SeasonDownloadStatus) {
+        if (!allowed()) return
+        val resources = app.localizedAppResources()
+        send(id, notification(id, title)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentText(resources.getString(R.string.season_download_notification_progress, status.checked, status.total, status.queued))
+            .setProgress(status.total, status.checked, status.checked == 0)
+            .setOngoing(true)
+            .build())
+    }
+
     fun dismiss(id: Int) = manager.cancel(id)
 
     private fun allowed() = manager.areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 33 || app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
-    private fun notification(task: DownloadQueue.Task): Notification.Builder {
+    private fun notification(task: DownloadQueue.Task): Notification.Builder = notification(task.job, task.item.title)
+
+    private fun notification(id: Int, title: String): Notification.Builder {
         if (manager.getNotificationChannel(CHANNEL) == null) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, app.localizedAppResources().getString(R.string.nuvora_download_destination), NotificationManager.IMPORTANCE_LOW))
         }
         val intent = Intent(app, MainActivity::class.java).setAction(OPEN_DOWNLOADS)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pending = PendingIntent.getActivity(app, task.job, intent, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(app, CHANNEL).setContentTitle(task.item.title).setOnlyAlertOnce(true)
+        val pending = PendingIntent.getActivity(app, id, intent, PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(app, CHANNEL).setContentTitle(title).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pending)
     }
 

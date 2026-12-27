@@ -56,7 +56,7 @@ internal fun WatchPartyLobby(room: WatchPartyRoom, artwork: TmdbService, watch: 
         if (roomId == null || lifecycle == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (room.id == roomId) {
-                delay(4_000)
+                delay(6_000)
                 tmdbLookup { room.heartbeat() }
             }
         }

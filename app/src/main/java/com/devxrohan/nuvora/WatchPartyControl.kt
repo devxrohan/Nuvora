@@ -297,7 +297,7 @@ internal fun SyncWatchParty(room: WatchPartyRoom, player: AdaptivePlaybackEngine
                         continue
                     }
                 }
-            } else if (now - lastPing >= 1_500L) {
+            } else if (now - lastPing >= if (local.state == "paused" && sameMedia) 2_000L else 1_500L) {
                 lastPing = now
                 val received = tmdbLookup { room.heartbeat(); true } == true
                 if (received && !sameMedia && sameTitle) {
