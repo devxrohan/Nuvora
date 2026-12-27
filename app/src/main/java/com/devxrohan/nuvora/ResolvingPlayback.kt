@@ -39,6 +39,7 @@ import kotlinx.coroutines.awaitCancellation
 import dev.devxrohan.cs3engine.host.BrokerClock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -73,7 +74,6 @@ internal class PendingPlayback(
     val hasCandidates by androidx.compose.runtime.derivedStateOf { candidates.isNotEmpty() }
     var scanning by mutableStateOf(false)
     var provider by mutableStateOf<String?>(null)
-    var loadedAt = 0L
     var cachedPresentation: Pair<List<Any?>, LinkPagePresentation>? = null
     private var scanRoot: Job? = null
     private var collectingForPlayback = false
@@ -135,22 +135,24 @@ internal class PendingPlayback(
 
 internal data class LinkPageKey(val title: String, val season: Int?, val episode: Int?, val episodeId: String? = null) {
     constructor(item: MediaItem) : this(item.parentPlaybackUrl, item.playbackSeason, item.playbackEpisode,
-        item.url.takeIf { item.source == "stremio" && it != item.parentPlaybackUrl })
+        item.url.takeIf { item.source == "stremio" && it != item.parentPlaybackUrl }
+            ?.removePrefix(item.parentPlaybackUrl + ":"))
 }
 
 internal class LinkPageSession {
     private data class EntryKey(val links: LinkPageKey, val catalog: Boolean)
     private data class Page(
-        val launch: PlaybackLaunch, val provider: String?, val savedAt: Long,
+        val launch: PlaybackLaunch, val provider: String?,
         val presentation: Pair<List<Any?>, LinkPagePresentation>?,
         val catalogPolicy: Pair<Int, CatalogSourcePriority>?,
     )
     private val pages = android.util.LruCache<EntryKey, Page>(12)
     private val played = android.util.LruCache<LinkPageKey, PlaybackLaunch>(8)
 
-    fun rememberPlayback(launch: PlaybackLaunch) {
-        if (!launch.preferNextSourceOnStartup || launch.stream.appLocalMedia) return
-        val key = LinkPageKey(launch.item).copy(episodeId = null)
+    fun rememberPlayback(launch: PlaybackLaunch, directCatalog: Boolean) {
+        val provider = launch.item.source == "cloudstream" && launch.item.syncData["catalogSourcePanel"] != "true"
+        if ((!provider && !directCatalog) || launch.stream.appLocalMedia) return
+        val key = LinkPageKey(launch.item)
         played.put(key, launch.copy(
             startPaused = false, resumeOnPlay = false, resumeFraction = null,
             explicitResume = true, skipFindingScreen = true,
@@ -159,7 +161,11 @@ internal class LinkPageSession {
         ))
     }
 
-    fun replay(key: LinkPageKey): PlaybackLaunch? = played.get(key.copy(episodeId = null))
+    fun replay(key: LinkPageKey, position: Long?, catalog: Boolean): PlaybackLaunch? {
+        val saved = played.get(key) ?: return null
+        if ((saved.item.syncData["catalogLinkPage"] == "true") != catalog) return null
+        return saved.copy(startPositionMs = saved.startPositionMs ?: position)
+    }
 
     fun restore(key: LinkPageKey, request: PendingPlayback, resumePosition: Long?) {
         val catalog = request.catalogPage != null
@@ -171,14 +177,10 @@ internal class LinkPageSession {
         request.prepared = page.launch.copy(startPositionMs = resumePosition, explicitResume = resumePosition != null)
         request.candidates = page.launch.candidates
         request.provider = page.provider
-        request.loadedAt = page.savedAt
         request.cachedPresentation = page.presentation
     }
 
-    private fun cached(key: EntryKey): Page? = pages.get(key)?.takeIf {
-        val retention = if (key.catalog) 20 * 60_000L else 180_000L
-        android.os.SystemClock.elapsedRealtime() - it.savedAt < retention
-    }
+    private fun cached(key: EntryKey): Page? = pages.get(key)
 
     fun cachedSources(key: LinkPageKey): PlaybackLaunch? =
         (cached(EntryKey(key, true)) ?: cached(EntryKey(key, false)))?.launch
@@ -190,10 +192,12 @@ internal class LinkPageSession {
         val saved = prepared.copy(candidates = links, additionalSources = null,
             streamAdditionalSources = null, autoLoadAdditionalSources = false)
         val catalog = request.catalogPage
-        val savedAt = if (catalog == null) request.loadedAt else android.os.SystemClock.elapsedRealtime()
-        pages.put(EntryKey(key, catalog != null), Page(saved, request.provider, savedAt,
-            request.cachedPresentation,
-            if (catalog == null) null else request.playbackSourceLimit to request.sourcePriority))
+        val page = Page(saved, request.provider, request.cachedPresentation,
+            if (catalog == null) null else request.playbackSourceLimit to request.sourcePriority)
+        pages.put(EntryKey(key, catalog != null), page)
+        // A hero can open before the provider resolves the first episode or canonical title.
+        val resolved = LinkPageKey(saved.item)
+        if (resolved != key && catalog == null) pages.put(EntryKey(resolved, false), page)
     }
 }
 
@@ -216,32 +220,20 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
         }
         val page = request.catalogPage
         if (page != null) {
-            if (request.scanning) return@LaunchedEffect
-            val recoverCloudstream = request.prepared != null
-            if (recoverCloudstream && request.openedPlayer) return@LaunchedEffect
-            if (recoverCloudstream && request.candidates.any { it.catalogSource() == CatalogSource.Cloudstream }) {
-                return@LaunchedEffect
-            }
+            if (request.scanning || request.prepared != null) return@LaunchedEffect
             request.scanning = true
             val session = request.scanContext(scanScope, forceRefresh = attempt > 0)
             session.scope.launch {
                 try {
-                    val results = if (recoverCloudstream) page.cloudstreamSources(page.episode, refresh = attempt > 0 || request.refreshCatalogSources)
-                        else page.sources(page.episode, refresh = attempt > 0 || request.refreshCatalogSources)
-                    results.collect { batch ->
+                    val results = page.sources(page.episode, refresh = attempt > 0 || request.refreshCatalogSources)
+                    results.collect { candidates ->
                         if (!request.isCurrent(session)) return@collect
-                        val existing = if (recoverCloudstream) request.candidates else emptyList()
-                        val candidates = withContext(Dispatchers.Default) {
-                            (existing + batch).distinctBy(StreamResult::sourceChoiceKey)
-                        }
-                        if (!request.isCurrent(session)) return@collect
-                        request.acceptCandidates(candidates, deduplicated = true)
                         if (request.prepared == null && candidates.isNotEmpty()) {
                             val launch = withContext(Dispatchers.Default) { page.launch(candidates.first(), candidates) }
                             if (!request.isCurrent(session)) return@collect
                             request.prepared = launch
-                            request.loadedAt = android.os.SystemClock.elapsedRealtime()
                         }
+                        request.acceptCandidates(candidates, deduplicated = true)
                     }
                     failure = request.candidates.isEmpty()
                 } catch (cancelled: CancellationException) {
@@ -278,7 +270,6 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
                     request.prepared = found
                     request.candidates = (request.candidates + found.candidates.ifEmpty { listOf(found.stream) })
                         .distinctBy(StreamResult::sourceChoiceKey)
-                    request.loadedAt = android.os.SystemClock.elapsedRealtime()
                     request.collectMore(found, scanScope)
                 }
             } catch (cancelled: CancellationException) {
@@ -309,11 +300,12 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
     }
     if (!request.chooseSource || request.autoSelectSource) BackHandler(onBack = close)
     val ready = request.prepared
-    fun startSelectedSource(stream: StreamResult, recoveryOrder: List<StreamResult>) {
+    fun startSelectedSource(stream: StreamResult, recoveryOrder: List<StreamResult>, initial: List<StreamResult>? = null) {
         if (ready == null || closing || handingOff) return
         request.beginPlayback()
         val launch = request.catalogPage?.launch(stream, recoveryOrder) ?: ready
-        val moreSources = request.scanning || request.candidates.size > recoveryOrder.size
+        val moreSources = request.scanning || request.candidates.size > recoveryOrder.size ||
+            (initial != null && initial !== request.candidates)
         play(launch.copy(stream = stream, candidates = recoveryOrder,
             skipFindingScreen = true, preferNextSourceOnStartup = true, refreshSources = null,
             additionalSources = null,
@@ -323,12 +315,13 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
     }
     LaunchedEffect(request, ready, request.hasCandidates, request.scanning) {
         if (!request.autoSelectSource || request.openedPlayer || ready == null || handingOff || closing) return@LaunchedEffect
+        val initial = request.candidates
         val ordered = withContext(Dispatchers.Default) {
-            orderDiscoverySources(request.candidates.filter(StreamResult::canPlayInApp),
+            orderDiscoverySources(initial.filter(StreamResult::canPlayInApp),
                 quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
         }.take(request.playbackSourceLimit)
         val first = ordered.firstOrNull()
-        if (first != null) startSelectedSource(first, ordered)
+        if (first != null) startSelectedSource(first, ordered, initial)
         else if (!request.scanning) failure = true
     }
     if (request.chooseSource && !request.autoSelectSource) {
@@ -539,27 +532,21 @@ private suspend fun appendCatalogLinks(
     settings: SettingsState, emit: (List<StreamResult>) -> Unit,
 ) {
     val delivered = initial.mapTo(hashSetOf(), StreamResult::sourceChoiceKey)
-    val queued = delivered.toMutableSet()
-    val pending = java.util.ArrayDeque<StreamResult>()
-    var observedSize = -1
+    var previous: List<StreamResult>? = null
     while (delivered.size < request.playbackSourceLimit) {
-        val snapshot = request.candidates
-        if (snapshot.size != observedSize) {
-            observedSize = snapshot.size
-            val additions = withContext(Dispatchers.Default) {
-                orderDiscoverySources(snapshot.filter { it.sourceChoiceKey() !in queued },
-                    quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
-            }
-            additions.forEach { if (queued.add(it.sourceChoiceKey())) pending.addLast(it) }
+        val snapshot = snapshotFlow { request.candidates to request.scanning }
+            .first { (links, running) -> links != previous || !running }.first
+        if (snapshot == previous) break
+        previous = snapshot
+        val additions = withContext(Dispatchers.Default) {
+            orderDiscoverySources(snapshot.filter { it.sourceChoiceKey() !in delivered },
+                quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
         }
-        if (pending.isEmpty() && !request.scanning) break
-        delay(650)
-        val batch = buildList {
-            repeat(minOf(6, pending.size, request.playbackSourceLimit - delivered.size)) { add(pending.removeFirst()) }
-        }
-        if (batch.isNotEmpty()) {
+        val batches = additions.take(request.playbackSourceLimit - delivered.size).chunked(6)
+        for ((index, batch) in batches.withIndex()) {
             delivered.addAll(batch.map(StreamResult::sourceChoiceKey))
             emit(batch)
+            if (index < batches.lastIndex) delay(100)
         }
     }
 }

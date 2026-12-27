@@ -241,7 +241,11 @@ internal fun ProviderLinkPanel(
         initial = progress?.streams.orEmpty(),
     ) { discovery.rank(it) }
     LaunchedEffect(key, foreground, resume, waiting, enabled) {
-        if (enabled && foreground && available && !waiting && resume != null && scan == null) {
+        if (!enabled || !foreground || !available || waiting) return@LaunchedEffect
+        val cached = cache.providerScans.get(key)
+        if (cached != null && cached.state.value.streams.isNotEmpty()) {
+            scan = cached
+        } else if (resume != null && scan == null) {
             scan = cache.providerLinks(discovery, title, episode)
         }
     }

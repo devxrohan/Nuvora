@@ -228,8 +228,8 @@ private suspend fun providerHistorySources(
     val provider = registered.firstOrNull { it.key == parent.syncData["providerKey"] }
         ?: registered.firstOrNull { it.name == parent.provider } ?: return@withContext emptyList()
     val title = ProviderTitle(provider, parent.title, parent.url, parent.posterUrl.ifBlank { null }, parent.kind, parent.year)
-    val details = catalog.details(title, refresh = refresh)
-    val token = providerHistoryToken(details.movieData, details.item.episodes, selected, entry)
+    val details = attemptResume { catalog.details(title, refresh = refresh) }
+    val token = providerHistoryToken(details?.movieData, details?.item?.episodes.orEmpty(), selected, entry)
         ?: return@withContext emptyList()
     catalog.sources(title, token, refresh).filter(StreamResult::canPlayInApp)
 }

@@ -599,8 +599,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         discoveryProviders, providerCatalog, scope, ::launchPlayback, providers)
     var linkPageKey by remember { mutableStateOf<LinkPageKey?>(null) }
 
-    fun replaySession(key: LinkPageKey, returnToDetail: ((PlaybackLaunch) -> Unit)?): Boolean {
-        val saved = linkSessions.replay(key) ?: return false
+    fun replaySession(key: LinkPageKey, returnToDetail: ((PlaybackLaunch) -> Unit)?, position: Long?, catalog: Boolean): Boolean {
+        val saved = linkSessions.replay(key, position, catalog) ?: return false
         playbackReturnToDetail = returnToDetail
         playing = saved
         return true
@@ -614,10 +614,13 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         if (pendingPlayback == null && playing == null) {
             val directProvider = item.source == "cloudstream" &&
                 item.syncData["catalogSourcePanel"] != "true" && item.syncData["catalogLinkPage"] != "true"
-            if (chooseSource && allowSessionReplay && directProvider && replaySession(linkKey, returnToDetail)) return
+            val directCatalog = catalogPage != null && settings.hideCatalogLinkPage
+            val resumeProvider = directProvider && !chooseSource && resumePosition != null
+            if ((directCatalog || resumeProvider) &&
+                replaySession(linkKey, returnToDetail, resumePosition, directCatalog)) return
             linkPageKey = linkKey.takeIf { chooseSource }
             pendingPlayback = PendingPlayback(item, resolve, returnToDetail, chooseSource, onCloseLinks, catalogPage,
-                autoSelectSource = catalogPage != null && settings.hideCatalogLinkPage,
+                autoSelectSource = directCatalog,
                 sourceLimit = if (catalogPage != null) settings.catalogSourceLimit else 150,
                 sourcePriority = settings.catalogSourcePriority).also { request ->
                 if (request.autoSelectSource) {
@@ -981,20 +984,26 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 entry.detailParentUrl == parent.url && parent.syncData["nuvoraDiscovery"] == source &&
                 source in setOf("nuvio", "stremio"))
         if (usedCatalogPanel) {
-            val openLinks = parent.syncData["catalogLinkPage"] == "true" || settings.hideFindInPanels || settings.catalogOnlyHome
+            val openLinks = parent.syncData["catalogLinkPage"] == "true" || settings.hideFindInPanels ||
+                settings.catalogOnlyHome
             val original = addons.bookmarkedMedia(parent).takeIf { parent.isHomeCatalogTitle }
             if (original != null) {
                 addonTitle = original.asHomeCatalogTitle()
                 season?.let { detailSeasons[original.key] = it }
                 if (openLinks) {
                     val episode = entry.resumeEpisode(original.item.episodes)
-                        ?: entry.catalogEpisodeSelection()?.let { catalogSourceEpisode(it.season, it.episode) }
+                        ?: entry.catalogEpisodeSelection()?.let { selection ->
+                            val restored = catalogSourceEpisode(selection.season, selection.episode)
+                            val token = entry.resumeEpisodeToken ?: entry.item.url
+                                .takeIf { it.startsWith(parent.url + ":") }?.removePrefix(parent.url + ":")
+                            restored.copy(url = token ?: restored.url)
+                        }
                     openAddonCatalogLinks(original, original.item.asHomeCatalogTitle(), episode, entry.position,
                         allowSessionReplay = false)
                 } else resumeDiscoveryPanel(entry)
                 return
             }
-            val title = parent.toTmdbTitle() ?: return
+            val title = parent.toTmdbTitle() ?: parent.discoveryTitle()
             openCatalogDetails(title)
             season?.let { detailSeasons[title.key] = it }
             if (openLinks) {
@@ -1031,6 +1040,10 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 resolvedTitle = launch?.let { HistoryItem(it.item, 0, 0).parentItem().toTmdbTitle() }
                 launch?.copy(startPositionMs = entry.position, explicitResume = true)
             }
+            return
+        }
+        if (parent.source == "cloudstream" && replaySession(LinkPageKey(entry.item), null, entry.position, catalog = false)) {
+            playbackReturnItem = parent
             return
         }
         val cached = quickHistoryPlayback(entry, providers, providerCatalog, addons, nuvio, nuvioRuntime, catalog, settings.nuvioTmdbKey)
@@ -1241,7 +1254,6 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         }, handingOff = handingOffSource) { launch ->
             if (playing != null) return@ResolvingPlayback
             if (!request.chooseSource || request.prepared == null) pendingPlayback = null
-            else if (request.catalogPage != null) linkPageKey?.let { linkSessions.save(it, request) }
             if (resumeEntry != null) {
                 playbackReturnItem = resumeEntry?.parentItem()
                 resumeEntry = null
@@ -1266,7 +1278,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     if (rotating && !rotatingFromDetail) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
         BackHandler {
-            if (pendingPlayback?.chooseSource != true) pendingPlayback = null
+            if (pendingPlayback?.opensPlayerDirectly == true) pendingPlayback = null
             playing = null
             playbackReturnItem = null
             playbackReturnToDetail = null
@@ -1326,20 +1338,19 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                         }) { finished ->
                         val lastItem = finished.item
                         val lastEpisode = finished.initialEpisode
-                        linkSessions.rememberPlayback(finished)
+                        val directCatalog = lastItem.syncData["catalogLinkPage"] == "true" &&
+                            (pendingPlayback?.autoSelectSource ?: settings.hideCatalogLinkPage)
+                        linkSessions.rememberPlayback(finished, directCatalog)
                         if (lastEpisode != null && pendingPlayback?.catalogPage == null &&
                             lastItem.syncData["catalogSourcePanel"] == "true" &&
                             lastItem.syncData["nuvoraDiscovery"] == "cloudstream") {
                             discoveryCache.selectEpisode("cloudstream", lastItem.parentPlaybackUrl, lastEpisode)
                         }
                         pendingPlayback?.stopScan()
-                        pendingPlayback?.takeIf { it.catalogPage != null }?.let { request ->
+                        pendingPlayback?.takeIf { it.chooseSource }?.let { request ->
                             linkPageKey?.let { linkSessions.save(it, request) }
                         }
-                        if (pendingPlayback?.autoSelectSource == true) {
-                            pendingPlayback?.stopScan()
-                            pendingPlayback = null
-                        }
+                        if (pendingPlayback?.autoSelectSource == true) pendingPlayback = null
                         val returnToDetail = playbackReturnToDetail
                         if (returnToDetail != null) returnToDetail(finished)
                         else playbackReturnItem?.let { item ->

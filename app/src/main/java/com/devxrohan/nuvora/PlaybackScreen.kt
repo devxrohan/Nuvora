@@ -176,7 +176,11 @@ internal fun PlaybackScreen(
         loadingAdditionalSources = true
         try {
             if (progressive != null) progressive(::appendSources)
-            else kotlinx.coroutines.withTimeoutOrNull(35_000L) { load?.invoke()?.let(::appendSources) }
+            else {
+                val timeout = if (launch.item.source == "cloudstream" && launch.retrySavedSourceOnFailure) 60_000L else 35_000L
+                val links = kotlinx.coroutines.withTimeoutOrNull(timeout) { load?.invoke() }
+                if (links != null && currentItem.url == launch.item.url) appendSources(links)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) { }
@@ -965,6 +969,9 @@ internal fun PlaybackScreen(
                 } else if (launch.catalogFallback != null && (!catalogFallbackRequested || fallbackRunning)) {
                     waitingForLinks = reason
                     recoveryLabel = "Checking playback sources…"
+                } else if (loadingAdditionalSources && currentItem.url == launch.item.url) {
+                    failure = reason
+                    recoveryLabel = null
                 } else if ((launch.additionalSources != null || launch.streamAdditionalSources != null) && !extraSourcesRequested && currentItem.url == launch.item.url) {
                     extraSourcesRequested = true
                     failure = reason
