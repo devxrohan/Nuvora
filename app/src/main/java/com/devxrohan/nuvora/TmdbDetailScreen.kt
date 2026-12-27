@@ -192,15 +192,15 @@ internal fun TmdbDetailDialog(
                 DetailMetadataPlaceholder()
             }
             if (television) item(key = "primary-actions", contentType = "actions") { primaryActions() }
-            if (failure != null) item {
+            if (failure != null) item(key = "details-error") {
                 TextButton(onClick = { retry++ }) {
                     ActionLabel(if (details == null) appStringResource(R.string.ui_label_500096828bcf, failure.orEmpty()) else appStringResource(R.string.app_text_couldn_t_load_titles_retry))
                 }
             }
-            if (current.overview.isNotBlank()) item {
+            if (current.overview.isNotBlank()) item(key = "overview") {
                 Box(Modifier.padding(horizontal = inset)) { ExpandableText(current.overview) }
             }
-            if (!details?.genres.isNullOrEmpty()) item {
+            if (!details?.genres.isNullOrEmpty()) item(key = "genres") {
                 FlowRow(Modifier.padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     details?.genres.orEmpty().distinct().take(5).forEach { tag ->
@@ -216,7 +216,7 @@ internal fun TmdbDetailDialog(
                 } else emptyList())
                 Box(Modifier.padding(horizontal = inset)) {
                     TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber,
-                        initialEpisode = selectedEpisodeNumber, resume = discoveryResume ?: resumePlayback,
+                        initialEpisode = selectedEpisodeNumber, resume = discoveryResume,
                         seasons = seasons.map(TmdbSeason::number), foreground = foreground, catalogEpisodes = { number ->
                             val target = seasons.firstOrNull { it.number == number }
                             if (current.anilist || target == null) emptyList()
@@ -252,13 +252,13 @@ internal fun TmdbDetailDialog(
                     }
                 }
                 when {
-                    episodeLoadFailed -> item {
+                    episodeLoadFailed -> item(key = "episodes-error") {
                         TextButton(onClick = { episodeRetry++ }, modifier = Modifier.padding(horizontal = inset).tvFocusHighlight(verticalInset = 4.dp)) {
                             ActionLabel(appStringResource(R.string.app_text_couldn_t_load_episodes_retry))
                         }
                     }
-                    range == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = inset)) }
-                    range.isEmpty() -> item {
+                    range == null -> item(key = "episodes-loading") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = inset)) }
+                    range.isEmpty() -> item(key = "episodes-empty") {
                         Text(appStringResource(R.string.app_text_no_episodes_available_for_this_season), Modifier.padding(horizontal = inset))
                     }
                     else -> tmdbEpisodeRows(current, activeSeason, if (ascending) range else range.asReversed(), episodeRatings, catalog,
@@ -276,9 +276,9 @@ internal fun TmdbDetailDialog(
             }
         }, related = {
             val recommendations = extraRecommendations ?: details?.recommendations.orEmpty()
-            if (recommendations.isNotEmpty()) item {
+            if (recommendations.isNotEmpty()) item(key = "recommendations") {
                 Box(Modifier.padding(horizontal = inset)) { RecommendedTitles(recommendations, catalog, openRecommendation) }
-            } else if (!title.anilist && hasTmdbCatalog(settings.tmdbKey) && extraRecommendations == null) item {
+            } else if (!title.anilist && hasTmdbCatalog(settings.tmdbKey) && extraRecommendations == null) item(key = "recommendations") {
                 TextButton(
                     onClick = { relatedFailed = false; relatedRequested = true },
                     enabled = !relatedRequested,

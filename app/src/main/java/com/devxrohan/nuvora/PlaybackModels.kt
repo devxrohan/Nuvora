@@ -18,7 +18,6 @@ internal data class PlaybackLaunch(
     val additionalSources: (suspend () -> List<StreamResult>)? = null,
     val streamAdditionalSources: (suspend ((List<StreamResult>) -> Unit) -> Unit)? = null,
     val autoLoadAdditionalSources: Boolean = false,
-    val providerScan: ProviderLinkScan? = null,
     val catalogFallback: (suspend (MediaEpisode?, (List<StreamResult>) -> Unit) -> Unit)? = null,
     val episodeProgressParentUrl: String? = null,
     val explicitResume: Boolean = false,
@@ -167,4 +166,19 @@ internal fun episodeMediaItem(parent: MediaItem, episode: MediaEpisode): MediaIt
         playbackEpisode = episode.episode,
         playbackParentUrl = baseUrl,
     )
+}
+
+
+internal class PlaybackSourceIndex {
+    private var indexed: List<StreamResult>? = null
+    private val keys = hashSetOf<Triple<String, String, Map<String, String>>>()
+
+    fun append(current: List<StreamResult>, incoming: List<StreamResult>): List<StreamResult> {
+        if (indexed !== current) {
+            keys.clear()
+            current.mapTo(keys, StreamResult::sourceChoiceKey)
+        }
+        val additions = incoming.filter { it.canPlayInApp() && keys.add(it.sourceChoiceKey()) }
+        return (if (additions.isEmpty()) current else current + additions).also { indexed = it }
+    }
 }

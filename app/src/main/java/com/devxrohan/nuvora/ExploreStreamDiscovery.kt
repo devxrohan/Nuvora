@@ -21,6 +21,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class ExploreDiscoveryCache {
     private val results = android.util.LruCache<List<Any?>, DiscoveryResult>(24)
     val providerScans = android.util.LruCache<ProviderLinkKey, ProviderLinkScan>(12)
+    val sourceSections = android.util.LruCache<Triple<String, String?, String?>,
+        Pair<List<StreamResult>, List<LinkQualitySection>>>(12)
     private val seasons = android.util.LruCache<Pair<String, String>, Int>(48)
     private val episodes = android.util.LruCache<Triple<String, String, Int>, String>(96)
 
@@ -37,7 +39,19 @@ internal class ExploreDiscoveryCache {
     }
 
     fun write(key: List<Any?>, result: DiscoveryResult) { results.put(key, result) }
+
+    fun stopUnobservedProviderScans() {
+        providerScans.snapshot().values.forEach(ProviderLinkScan::cancelIfUnobserved)
+    }
 }
+
+internal fun nuvioDiscoveryKey(itemUrl: String, episode: MediaEpisode?, versions: List<Any?>, key: String) =
+    listOf("nuvio", itemUrl, episode?.url?.takeIf { episode.episode <= 0 }, episode?.season, episode?.episode, versions, key)
+
+internal fun stremioDiscoveryKey(
+    itemUrl: String, episode: MediaEpisode?, versions: List<Any?>, key: String, language: String, filter: Boolean,
+) = listOf("stremio", itemUrl, episode?.url?.takeIf { episode.episode <= 0 }, episode?.season,
+    episode?.episode, versions, key, language, filter)
 
 internal data class DiscoveryResult(
     val streams: List<StreamResult> = emptyList(),
@@ -143,21 +157,34 @@ internal fun StreamDiscoveryCard(
     resumeKey: Long? = null,
     play: (StreamResult, List<StreamResult>) -> Unit,
 ) {
-    val groups = remember(streams) { streams.groupBy(StreamResult::linkProviderKey) }
+    val linkListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val detailList = LocalDetailListState.current
+    val icons = remember(item.url) { LinkProviderIcons() }
+    val stableStreams by rememberLinkPresentation(
+        identity = item.url to selection?.episode?.url, input = streams, initial = streams,
+        deferWhileScrolling = linkListState,
+        navigationPaused = { detailList?.isScrollInProgress == true },
+    ) { it }
+    val groups = remember(stableStreams) { stableStreams.groupBy(StreamResult::linkProviderKey) }
     var provider by rememberSaveable(item.url, selection?.episode?.url) { mutableStateOf<String?>(null) }
     val selectedProvider = provider?.takeIf(groups::containsKey)
-    val visibleSources = if (selectedProvider == null) streams else groups.getValue(selectedProvider)
-    val linkListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val visibleSources = if (selectedProvider == null) stableStreams else groups.getValue(selectedProvider)
+    val cache = LocalExploreDiscoveryCache.current
+    val sectionKey = Triple(item.url, selection?.episode?.url, name + ":" + selectedProvider.orEmpty())
     val sections by rememberLinkPresentation(
-        identity = Triple(item.url, selection?.episode?.url, selectedProvider),
+        identity = sectionKey,
         input = visibleSources,
-        initial = emptyList<LinkQualitySection>(),
+        initial = cache.sourceSections.get(sectionKey)?.takeIf { it.first == visibleSources }
+            ?: (emptyList<StreamResult>() to emptyList<LinkQualitySection>()),
         deferWhileScrolling = linkListState,
-    ) { groupDiscoveryLinks(it) }
-    val recoveryOrder = remember(sections, streams) {
-        (sections.flatMap(LinkQualitySection::streams) + streams).distinctBy(StreamResult::sourceChoiceKey)
+        navigationPaused = { detailList?.isScrollInProgress == true },
+        onPresentation = { cache.sourceSections.put(sectionKey, it) },
+    ) { links -> links to groupDiscoveryLinks(links) }
+    val groupedSections = sections.second
+    val recoveryOrder = remember(groupedSections, stableStreams) {
+        (groupedSections.flatMap(LinkQualitySection::streams) + stableStreams).distinctBy(StreamResult::sourceChoiceKey)
     }
-    SourceSectionCard(name, streams.size.takeIf { it > 0 }?.toString(), tonal = true, collapsible = true,
+    SourceSectionCard(name, stableStreams.size.takeIf { it > 0 }?.toString(), tonal = true, collapsible = true,
         resumeKey = resumeKey) {
         selection?.let { DiscoveryEpisodeControls(it) }
         if (find != null) {
@@ -177,7 +204,7 @@ internal fun StreamDiscoveryCard(
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         if (!loading && streams.isEmpty() && (requested || find == null)) {
-            Text(localizedDiscoveryMessage(emptyMessage), style = MaterialTheme.typography.bodyMedium)
+            SourceEmptyMessage(localizedDiscoveryMessage(emptyMessage))
         }
         if (groups.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
@@ -192,11 +219,11 @@ internal fun StreamDiscoveryCard(
             }
         }
         if (visibleSources.isNotEmpty()) LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).then(linkListEntrance(sections.isNotEmpty())),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).then(linkListEntrance(groupedSections.isNotEmpty())),
             state = linkListState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            rankedLinkCards(sections, item, selection?.episode, artwork, icon) { play(it, recoveryOrder) }
+            rankedLinkCards(groupedSections, item, selection?.episode, artwork, icon, icons) { play(it, recoveryOrder) }
         }
     }
 }
@@ -215,12 +242,17 @@ internal suspend fun discoverNuvioLinks(
     store: NuvioRepository, runtime: NuvioRuntime, scrapers: List<Pair<NuvioManifest, NuvioScraper>>,
     mapped: TmdbTitle, target: MediaEpisode?, key: String, workers: Int = NUVIO_SCAN_WORKERS,
     log: DiscoveryLog? = null,
+    budget: CatalogSearchBudget? = null,
     report: (NuvioSourceProgress) -> Unit,
 ): List<StreamResult> = scanNuvioSources(scrapers, onProgress = report, workers = workers) { (repo, scraper) ->
     log?.record(scraper.name, "Searching")
     try {
-        runtime.sources(store.code(repo, scraper), scraper, mapped, target?.season, target?.episode,
-            store.options(repo, scraper), key, log = log).also { log?.result(scraper.name, it) }
+        suspend fun load() = runtime.sources(store.code(repo, scraper), scraper, mapped, target?.season, target?.episode,
+            store.options(repo, scraper), key, log = log)
+        val sources = if (budget == null) load() else budget.run {
+            withTimeoutOrNull(25_000L) { load() }.orEmpty()
+        }
+        sources.also { log?.result(scraper.name, it) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
@@ -249,10 +281,10 @@ internal fun rememberNuvioDetailSources(
     val episode = selection?.episode
     val cache = LocalExploreDiscoveryCache.current
     val scraperVersions = remember(scrapers) { scrapers.map { (repo, scraper) -> repo.url to scraper } }
-    fun cacheKeyFor(target: MediaEpisode?) = listOf("nuvio", item.url, target?.url, target?.season, target?.episode, scraperVersions, key)
+    fun cacheKeyFor(target: MediaEpisode?) = nuvioDiscoveryKey(item.url, target, scraperVersions, key)
     val cacheKey = cacheKeyFor(episode)
     var request by remember(cacheKey, resume) {
-        val matches = resume != null && if (episode == null) resume.episode == null && resume.item.playbackEpisode == null
+        val matches = resume != null && resume.usesDiscoveryPanel() && if (episode == null) resume.episode == null && resume.item.playbackEpisode == null
             else (resume.episode ?: resume.item.playbackEpisode) == episode.episode &&
                 (resume.season ?: resume.item.playbackSeason) == episode.season
         mutableIntStateOf(if (matches && cache.read(cacheKey)?.streams.isNullOrEmpty()) 1 else 0)
@@ -268,8 +300,9 @@ internal fun rememberNuvioDetailSources(
     suspend fun sources(mapped: TmdbTitle, target: MediaEpisode?, report: (NuvioSourceProgress) -> Unit = {}) =
         discoverNuvioLinks(store, runtime, scrapers, mapped, target, key, log = log, report = report)
     val waitingEpisode = title.kind == "tv" && episode == null
-    LaunchedEffect(cacheKey, request, foreground, waitingEpisode) {
-        if (!foreground || waitingEpisode || scrapers.isEmpty() || request == handled) return@LaunchedEffect
+    LaunchedEffect(cacheKey, request, foreground, waitingEpisode, settings.hideFindInPanels) {
+        if (foreground) cache.read(cacheKey)?.let { result = it }
+        if (settings.hideFindInPanels || !foreground || waitingEpisode || scrapers.isEmpty() || request == handled) return@LaunchedEffect
         handled = request
         loading = true
         try {
@@ -290,7 +323,7 @@ internal fun rememberNuvioDetailSources(
     val streams by rememberLinkPresentation(
         identity = listOf(cacheKey, quality, settings.qualityFilter, settings.audioLanguage),
         input = result?.streams.orEmpty(),
-        initial = emptyList<StreamResult>(),
+        initial = result?.streams.orEmpty(),
     ) { orderDiscoverySources(it, quality, settings.qualityFilter, settings.audioLanguage) }
     return {
         StreamDiscoveryCard("Nuvio · " + appStringResource(R.string.source_discovery_find_links), R.string.catalog_finding_nuvio, item, artwork, streams,
@@ -298,7 +331,7 @@ internal fun rememberNuvioDetailSources(
         result?.message ?: when {
             scrapers.isEmpty() -> appStringResource(R.string.app_text_no_scrapers)
             waitingEpisode -> appStringResource(R.string.app_text_select) + " · " + appStringResource(R.string.source_discovery_episode)
-            else -> appStringResource(R.string.app_text_no_playable_link_found)
+            else -> appStringResource(R.string.addons_returned_no_links)
         },
         icon = { stream -> scrapers.firstOrNull { it.second.name == stream.providerName }?.second?.iconUrl },
         requested = result != null,
@@ -381,10 +414,10 @@ internal fun rememberStremioDetailSources(
         addons.map { it.address to it.manifest.optString("version") }
     }
     fun cacheKeyFor(target: MediaEpisode?) =
-        listOf("stremio", item.url, target?.url, target?.season, target?.episode, addonVersions, apiKey, language, filterExplicit)
+        stremioDiscoveryKey(item.url, target, addonVersions, apiKey, language, filterExplicit)
     val cacheKey = cacheKeyFor(episode)
     var request by remember(cacheKey, resume) {
-        val matches = resume != null && if (episode == null) resume.episode == null && resume.item.playbackEpisode == null
+        val matches = resume != null && resume.usesDiscoveryPanel() && if (episode == null) resume.episode == null && resume.item.playbackEpisode == null
             else (resume.episode ?: resume.item.playbackEpisode) == episode.episode &&
                 (resume.season ?: resume.item.playbackSeason) == episode.season
         mutableIntStateOf(if (matches && cache.read(cacheKey)?.streams.isNullOrEmpty()) 1 else 0)
@@ -400,8 +433,9 @@ internal fun rememberStremioDetailSources(
     }
     fun token(media: AddonMedia, ep: MediaEpisode?): String =
         if (ep == null) media.id else if (existingMedia != null) ep.url else "${media.id}:${ep.season}:${ep.episode}"
-    LaunchedEffect(cacheKey, request, foreground, waitingEpisode) {
-        if (!foreground || waitingEpisode || addons.isEmpty() || request == handled) return@LaunchedEffect
+    LaunchedEffect(cacheKey, request, foreground, waitingEpisode, settings.hideFindInPanels) {
+        if (foreground) cache.read(cacheKey)?.let { result = it }
+        if (settings.hideFindInPanels || !foreground || waitingEpisode || addons.isEmpty() || request == handled) return@LaunchedEffect
         handled = request
         loading = true
         try {
@@ -436,14 +470,14 @@ internal fun rememberStremioDetailSources(
     val streams by rememberLinkPresentation(
         identity = listOf(cacheKey, quality, settings.qualityFilter, settings.audioLanguage),
         input = result?.streams.orEmpty(),
-        initial = emptyList<StreamResult>(),
+        initial = result?.streams.orEmpty(),
     ) { orderDiscoverySources(it, quality, settings.qualityFilter, settings.audioLanguage) }
     return {
         StreamDiscoveryCard("Stremio · " + appStringResource(R.string.source_discovery_find_links), R.string.catalog_finding_stremio, item, artwork, streams, foreground && loading,
         result?.message ?: when {
             addons.isEmpty() -> appStringResource(R.string.app_text_no_add_ons_found)
             waitingEpisode -> appStringResource(R.string.app_text_select) + " · " + appStringResource(R.string.source_discovery_episode)
-            else -> appStringResource(R.string.app_text_no_playable_link_found)
+            else -> appStringResource(R.string.addons_returned_no_links)
         },
         icon = { stream -> addons.firstOrNull { it.streamOrigin == stream.addonOrigin }?.streamIcon() },
         requested = result != null,
@@ -494,7 +528,15 @@ internal data class DetailDiscovery(
     val providerCatalog: ProviderCatalog,
     val scope: kotlinx.coroutines.CoroutineScope,
     val play: (PlaybackLaunch) -> Unit,
-)
+    val providerStore: ProviderRepository,
+) {
+    suspend fun providersForLinks(): DetailDiscovery {
+        providerStore.restore()
+        val installed = providerStore.registeredProviders()
+            .sortedByDescending { providerStore.providerUsage(it.key) }
+        return copy(providers = installed)
+    }
+}
 
 internal fun MediaItem.discoveryTitle(): TmdbTitle = TmdbTitle(
     tmdbId ?: 0, if (kind == MediaKind.movie) "movie" else "tv", title,
@@ -514,17 +556,17 @@ internal fun TmdbSourcePanels(
     foreground: Boolean = true,
     resume: HistoryItem? = null,
 ) {
-    if (item.kind == MediaKind.livestream) return
+    if (discovery.settings.hideFindInPanels || item.kind == MediaKind.livestream) return
     val grouped = remember(item.episodes) { item.episodes.groupBy(MediaEpisode::season) }
     val availableSeasons = seasons.ifEmpty { grouped.keys.sorted() }
     val epis = item.kind != MediaKind.movie
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        val providerResume = resume?.takeIf { it.playbackDiscovery() == "cloudstream" && it.item.syncData["catalogSourcePanel"] == "true" }
+        val providerResume = resume?.takeIf { it.playbackDiscovery() == "cloudstream" && it.usesDiscoveryPanel() }
         val providerSelection = if (epis) rememberPanelEpisodes("cloudstream", item.url, availableSeasons,
             initialSeason, initialEpisode, grouped, catalogEpisodes, providerResume) else null
         ProviderLinkPanel(discovery, item, title, existingMedia, providerSelection, foreground, providerResume)
-        val nuvioResume = resume?.takeIf { it.playbackDiscovery() == "nuvio" }
-        val stremioResume = resume?.takeIf { it.playbackDiscovery() == "stremio" }
+        val nuvioResume = resume?.takeIf { it.playbackDiscovery() == "nuvio" && it.usesDiscoveryPanel() }
+        val stremioResume = resume?.takeIf { it.playbackDiscovery() == "stremio" && it.usesDiscoveryPanel() }
         val nuvioSelection = if (epis) rememberPanelEpisodes("nuvio", item.url, availableSeasons, initialSeason, initialEpisode, grouped, catalogEpisodes, nuvioResume) else null
         val nuvioCard = rememberNuvioDetailSources(title, item, nuvioSelection, discovery.nuvio, discovery.runtime,
             discovery.artwork, discovery.settings.nuvioTmdbKey, foreground, discovery.quality, discovery.settings, discovery.play, nuvioResume)
@@ -548,7 +590,7 @@ private fun rememberPanelEpisodes(
     resume: HistoryItem? = null,
 ): DiscoveryEpisodes {
     val cache = LocalExploreDiscoveryCache.current
-    var season by rememberSaveable(owner, itemKey, resume?.item?.url) { mutableStateOf(resume?.let { it.season ?: it.item.playbackSeason } ?: cache.season(owner, itemKey)) }
+    var season by rememberSaveable(owner, itemKey, resume?.item?.url, initialSeason, initialEpisode) { mutableStateOf(resume?.let { it.season ?: it.item.playbackSeason } ?: cache.season(owner, itemKey)) }
     val selected = season?.takeIf { it in seasons } ?: initialSeason?.takeIf { it in seasons } ?: seasons.firstOrNull()
     val loaded by key(itemKey, selected) { produceState(emptyList<MediaEpisode>(), grouped) {
         value = grouped[selected].orEmpty()
@@ -559,7 +601,7 @@ private fun rememberPanelEpisodes(
         }
     } }
     val entries = grouped[selected] ?: loaded
-    var token by rememberSaveable(owner, itemKey, selected, resume?.item?.url) {
+    var token by rememberSaveable(owner, itemKey, selected, resume?.item?.url, initialSeason, initialEpisode) {
         mutableStateOf(selected?.takeIf { resume == null }?.let { cache.episode(owner, itemKey, it) })
     }
     val preferredSeason = resume?.season ?: resume?.item?.playbackSeason ?: initialSeason

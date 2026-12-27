@@ -65,6 +65,7 @@ internal class TelevisionDetailFocus {
     var rememberEpisode: (String) -> Unit = {}
 }
 
+internal val LocalDetailListState = compositionLocalOf<LazyListState?> { null }
 internal val LocalTelevisionDetailFocus = compositionLocalOf<TelevisionDetailFocus?> { null }
 private val LocalDetailClose = compositionLocalOf<(() -> Unit)?> { null }
 
@@ -248,8 +249,13 @@ internal fun rememberEpisodeScrollRestore(state: LazyListState, ready: Boolean):
     val restoreOnEntry = remember { savedIndex >= 0 }
     LaunchedEffect(state, ready) {
         if (!restoreOnEntry || !ready || savedIndex < 0) return@LaunchedEffect
-        state.requestScrollToItem(savedIndex, savedOffset)
+        val index = savedIndex
+        val offset = savedOffset
         savedIndex = -1
+        withFrameNanos { }
+        if (!state.isScrollInProgress && index < state.layoutInfo.totalItemsCount) {
+            state.requestScrollToItem(index, offset)
+        }
     }
     return {
         savedIndex = state.firstVisibleItemIndex
@@ -268,7 +274,8 @@ internal fun DetailContentLayout(
 ) {
     val actionsFocused = LocalTelevisionDetailFocus.current?.actionsFocused == true
     LaunchedEffect(state, actionsFocused) {
-        if (actionsFocused && (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0)) {
+        if (actionsFocused && !state.isScrollInProgress &&
+            (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0)) {
             state.requestScrollToItem(0)
         }
     }
@@ -287,7 +294,10 @@ internal fun DetailContentLayout(
             }
         }
     }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides if (television) detailSpec else defaultSpec) {
+    CompositionLocalProvider(
+        LocalBringIntoViewSpec provides if (television) detailSpec else defaultSpec,
+        LocalDetailListState provides state,
+    ) {
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(spacing)) {
             overview()

@@ -25,15 +25,9 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.InputMode
@@ -47,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -355,6 +348,7 @@ internal enum class Destination(val label: Int, val icon: Int? = null) {
     NuvioAccount(R.string.nuvora_accounts),
     Player(R.string.nuvora_player),
     Misc(R.string.settings_misc),
+    CatalogSettings(R.string.catalog_settings_title),
     Party(R.string.watch_party),
     HomeRows(R.string.customize_home_rows),
     AiStudio(R.string.nuvora_ai_studio),
@@ -434,7 +428,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     val homeCatalogName = catalogOverride?.name ?: "TMDB"
     val providerCatalog = remember(providers) { providers.catalog() }
-    val providerRecovery = rememberStartupRecovery(providers, StartupJob.Providers, enabled = selected != null || addonTitle != null) {
+    val providerRecovery = rememberStartupRecovery(providers, StartupJob.Providers) {
         providers.restore()
     }
     val downloadRecovery = rememberStartupRecovery(downloads, StartupJob.Downloads) {
@@ -520,7 +514,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     var pendingDownload by remember { mutableStateOf<Pair<MediaItem, StreamResult>?>(null) }
     var downloadSourceRequest by remember { mutableStateOf<DownloadSourceRequest?>(null) }
-    val seasonDownloads = rememberSeasonDownload()
+    val seasonDownloads = rememberSeasonDownload(downloads)
     var pendingPlayback by remember { mutableStateOf<PendingPlayback?>(null) }
     val enqueue: (MediaItem, StreamResult) -> Unit = { item, stream -> pendingDownload = item to stream }
     fun rememberPlayedSeason(launch: PlaybackLaunch, key: String) {
@@ -591,8 +585,15 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
     val preferredQuality = if (metered) settings.mobileQuality else settings.wifiQuality
     val discoveryCache = LocalExploreDiscoveryCache.current
+    LaunchedEffect(settings.hideFindInPanels) {
+        if (settings.hideFindInPanels) {
+            catalogDiscoveryResume = null
+            discoveryCache.stopUnobservedProviderScans()
+        }
+    }
+    val discoveryProviders = providerRefs.sortedByDescending { providers.providerUsage(it.key) }
     val detailDiscovery = DetailDiscovery(nuvio, nuvioRuntime, addons, catalog, settings, preferredQuality,
-        providerRefs, providerCatalog, scope, ::launchPlayback)
+        discoveryProviders, providerCatalog, scope, ::launchPlayback, providers)
     var linkPageKey by remember { mutableStateOf<LinkPageKey?>(null) }
 
     fun replaySession(key: LinkPageKey, returnToDetail: ((PlaybackLaunch) -> Unit)?): Boolean {
@@ -605,11 +606,17 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     fun quickPlayFrom(item: MediaItem, returnToDetail: ((PlaybackLaunch) -> Unit)?,
         chooseSource: Boolean = false, linkKey: LinkPageKey = LinkPageKey(item), resumePosition: Long? = null,
         onCloseLinks: (() -> Unit)? = null, catalogPage: CatalogLinkPage? = null,
+        allowSessionReplay: Boolean = true,
         resolve: suspend () -> PlaybackLaunch?) {
         if (pendingPlayback == null && playing == null) {
-            if (chooseSource && replaySession(linkKey, returnToDetail)) return
+            val directProvider = item.source == "cloudstream" &&
+                item.syncData["catalogSourcePanel"] != "true" && item.syncData["catalogLinkPage"] != "true"
+            if (chooseSource && allowSessionReplay && directProvider && replaySession(linkKey, returnToDetail)) return
             linkPageKey = linkKey.takeIf { chooseSource }
-            pendingPlayback = PendingPlayback(item, resolve, returnToDetail, chooseSource, onCloseLinks, catalogPage).also { request ->
+            pendingPlayback = PendingPlayback(item, resolve, returnToDetail, chooseSource, onCloseLinks, catalogPage,
+                autoSelectSource = catalogPage != null && settings.hideCatalogLinkPage,
+                sourceLimit = if (catalogPage != null) settings.catalogSourceLimit else 150,
+                sourcePriority = settings.catalogSourcePriority).also { request ->
                 if (chooseSource) linkSessions.restore(linkKey, request, resumePosition)
             }
         }
@@ -920,22 +927,31 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
 
     fun resumeDiscoveryPanel(entry: HistoryItem) {
-        if (!replaySession(LinkPageKey(entry.item), detailReturnAction())) catalogDiscoveryResume = entry
+        catalogDiscoveryResume = entry
     }
 
-    fun openCatalogLinks(display: TmdbTitle, episode: TmdbEpisodeSelection?, logo: String?, position: Long? = null) {
+    fun openCatalogLinks(display: TmdbTitle, episode: TmdbEpisodeSelection?, logo: String?, position: Long? = null,
+        allowSessionReplay: Boolean = true) {
+        catalogDiscoveryResume = null
         val parent = display.toMediaItem().copy(logoUrl = logo)
         val target = episode?.let { catalogSourceEpisode(it.season, it.episode) }
-        val page = CatalogLinkPage(detailDiscovery, discoveryCache, display, parent, target, position)
+        val loadAnimeEpisodes: (suspend () -> List<MediaEpisode>)? =
+            if (display.anilist && episode != null) ({
+                anime.details(display).inlineEpisodes.orEmpty().map { catalogSourceEpisode(episode.season, it) }
+            }) else null
+        val page = CatalogLinkPage(detailDiscovery, discoveryCache, display, parent, target, position,
+            animeEpisodes = loadAnimeEpisodes)
         val key = LinkPageKey(display.key, target?.season, target?.episode)
         quickPlayFrom(page.item, detailReturnAction(), chooseSource = true, linkKey = key,
-            resumePosition = position, catalogPage = page) { null }
+            resumePosition = position, catalogPage = page, allowSessionReplay = allowSessionReplay) { null }
     }
-    fun openAddonCatalogLinks(media: AddonMedia, item: MediaItem, episode: MediaEpisode?, position: Long?) {
+    fun openAddonCatalogLinks(media: AddonMedia, item: MediaItem, episode: MediaEpisode?, position: Long?,
+        allowSessionReplay: Boolean = true) {
+        catalogDiscoveryResume = null
         val catalogPage = CatalogLinkPage(detailDiscovery, discoveryCache, item.discoveryTitle(), item, episode, position, media)
         quickPlayFrom(catalogPage.item, detailReturnAction(), chooseSource = true,
             linkKey = LinkPageKey(item.url, episode?.season, episode?.episode, episode?.url),
-            resumePosition = position, catalogPage = catalogPage) { null }
+            resumePosition = position, catalogPage = catalogPage, allowSessionReplay = allowSessionReplay) { null }
     }
 
     fun resumeHistory(entry: HistoryItem) {
@@ -943,7 +959,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val parent = entry.parentItem()
         val source = entry.playbackDiscovery() ?: parent.source
         val season = entry.season ?: entry.item.playbackSeason
-        if (parent.syncData["nuvoraCloudProgress"] != null && entry.savedStream() == null) {
+        if (parent.syncData["nuvoraCloudProgress"] != null && entry.savedStream() == null &&
+            parent.syncData["catalogLinkPage"] != "true") {
             val title = parent.toTmdbTitle()
             if (title != null) {
                 openCatalogDetails(title, showAllSources = true)
@@ -952,13 +969,14 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 return
             }
         }
-        val usedCatalogPanel = parent.syncData["catalogSourcePanel"] == "true" ||
+        val usedCatalogPanel = parent.syncData["catalogLinkPage"] == "true" ||
+            parent.syncData["catalogSourcePanel"] == "true" ||
             (parent.isHomeCatalogTitle && entry.detailParentUrl != null && source in setOf("nuvio", "stremio")) ||
             (page == Destination.Explore && browseMode in setOf(ExploreMode.movies, ExploreMode.anime) &&
                 entry.detailParentUrl == parent.url && parent.syncData["nuvoraDiscovery"] == source &&
                 source in setOf("nuvio", "stremio"))
         if (usedCatalogPanel) {
-            val openLinks = parent.syncData["catalogLinkPage"] == "true" || settings.hideFindInPanels
+            val openLinks = parent.syncData["catalogLinkPage"] == "true" || settings.hideFindInPanels || settings.catalogOnlyHome
             val original = addons.bookmarkedMedia(parent).takeIf { parent.isHomeCatalogTitle }
             if (original != null) {
                 addonTitle = original.asHomeCatalogTitle()
@@ -966,7 +984,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 if (openLinks) {
                     val episode = entry.resumeEpisode(original.item.episodes)
                         ?: entry.catalogEpisodeSelection()?.let { catalogSourceEpisode(it.season, it.episode) }
-                    openAddonCatalogLinks(original, original.item.asHomeCatalogTitle(), episode, entry.position)
+                    openAddonCatalogLinks(original, original.item.asHomeCatalogTitle(), episode, entry.position,
+                        allowSessionReplay = false)
                 } else resumeDiscoveryPanel(entry)
                 return
             }
@@ -974,7 +993,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             openCatalogDetails(title)
             season?.let { detailSeasons[title.key] = it }
             if (openLinks) {
-                openCatalogLinks(title, entry.catalogEpisodeSelection(), entry.item.logoUrl, entry.position)
+                openCatalogLinks(title, entry.catalogEpisodeSelection(), entry.item.logoUrl, entry.position,
+                    allowSessionReplay = false)
             } else resumeDiscoveryPanel(entry)
             return
         }
@@ -1106,6 +1126,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     LaunchedEffect(downloadRequest) {
         if (downloadRequest == 0L) return@LaunchedEffect
+        seasonDownloads.hideProgress()
         checkingResume = null
         pendingPlayback?.stopScan()
         pendingPlayback = null
@@ -1208,8 +1229,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 CatalogSource.Stremio -> installedAddons.firstOrNull { it.streamOrigin == stream.addonOrigin }?.streamIcon()
             }
         }, close = {
-            if (request.chooseSource) linkPageKey?.let { linkSessions.save(it, request) }
             request.stopScan()
+            if (request.chooseSource) linkPageKey?.let { linkSessions.save(it, request) }
             pendingPlayback = null
             request.onCloseLinks?.invoke()
         }, handingOff = handingOffSource) { launch ->
@@ -1228,6 +1249,10 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val latestSourcePage by rememberUpdatedState(sourcePage)
     val linksOverlay = remember {
         movableContentOf<PendingPlayback> { request -> latestSourcePage(request) }
+    }
+    val scanOwner = pendingPlayback
+    DisposableEffect(scanOwner) {
+        onDispose { scanOwner?.stopScan() }
     }
     val links = pendingPlayback?.takeIf { it.chooseSource && !inPip && (!handingOffSource || !landscapeReady) }
     val rotating = !landscapeReady && !inPip
@@ -1302,8 +1327,13 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                             lastItem.syncData["nuvoraDiscovery"] == "cloudstream") {
                             discoveryCache.selectEpisode("cloudstream", lastItem.parentPlaybackUrl, lastEpisode)
                         }
+                        pendingPlayback?.stopScan()
                         pendingPlayback?.takeIf { it.catalogPage != null }?.let { request ->
                             linkPageKey?.let { linkSessions.save(it, request) }
+                        }
+                        if (pendingPlayback?.autoSelectSource == true) {
+                            pendingPlayback?.stopScan()
+                            pendingPlayback = null
                         }
                         val returnToDetail = playbackReturnToDetail
                         if (returnToDetail != null) returnToDetail(finished)
@@ -1344,7 +1374,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         links?.let { linksOverlay(it) }
         return
     }
-    val subpages = setOf(Destination.CloudStream, Destination.Stremio, Destination.Nuvio, Destination.Accounts, Destination.NuvioAccount, Destination.Player, Destination.Misc, Destination.Party, Destination.HomeRows, Destination.AiStudio, Destination.AiSettings)
+    val subpages = setOf(Destination.CloudStream, Destination.Stremio, Destination.Nuvio, Destination.Accounts, Destination.NuvioAccount, Destination.Player, Destination.Misc, Destination.CatalogSettings, Destination.Party, Destination.HomeRows, Destination.AiStudio, Destination.AiSettings)
     var returnFromStudio by remember { mutableStateOf(false) }
     LaunchedEffect(page) {
         if (page != studioReturn) returnFromStudio = page == Destination.AiStudio ||
@@ -1429,13 +1459,15 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             }
         }
         val floatingNav = settings.floatingNavigation == true
-        var compactNav by remember(page, floatingNav) { mutableStateOf(false) }
-        val navScroll = rememberScrollDirection(page) { compactNav = it }
         val floatingBottomBar = !wide && floatingNav
         val keyboardVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-        val backdrop = if (floatingBottomBar && !keyboardVisible && android.os.Build.VERSION.SDK_INT >= 31)
-            rememberGraphicsLayer() else null
-        var sceneOrigin by remember { mutableStateOf(Offset.Zero) }
+        val canCompactNav = floatingBottomBar && !keyboardVisible && !sourcePickerOpen && when (page) {
+            Destination.Home, Destination.Explore, Destination.Search, Destination.Watchlist, Destination.Downloads -> true
+            else -> false
+        }
+        val navScrollKey = Triple(page, browseMode, canCompactNav)
+        var compactNav by remember(navScrollKey) { mutableStateOf(false) }
+        val navScroll = rememberScrollDirection(navScrollKey, threshold = 28.dp) { compactNav = it }
         val systemInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.statusBars)
         val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val floatingEndSpace = if (floatingBottomBar && !keyboardVisible) 68.dp + navigationInset else 0.dp
@@ -1453,22 +1485,16 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalFloatingNavEndSpace provides floatingEndSpace) {
         Scaffold(
-            modifier = if (backdrop == null) Modifier else Modifier
-                .onGloballyPositioned { sceneOrigin = it.positionInRoot() }
-                .drawWithContent {
-                    backdrop.record { this@drawWithContent.drawContent() }
-                    drawLayer(backdrop)
-                },
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = if (floatingBottomBar) systemInsets.exclude(WindowInsets.navigationBars) else systemInsets,
             snackbarHost = { AppNoticeOverlay(notices, wide) },
             bottomBar = {
-                if (!wide && !floatingNav) CompactNavigation(primary, navigationPage, false, false, pick = pick)
+                if (!wide && !floatingNav) CompactNavigation(primary, navigationPage, floating = false, pick = pick)
             },
         ) { insets ->
             Row(Modifier.fillMaxSize().padding(insets).then(
-                if (floatingBottomBar) Modifier.consumeWindowInsets(insets).imePadding().nestedScroll(navScroll) else Modifier
-            )) {
+                if (floatingBottomBar) Modifier.consumeWindowInsets(insets).imePadding() else Modifier
+            ).then(if (canCompactNav) Modifier.nestedScroll(navScroll) else Modifier)) {
                 if (wide) {
                     val railSelection = when (page) {
                         Destination.AiStudio, Destination.AiSettings -> navigationPage
@@ -1536,10 +1562,10 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                             .associateBy { "catalog-tmdb:${it.name}" }
                     }
                     val extraHomeKeys = remember(settings.extraHomeRows, settings.homeRowOrder, studioHomeRows,
-                        settings.catalogOnlyHome, extraCatalogRows, extraTmdbRows) {
+                        extraCatalogRows, extraTmdbRows) {
                         val eligible = settings.extraHomeRows.filter { key ->
                             key in extraCatalogRows || key in extraTmdbRows ||
-                                (!settings.catalogOnlyHome && key.startsWith("cloud-row:"))
+                                key.startsWith("cloud-row:")
                         } + studioHomeRows.keys
                         (settings.homeRowOrder + eligible).distinct().filter { it in eligible }
                     }
@@ -1625,7 +1651,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                             if (!settings.catalogOnlyHome && catalogPreview == "search" && page == Destination.Search && !searchFromHome) {
                                 PreviewCatalogChips(pick = openPreviewCatalog)
                             }
-                            val contentPage = if (LocalCatalogSearchRoute.current) Destination.Explore else page
+                            val contentPage = if (settings.catalogOnlyHome && (page == Destination.Home || page == Destination.Search))
+                                Destination.Explore else page
                             when (contentPage) {
                                 Destination.Home, Destination.Search -> routeState.SaveableStateProvider(route) {
                                     ProviderBrowseScreen(providers, providerCatalog, artwork = catalog, tmdbKey = settings.tmdbKey,
@@ -1767,12 +1794,12 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                                     })
                                 Destination.Party -> WatchPartyLobby(partyRoom, catalog,
                                     watch = { room -> playPartyRoom(room) }, openAccount = { pick(Destination.Accounts) })
-                                Destination.Settings, Destination.Player, Destination.Accounts, Destination.Misc, Destination.CloudStream,
+                                Destination.Settings, Destination.Player, Destination.Accounts, Destination.Misc, Destination.CatalogSettings, Destination.CloudStream,
                                 Destination.Stremio, Destination.Nuvio -> routeState.SaveableStateProvider(page.name) {
                                     when (page) {
                                         Destination.CloudStream -> ProviderScreen(providers, catalog, providerCatalog,
                                             checkingUpdates = checkingExtensionUpdates, checkUpdates = ::checkExtensionUpdates)
-                                        Destination.Stremio -> AddonsScreen(addons, catalog, downloads, history, open = ::launchPlayback,
+                                        Destination.Stremio -> AddonsScreen(addons, catalog, downloads, history, seasonDownloads, open = ::launchPlayback,
                                             download = enqueue, bookmarked = { item -> bookmarks.any { it.url == item.url } },
                                             bookmark = library::setBookmarked, debrid = tracking.debrid,
                                             requestPlayback = ::quickPlay, requestResume = { resumeFromDetail(it) }, preference = preferredQuality, filter = settings.qualityFilter)
@@ -1785,6 +1812,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                                             openAccounts = { pick(Destination.Accounts) },
                                             openPlayer = { pick(Destination.Player) },
                                             openMisc = { pick(Destination.Misc) },
+                                            openCatalog = { pick(Destination.CatalogSettings) },
                                             openAiSettings = {
                                                 studioSettingsReturn = Destination.Settings
                                                 pick(Destination.AiSettings)
@@ -1795,6 +1823,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                                                 Destination.Player -> SettingsPage.Player
                                                 Destination.Accounts -> SettingsPage.Accounts
                                                 Destination.Misc -> SettingsPage.Misc
+                                                Destination.CatalogSettings -> SettingsPage.Catalog
                                                 else -> SettingsPage.General
                                             },
                                             addonCatalogOptions = addonCatalogOptions,
@@ -1820,7 +1849,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             }
         if (floatingBottomBar && !keyboardVisible) {
             Box(Modifier.align(Alignment.BottomCenter)) {
-                CompactNavigation(primary, navigationPage, true, compactNav, backdrop, sceneOrigin, pick)
+                CompactNavigation(primary, navigationPage, floating = true, compact = { compactNav }, pick = pick)
             }
         }
         }
@@ -1838,7 +1867,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
             },
             requestResume = { display, entry ->
                 val episode = entry.catalogEpisodeSelection()
-                if (!catalogNuvioOnly && entry.usesDiscoveryPanel() && !settings.hideFindInPanels) {
+                if (!settings.catalogOnlyHome && !catalogNuvioOnly && entry.usesDiscoveryPanel() && !settings.hideFindInPanels) {
                     resumeDiscoveryPanel(entry)
                 } else if (!catalogNuvioOnly && (episode != null || display.kind == "movie")) {
                     openCatalogLinks(display, episode, entry.item.logoUrl, entry.position)
@@ -1851,7 +1880,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 val linkKey = LinkPageKey(display.key, episode?.season?.number, episode?.episode?.number)
                 val item = display.toMediaItem().copy(logoUrl = logo)
                 if (catalogNuvioOnly) {
-                    quickPlayFrom(item, detailReturnAction(), chooseSource = true, linkKey = linkKey) {
+                    val request = item.copy(syncData = item.syncData + ("nuvoraDiscovery" to "nuvio"))
+                    quickPlayFrom(request, detailReturnAction(), chooseSource = true, linkKey = linkKey) {
                         playTmdbTitle(display, episode, nuvioOnly = true)
                     }
                 } else openCatalogLinks(display, episode, logo)
@@ -1868,14 +1898,14 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 }
             },
             requestSeasonDownload = { display, episodes ->
-                seasonDownloads.start(episodes) { queueCatalogEpisode(display, it, catalogNuvioOnly) }
+                seasonDownloads.start(display.title, episodes) { queueCatalogEpisode(display, it, catalogNuvioOnly) }
             },
             providers = providerRefs,
             discovery = detailDiscovery,
             discoveryResume = catalogDiscoveryResume,
             showSourceDiscovery = !settings.hideFindInPanels && (!catalogNuvioOnly || catalogAllSources),
             providerCatalog = providerCatalog,
-            foreground = providerTitle == null && addonTitle == null && nuvioTitle == null,
+            foreground = providerTitle == null && addonTitle == null && nuvioTitle == null && pendingPlayback == null && playing == null,
             openRecommendation = {
                 detailBackStack.add(title)
                 selected = it
@@ -1894,7 +1924,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
         val quality = if (metered) settings.mobileQuality else settings.wifiQuality
         ProviderDetailDialog(
-            title, providerCatalog, catalog, downloads, history,
+            title, providerCatalog, catalog, downloads, history, seasonDownloads,
             tmdbKey = settings.tmdbKey, tmdbLanguage = settings.exploreLanguage,
             preferredSeason = detailSeasons[title.key],
             selectSeason = { detailSeasons[title.key] = it },
@@ -1913,7 +1943,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     } }
     addonTitle?.let { title -> routeState.SaveableStateProvider("detail:addon:${title.key}") {
         AddonExploreDetails(
-            title, addons, catalog, downloads, history,
+            title, addons, catalog, downloads, history, seasonDownloads,
             preferredSeason = detailSeasons[title.key],
             selectSeason = { detailSeasons[title.key] = it },
             close = {
@@ -1937,14 +1967,14 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                 CatalogLinkPage(detailDiscovery, discoveryCache, item.discoveryTitle(), item, episode, existingMedia = media)
             }) else null,
             requestCatalogPlayback = if (title.item.isHomeCatalogTitle) ({ media, item, episode, resume ->
-                if (resume != null && resume.usesDiscoveryPanel() && !settings.hideFindInPanels) {
+                if (!settings.catalogOnlyHome && resume != null && resume.usesDiscoveryPanel() && !settings.hideFindInPanels) {
                     resumeDiscoveryPanel(resume)
                 } else openAddonCatalogLinks(media, item, episode, resume?.position)
             }) else null,
             discoveryContent = if (!title.item.isHomeCatalogTitle || settings.hideFindInPanels) null else ({ media, item, season ->
                 val identity = item.discoveryTitle()
                 TmdbSourcePanels(detailDiscovery, item, identity, existingMedia = media, initialSeason = season,
-                    foreground = providerTitle == null, resume = catalogDiscoveryResume)
+                    foreground = providerTitle == null && pendingPlayback == null && playing == null, resume = catalogDiscoveryResume)
             }))
     } }
     nuvioTitle?.let { (title, initialEpisode) -> routeState.SaveableStateProvider("detail:nuvio:${title.key}") {
@@ -1965,7 +1995,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         }
     } }
 
-    seasonDownloads.status.value?.let { SeasonDownloadProgress(it, seasonDownloads::close) }
+    seasonDownloads.visibleStatus?.let { SeasonDownloadProgress(it, seasonDownloads::close) }
     downloadSourceRequest?.let { request ->
         DownloadSourcePickerDialog(request, close = { downloadSourceRequest = null },
             quality = preferredQuality, filter = settings.qualityFilter, audioLanguage = settings.audioLanguage) { item, stream ->
@@ -2007,44 +2037,37 @@ internal fun navigationEndPadding(base: Dp): Dp = base + LocalFloatingNavEndSpac
 
 @Composable
 private fun CompactNavigation(
-    destinations: List<Destination>, page: Destination, floating: Boolean, compact: Boolean,
-    backdrop: GraphicsLayer? = null, sceneOrigin: Offset = Offset.Zero, pick: (Destination) -> Unit,
+    destinations: List<Destination>, page: Destination, floating: Boolean,
+    compact: () -> Boolean = { false }, pick: (Destination) -> Unit,
 ) {
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val shape = RoundedCornerShape(if (floating) 28.dp else 0.dp)
     val positioning = if (floating) Modifier.padding(start = 18.dp, end = 18.dp, bottom = inset + 9.dp) else Modifier
-    val collapse by animateFloatAsState(
-        if (compact) 1f else 0f,
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "Floating navigation size",
-    )
-    val barWidth = 360.dp - 96.dp * collapse
-    val barHeight = 50.dp - 10.dp * collapse
-    val iconSize = 24.dp - 5.dp * collapse
-    val bar = if (floating) Modifier.widthIn(max = barWidth) else Modifier
+    val bar = if (floating) {
+        val scale by animateFloatAsState(
+            if (compact()) .82f else 1f,
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+            label = "Floating navigation size",
+        )
+        Modifier.widthIn(max = 360.dp).graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(.5f, 1f)
+        }
+    } else Modifier
     Box(Modifier.fillMaxWidth().then(positioning), contentAlignment = Alignment.Center) {
         Surface(bar.fillMaxWidth(), shape = shape,
             color = if (floating) Color.Transparent else Color.Black,
             border = if (floating) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)) else null,
             shadowElevation = 0.dp) {
             val colors = MaterialTheme.colorScheme
-            val glass = Brush.verticalGradient(listOf(colors.surfaceContainerHigh.copy(alpha = if (backdrop != null) .70f else .90f),
-                colors.surfaceContainer.copy(alpha = if (backdrop != null) .62f else .82f)))
+            val glass = remember(colors) { Brush.verticalGradient(listOf(colors.surfaceContainerHigh.copy(alpha = .91f),
+                colors.surfaceContainer.copy(alpha = .86f))) }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (backdrop != null) {
-                var barOrigin by remember { mutableStateOf(Offset.Zero) }
-                Box(Modifier.matchParentSize()
-                    .onGloballyPositioned { barOrigin = it.positionInRoot() }
-                    .blur(6.dp)
-                    .drawWithContent {
-                        val offset = sceneOrigin - barOrigin
-                        translate(offset.x, offset.y) { drawLayer(backdrop) }
-                    })
-            }
             val spacing = if (floating) 4.dp else 0.dp
             BoxWithConstraints(Modifier.then(if (floating) Modifier.fillMaxWidth().background(glass).padding(4.dp)
                 else Modifier.widthIn(max = 356.dp).fillMaxWidth().padding(bottom = inset + 4.dp))
-                .height(if (floating) barHeight else 50.dp)) {
+                .height(50.dp)) {
                 val selectedIndex = destinations.indexOf(page)
                 if (floating && selectedIndex >= 0) {
                     val position by animateFloatAsState(selectedIndex.toFloat(),
@@ -2075,7 +2098,7 @@ private fun CompactNavigation(
                             selected -> color.primary
                             else -> if (floating) color.onSurfaceVariant else Color.White.copy(alpha = .68f)
                         }
-                        DestinationIcon(destination, label, tint, Modifier.size(if (floating) iconSize else 24.dp))
+                        DestinationIcon(destination, label, tint, Modifier.size(24.dp))
                     }
                 }
             }
