@@ -91,20 +91,28 @@ internal fun NuvioSourcesDialog(
     val plugins = remember(repos, mappedTitle?.kind ?: title.kind) {
         repos.sourceScrapers(mappedTitle?.kind ?: title.kind)
     }
-    var scan by remember(mappedTitle, season?.number, episode, retry, apiKey, plugins) {
-        mutableStateOf<NuvioSourceProgress?>(null)
+    val discoveryCache = LocalExploreDiscoveryCache.current
+    val scanKey = listOf("nuvio-detail", mappedTitle?.key ?: title.key, season?.number, episode?.number, apiKey, plugins)
+    var scan by remember(scanKey, retry) {
+        val cached = discoveryCache.read(scanKey)?.streams.orEmpty()
+        mutableStateOf(cached.takeIf { it.isNotEmpty() }?.let {
+            NuvioSourceProgress(plugins.size, finished = plugins.size, streams = it)
+        })
     }
     var sourceQuery by remember(season?.number, episode) { mutableStateOf("") }
     var hdOnly by remember(season?.number, episode) { mutableStateOf(false) }
-    LaunchedEffect(mappedTitle, season?.number, episode, retry, apiKey, plugins) {
+    LaunchedEffect(mappedTitle, scanKey, retry) {
         val resolvedTitle = mappedTitle ?: return@LaunchedEffect
         if (tv && episode == null) return@LaunchedEffect
+        if (retry == 0 && scan?.streams?.isNotEmpty() == true) return@LaunchedEffect
         val requestedSeason = season?.number
         val requestedEpisode = episode?.number
-        scanNuvioSources(plugins, onProgress = { scan = it }) { (repo, scraper) ->
+        scanNuvioSources(plugins, onProgress = {
+            if (it.streams.isNotEmpty() || scan?.streams.isNullOrEmpty() || !it.running) scan = it
+        }) { (repo, scraper) ->
             runtime.sources(store.code(repo, scraper), scraper, resolvedTitle, requestedSeason, requestedEpisode,
                 store.options(repo, scraper), apiKey)
-        }
+        }.takeIf { it.isNotEmpty() }?.let { discoveryCache.write(scanKey, DiscoveryResult(streams = it)) }
     }
 
     val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
@@ -201,13 +209,15 @@ internal fun NuvioSourcesDialog(
                 }
                 currentScan?.emptyMessage()?.let { message ->
                     item(key = "scan-empty") {
-                        Text(localizedDiscoveryMessage(message))
-                        if (currentScan.total > 0) DialogActionButton(onClick = { retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            SourceEmptyMessage(localizedDiscoveryMessage(message))
+                            if (currentScan.total > 0) DialogActionButton(onClick = { retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
+                        }
                     }
                 }
                 if (ordered.isNotEmpty()) item(key = "source-filters") {
                     SourceSheetFilters(sourceQuery, { sourceQuery = it }, hdOnly, { hdOnly = !hdOnly })
-                    if (visible.isEmpty()) Text(appStringResource(R.string.app_text_no_sources_match_these_filters))
+                    if (visible.isEmpty()) SourceEmptyMessage(appStringResource(R.string.app_text_no_sources_match_these_filters))
                 }
 
                 val selected = episode

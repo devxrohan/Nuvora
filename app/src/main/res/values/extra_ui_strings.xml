@@ -32,4 +32,5 @@
     <string name="ui_extra_subtitle_extract_failed">"Could not download or extract subtitle."</string>
     <string name="ui_extra_saved_episode_missing">"The saved episode is no longer listed."</string>
     <string name="ui_extra_shorter_tmdb_key">"Paste the shorter TMDB API key (v3)."</string>
+    <string name="season_download_notification_progress">%1$d of %2$d episodes checked · %3$d queued</string>
 </resources>

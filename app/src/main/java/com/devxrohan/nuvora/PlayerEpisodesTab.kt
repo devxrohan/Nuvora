@@ -60,7 +60,9 @@ internal fun PlayerEpisodesTab(
     var pickedSeason by remember(item.url) { mutableStateOf(false) }
     val selectedSeason = season
     val local = remember(episodes, selectedSeason) { episodes.filter { it.season == selectedSeason } }
-    val needsCatalog = (local.isEmpty() || local.any { it.runtime == null }) && catalogTitle != null && selectedSeason != null
+    val combinedCatalog = item.syncData["catalogLinkPage"] == "true" && item.source == "tmdb"
+    val needsCatalog = (local.isEmpty() || local.any { it.runtime == null } || combinedCatalog && local.size == 1) &&
+        catalogTitle != null && selectedSeason != null
     val remoteEpisodes by key(catalogTitle?.key, selectedSeason) {
         produceState<List<MediaEpisode>?>(null, needsCatalog, episodeApiKey, catalogSettings.exploreLanguage) {
             if (catalogTitle != null && selectedSeason != null && needsCatalog) {
@@ -71,7 +73,8 @@ internal fun PlayerEpisodesTab(
         }
     }
     val metadata = remember(remoteEpisodes) { remoteEpisodes.orEmpty().associateBy { it.season to it.episode } }
-    val displayed = local.ifEmpty { remoteEpisodes.orEmpty() }
+    val displayed = if (combinedCatalog && remoteEpisodes.orEmpty().size > local.size) remoteEpisodes.orEmpty()
+        else local.ifEmpty { remoteEpisodes.orEmpty() }
     val anchor = remember(displayed, currentEpisode) {
         if (currentEpisode == null) 0 else displayed.indexOfFirst { it.url == currentEpisode.url ||
             it.season == currentEpisode.season && it.episode > 0 && it.episode == currentEpisode.episode }.coerceAtLeast(0)

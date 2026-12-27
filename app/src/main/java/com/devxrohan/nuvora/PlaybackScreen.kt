@@ -147,7 +147,9 @@ internal fun PlaybackScreen(
         val load = launch.hydrateEpisodes ?: return@LaunchedEffect
         try {
             val episodes = kotlinx.coroutines.withTimeoutOrNull(20_000L) { load() }.orEmpty()
-            if (episodes.isNotEmpty() && currentItem.url == launch.item.url) currentItem = currentItem.copy(episodes = episodes)
+            if (episodes.isNotEmpty() && currentItem.parentPlaybackUrl == launch.item.parentPlaybackUrl) {
+                currentItem = currentItem.copy(episodes = (episodes + currentItem.episodes).distinctBy(MediaEpisode::url))
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -160,16 +162,10 @@ internal fun PlaybackScreen(
     var loadingAdditionalSources by remember(launch) { mutableStateOf(false) }
     var catalogFallbackRequested by remember(currentItem.url) { mutableStateOf(false) }
     var waitingForLinks by remember(currentItem.url) { mutableStateOf<String?>(null) }
-    var providerScanRunning by remember(launch) { mutableStateOf(launch.providerScan?.state?.value?.running == true) }
     var fallbackRunning by remember(currentItem.url) { mutableStateOf(false) }
+    val sourceIndex = remember(launch) { PlaybackSourceIndex() }
     fun appendSources(streams: List<StreamResult>) {
-        candidates = (candidates + streams.filter(StreamResult::canPlayInApp)).distinctBy(StreamResult::sourceChoiceKey)
-    }
-    LaunchedEffect(launch, currentItem.url) {
-        val scan = launch.providerScan ?: return@LaunchedEffect
-        if (currentItem.url != launch.item.url) return@LaunchedEffect
-        try { scan.collectLinks(::appendSources) }
-        finally { providerScanRunning = false }
+        candidates = sourceIndex.append(candidates, streams)
     }
     LaunchedEffect(launch, currentItem.url, extraSourcesRequested) {
         if (!extraSourcesRequested) return@LaunchedEffect
@@ -321,7 +317,8 @@ internal fun PlaybackScreen(
         { episode -> history.episodeWatchState(episodeMediaItem(currentItem, episode), episode) }
     }
     val episodes = remember(currentItem, currentEpisode) { effectiveEpisodes(currentItem, currentEpisode) }
-    val hasEpisodePanel = (episodes.size > 1 || currentItem.syncData["nuvoraDiscovery"] == "nuvio") && launch.resolveEpisodeSources != null
+    val hasEpisodePanel = (episodes.size > 1 || launch.hydrateEpisodes != null ||
+        currentItem.syncData["nuvoraDiscovery"] == "nuvio") && launch.resolveEpisodeSources != null
     val nextEpisode = remember(currentItem, currentEpisode) { nextEpisodeFor(currentItem, currentEpisode) }
     val episodeRequests = remember(launch) { RequestCoalescer<MediaEpisode, List<StreamResult>>() }
     var episodeScanJob by remember(launch) { mutableStateOf<Job?>(null) }
@@ -691,8 +688,8 @@ internal fun PlaybackScreen(
                 if (scan != null && progressive != null) {
                     episodeScanJob = scope.launch {
                         try {
-                            val links = progressive(target) { scan.publish(rankEpisodeLinks(it)) }
-                            scan.publish(rankEpisodeLinks(links), finished = true)
+                            val links = progressive(target) { scan.publish(it) }
+                            scan.publish(links, finished = true)
                         }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { }
@@ -741,8 +738,7 @@ internal fun PlaybackScreen(
                 if (scan != null) scope.launch {
                     scan.updates { streams ->
                         if (currentEpisode == target) {
-                            val ordered = rankEpisodeLinks(streams)
-                            candidates = (candidates + ordered).distinctBy(StreamResult::sourceChoiceKey)
+                            appendSources(streams)
                         }
                     }
                 }
@@ -763,7 +759,7 @@ internal fun PlaybackScreen(
         try { fallback(currentEpisode, ::appendSources) }
         finally { fallbackRunning = false }
     }
-    LaunchedEffect(extraSourcesRequested, candidates.size, failure, waitingForLinks, providerScanRunning,
+    LaunchedEffect(extraSourcesRequested, candidates.size, failure, waitingForLinks,
         fallbackRunning, recovering, episodeScanJob, currentItem.url) {
         if (recovering || switchingEpisode || episodeRetry != null) return@LaunchedEffect
         if (waitingForLinks == null && (!extraSourcesRequested || failure == null)) return@LaunchedEffect
@@ -773,7 +769,6 @@ internal fun PlaybackScreen(
             return@LaunchedEffect
         }
         val reason = waitingForLinks ?: return@LaunchedEffect
-        if (providerScanRunning) return@LaunchedEffect
         episodeScanJob?.join()
         if (nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null) return@LaunchedEffect
         if (!catalogFallbackRequested) {
@@ -972,6 +967,8 @@ internal fun PlaybackScreen(
                     recoveryLabel = null
                 } else {
                     if (check?.access == SourceAccess.Verification &&
+                        currentItem.syncData["catalogSourcePanel"] != "true" &&
+                        currentItem.syncData["catalogLinkPage"] != "true" &&
                         stream.addonOrigin?.startsWith("nuvio:") != true &&
                         currentItem.syncData["nuvoraDiscovery"] != "nuvio") {
                         verification.show(stream, check.site ?: "Provider")
@@ -1113,7 +1110,6 @@ internal fun PlaybackScreen(
                 startVolume = latest.volume,
                 additionalSources = launch.additionalSources.takeIf { currentItem.url == launch.item.url },
                 streamAdditionalSources = launch.streamAdditionalSources.takeIf { currentItem.url == launch.item.url },
-                providerScan = launch.providerScan.takeIf { currentItem.url == launch.item.url },
             ))
             persist()
             stopScrobble()
@@ -1472,12 +1468,19 @@ internal fun PlaybackScreen(
         var watchedSeekAtMs = lastSeekAtMs
         while (true) {
             val media3 = player.usesMedia3
+            val stableMedia3 = media3 && hadFrames && healthyPlayMs >= HEALTHY_RESET_MS &&
+                player.state.value.state == "playing"
             val interval = when {
-                media3 && hadFrames && healthyPlayMs >= HEALTHY_RESET_MS -> 1500L
+                stableMedia3 -> 2500L
                 media3 || hadFrames -> 1000L
                 else -> 250L
             }
-            delay(interval)
+            val sampleStarted = SystemClock.elapsedRealtime()
+            if (stableMedia3) {
+                kotlinx.coroutines.withTimeoutOrNull(interval) {
+                    snapshotFlow { state.state != "playing" || lastSeekAtMs != watchedSeekAtMs }.first { it }
+                }
+            } else delay(interval)
             val snap = player.state.value
             if (inPip || switchingEpisode || recovering || endedCardVisible || failure != null ||
                 snap.state in setOf("paused", "idle", "stopped", "ended", "error")
@@ -1576,7 +1579,7 @@ internal fun PlaybackScreen(
             }
             if (moved) {
                 lastStallAction = StallAction.None
-                healthyPlayMs += interval
+                healthyPlayMs += nowMs - sampleStarted
                 if (healthyPlayMs >= HEALTHY_RESET_MS) {
                     sameSourceRetries = 0
                 }
@@ -2546,7 +2549,7 @@ internal fun PlaybackScreen(
                     episodes = episodes, currentEpisode = currentEpisode,
                 ),
                 playbackState = state,
-                loadingAdditionalSources = loadingAdditionalSources || providerScanRunning || fallbackRunning,
+                loadingAdditionalSources = loadingAdditionalSources || fallbackRunning,
                 onFindMoreSources = if ((launch.additionalSources != null || launch.streamAdditionalSources != null) && !extraSourcesRequested) ({ extraSourcesRequested = true }) else null,
                 onPickQuality = { height ->
                     if (height == qualityPick) closePanel()
@@ -2699,14 +2702,8 @@ internal fun PlaybackScreen(
     }
 
     if (speedDialog) {
-        ChoiceDialog(appStringResource(R.string.player_playback_speed),
-            listOf(.25f, .5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
-                .map { it.toString() to (it.toString().removeSuffix(".0") + "×") },
-            desiredSpeed.toString(),
-            close = ::closeSpeed,
-        ) { selected ->
+        PlayerRatePanel(desiredSpeed, close = ::closeSpeed) { speed ->
             command {
-                val speed = selected.toFloat()
                 player.setSpeed(speed)
                 desiredSpeed = speed
             }

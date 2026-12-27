@@ -23,6 +23,7 @@
     <string name="app_text_active_provider">"Active provider"</string>
     <string name="app_text_add_a_repository_manifest_to_install_its_scrapers">"Add a repository manifest to install its scrapers."</string>
     <string name="app_text_add_a_title_to_find_it_here">"Add a title to find it here."</string>
+    <string name="catalog_search_more">Load more results</string>
     <string name="app_text_add_manifest">"Add manifest"</string>
     <string name="app_text_add_nuvio_repository">"Add Nuvio repository"</string>
     <string name="app_text_add_on_settings">"Add-on settings"</string>
@@ -112,6 +113,8 @@
     <string name="app_text_no_episodes_available_for_this_season">"No episodes available for this season"</string>
     <string name="app_text_no_episodes_this_season">"No episodes this season"</string>
     <string name="app_text_no_extensions_installed">"No extensions installed"</string>
+    <string name="no_links_found">No links found</string>
+    <string name="addons_returned_no_links">Add-ons did not return any links.</string>
     <string name="app_text_no_playable_link_found">"No playable link found"</string>
     <string name="app_text_no_playback_sources">"No playback sources"</string>
     <string name="app_text_no_providers_in_this_category">"No providers in this category"</string>
@@ -221,4 +224,17 @@
     <string name="setup_notifications_enabled">Notifications enabled</string>
     <string name="setup_allow_app_updates">Allow in-app updates</string>
     <string name="setup_could_not_open_link">Couldn’t open this page</string>
+    <string name="feature_beta" translatable="false">Beta</string>
+    <string name="catalog_settings_title">Catalog</string>
+    <string name="catalog_settings_description">Home mode, source selection and playback limits</string>
+    <string name="hide_catalog_link_page">Play directly in catalog</string>
+    <string name="hide_catalog_link_page_description">Skip the catalog or Anime link list and open the player after Finding Links. Installed Cloudstream, Nuvio and Stremio sources are searched automatically, including from Continue Watching.</string>
+    <string name="catalog_source_limit">Playback source limit</string>
+    <string name="catalog_source_limit_summary">Collect up to %1$d sources on catalog and Anime link pages and during playback. Higher limits can use more data and processing.</string>
+    <string name="catalog_source_priority">Preferred source</string>
+    <string name="catalog_priority_balanced">Balanced</string>
+    <string name="catalog_no_limit">No limit</string>
+    <string name="catalog_no_limit_warning">Collect all available sources. This may increase data use, battery drain and device temperature, and can cause lag or freezes on phones and TVs.</string>
+    <string name="catalog_enable_no_limit">Enable no limit</string>
+    <string name="catalog_playback_options">Playback and sources</string>
 </resources>

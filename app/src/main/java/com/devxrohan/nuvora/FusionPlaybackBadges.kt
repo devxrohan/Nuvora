@@ -42,7 +42,26 @@ private data class FusionBadge(
 internal const val WHITE_PLAYBACK_BADGE_ASSETS =
     "https://raw.githubusercontent.com/sweatycab/nuvio-minimalist-badges/8be5abd1660cc1a1e7c1a85ca3c646c5f15dbf8d/"
 
+private data class BadgeMatchKey(val source: String, val format: String?, val metadata: Map<String, String>, val height: Int?)
+
 private object PlaybackBadgePack {
+    private val matches = android.util.LruCache<BadgeMatchKey, List<FusionBadge>>(384)
+    private val matchRequests = RequestCoalescer<BadgeMatchKey, List<FusionBadge>>()
+    private val matchWorkers = kotlinx.coroutines.sync.Semaphore(2)
+
+    suspend fun match(rules: List<FusionBadge>, stream: StreamResult, height: Int?): List<FusionBadge> {
+        if (rules.isEmpty()) return emptyList()
+        val key = BadgeMatchKey(stream.source, stream.formatHint, stream.linkDetails, height ?: stream.quality)
+        return matches.get(key) ?: matchRequests.await(key) {
+            matchWorkers.acquire()
+            try {
+                matches.get(key) ?: withContext(Dispatchers.Default) { matchBadges(rules, stream, height) }
+                    .also { matches.put(key, it) }
+            } finally {
+                matchWorkers.release()
+            }
+        }
+    }
     private const val manifest = WHITE_PLAYBACK_BADGE_ASSETS + "badges-white.json"
     private const val manifestImagePath = "/gh/sweatycab/nuvio-minimalist-badges@main/badges/"
     private val requests = RequestCoalescer<String, List<FusionBadge>>()
@@ -101,7 +120,7 @@ internal fun StreamFormatBadges(
         value = PlaybackBadgePack.rules(context)
     }
     val badges by produceState(emptyList<FusionBadge>(), rules, stream, decodedHeight, compact) {
-        value = withContext(Dispatchers.Default) { matchBadges(rules, stream, decodedHeight) }
+        value = PlaybackBadgePack.match(rules, stream, decodedHeight)
     }
 
     val fallback = if (badges.isEmpty()) remember(stream.source, stream.formatHint, stream.quality, decodedHeight) {

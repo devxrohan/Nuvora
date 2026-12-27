@@ -35,7 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-internal enum class SettingsPage { General, Player, Accounts, Misc }
+internal enum class SettingsPage { General, Player, Accounts, Misc, Catalog }
 
 @Composable
 internal fun SettingsScreen(
@@ -50,6 +50,7 @@ internal fun SettingsScreen(
     openAccounts: () -> Unit,
     openPlayer: () -> Unit,
     openMisc: () -> Unit,
+    openCatalog: () -> Unit,
     openAiSettings: () -> Unit,
     openParty: () -> Unit,
     openHomeRows: () -> Unit,
@@ -88,6 +89,7 @@ internal fun SettingsScreen(
     var clearingHistory by rememberSaveable { mutableStateOf(false) }
     var keyInput by remember { mutableStateOf("") }
     var catalogInput by rememberSaveable { mutableStateOf("") }
+    var confirmUnlimited by remember { mutableStateOf(false) }
     var catalogInstalling by remember { mutableStateOf(false) }
     var catalogError by remember { mutableStateOf<String?>(null) }
     val notices = LocalAppNotices.current
@@ -151,6 +153,9 @@ internal fun SettingsScreen(
                         HorizontalDivider()
                         SettingsTile("Watch Party", "Join a room and watch together", openParty)
                         HorizontalDivider()
+                        SettingsTile(appStringResource(R.string.catalog_settings_title),
+                            appStringResource(R.string.catalog_settings_description), openCatalog)
+                        HorizontalDivider()
                         SettingsTile("Misc", "Continue Watching artwork and smart downloads", openMisc)
                         HorizontalDivider()
                         SettingsTile("AI Studio settings", "AI provider, model and personalization", openAiSettings)
@@ -166,11 +171,6 @@ internal fun SettingsScreen(
                         HorizontalDivider()
                         SettingsTile(appStringResource(R.string.nuvora_defaulthomescreen), appStringResource(settings.startScreen.label)) {
                             sheet = "startScreen"
-                        }
-                        HorizontalDivider()
-                        SettingsTile(appStringResource(R.string.catalog_home_source), selectedCatalog?.name ?: "TMDB") {
-                            catalogError = null
-                            sheet = "catalogHomeSource"
                         }
                         HorizontalDivider()
                         SettingsSwitchRow("For You", settings.personalizedHome, repository::setPersonalizedHome,
@@ -266,14 +266,37 @@ internal fun SettingsScreen(
                 }
                 SettingsGroup("Media servers") { PersonalMediaServerTile(playPersonalMedia) }
             }
-            if (page == SettingsPage.Misc) item {
-                SettingsGroup("Misc") {
-                    SettingsSwitchRow(appStringResource(R.string.settings_catalog_only_home), settings.catalogOnlyHome,
+            if (page == SettingsPage.Catalog) item {
+                SettingsGroup(appStringResource(R.string.catalog_playback_options)) {
+                    SettingsTile(appStringResource(R.string.catalog_home_source), selectedCatalog?.name ?: "TMDB") {
+                        catalogError = null
+                        sheet = "catalogHomeSource"
+                    }
+                    HorizontalDivider()
+                    SettingsSwitchRow(appStringResource(R.string.settings_catalog_only_home) + " (" + appStringResource(R.string.feature_beta) + ")", settings.catalogOnlyHome,
                         repository::setCatalogOnlyHome, appStringResource(R.string.settings_catalog_only_home_description))
                     HorizontalDivider()
                     SettingsSwitchRow(appStringResource(R.string.settings_hide_find_in), settings.hideFindInPanels,
                         repository::setHideFindInPanels, appStringResource(R.string.settings_hide_find_in_description))
                     HorizontalDivider()
+                    SettingsSwitchRow(appStringResource(R.string.hide_catalog_link_page), settings.hideCatalogLinkPage,
+                        repository::setHideCatalogLinkPage, appStringResource(R.string.hide_catalog_link_page_description))
+                    HorizontalDivider()
+                    SettingsTile(appStringResource(R.string.catalog_source_limit),
+                        if (settings.catalogSourceLimit == 0) appStringResource(R.string.catalog_no_limit_warning)
+                        else appStringResource(R.string.catalog_source_limit_summary, settings.catalogSourceLimit)) {
+                        sheet = "catalogSourceLimit"
+                    }
+                    HorizontalDivider()
+                    SettingsTile(appStringResource(R.string.catalog_source_priority),
+                        if (settings.catalogSourcePriority == CatalogSourcePriority.Balanced)
+                            appStringResource(R.string.catalog_priority_balanced) else settings.catalogSourcePriority.name) {
+                        sheet = "catalogSourcePriority"
+                    }
+                }
+            }
+            if (page == SettingsPage.Misc) item {
+                SettingsGroup("Misc") {
                     SettingsSwitchRow("Use title posters in Continue Watching", settings.continueWatchingCover,
                         repository::setContinueWatchingCover, "Use wide title artwork from TMDB when available")
                     HorizontalDivider()
@@ -408,8 +431,29 @@ internal fun SettingsScreen(
             }
         }
     }
+    if (confirmUnlimited) AlertDialog(onDismissRequest = { confirmUnlimited = false },
+            title = { Text(appStringResource(R.string.catalog_no_limit)) },
+            text = { Text(appStringResource(R.string.catalog_no_limit_warning)) },
+            confirmButton = { DialogActionButton(onClick = { repository.setCatalogSourceLimit(0); confirmUnlimited = false }) {
+                ActionLabel(appStringResource(R.string.catalog_enable_no_limit))
+            } }, dismissButton = { DialogActionButton(onClick = { confirmUnlimited = false }) { ActionLabel(appStringResource(R.string.nuvora_cancel)) } })
+
     fun close() { sheet = null }
     when (sheet) {
+        "catalogSourceLimit" -> ChoiceDialog(appStringResource(R.string.catalog_source_limit),
+            listOf(100, 150, 200, 250, 300, 400, 0).map {
+                it.toString() to if (it == 0) appStringResource(R.string.catalog_no_limit) else it.toString()
+            },
+            settings.catalogSourceLimit.toString(), close = ::close,
+            pick = { selected ->
+                if (selected == "0") confirmUnlimited = true
+                else repository.setCatalogSourceLimit(selected.toInt())
+            })
+        "catalogSourcePriority" -> ChoiceDialog(appStringResource(R.string.catalog_source_priority),
+            CatalogSourcePriority.entries.map { priority -> priority.name to
+                if (priority == CatalogSourcePriority.Balanced) appStringResource(R.string.catalog_priority_balanced) else priority.name },
+            settings.catalogSourcePriority.name, close = ::close,
+            pick = { repository.setCatalogSourcePriority(CatalogSourcePriority.valueOf(it)) })
         "colorTheme" -> NuvoraColorThemeDialog(settings.colorTheme, close = ::close) { theme ->
             repository.setColorTheme(theme)
             close()
@@ -677,7 +721,7 @@ internal fun SettingsActionTile(
     ListItem(
         headlineContent = { Text(appTranslatedText(title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         supportingContent = value.takeIf(String::isNotBlank)?.let { {
-            Text(appTranslatedText(it), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            ExpandableSettingsDescription(appTranslatedText(it), enabled)
         } },
         trailingContent = trailing ?: {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_action_next), null,
@@ -694,7 +738,7 @@ internal fun SettingsSwitchRow(title: String, checked: Boolean, change: (Boolean
     val remote = usesTelevisionLayout()
     ListItem(
         headlineContent = { Text(appTranslatedText(title), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        supportingContent = description?.let { { Text(appTranslatedText(it), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        supportingContent = description?.let { { ExpandableSettingsDescription(appTranslatedText(it), enabled) } },
         modifier = if (remote) Modifier.fillMaxWidth().heightIn(min = 68.dp).tvFocusHighlight(RoundedCornerShape(12.dp), verticalInset = 2.dp, horizontalInset = 2.dp)
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = change) else Modifier,
         trailingContent = { Switch(checked, onCheckedChange = if (remote) null else change, enabled = enabled) },

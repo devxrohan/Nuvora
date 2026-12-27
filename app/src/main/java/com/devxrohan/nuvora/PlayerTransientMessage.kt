@@ -65,15 +65,13 @@ internal class PlayerTransientMessage {
                     val magnitude = kotlin.math.abs(seconds)
                     sign + if (magnitude < 60L) "$magnitude s" else formatClock(magnitude * 1000L)
                 }
-                Surface(Modifier.align(Alignment.Center).offset(y = (-72).dp),
-                    shape = RoundedCornerShape(14.dp), color = Color.Black.copy(alpha = .8f),
-                    contentColor = Color.White) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatClock(swipe.targetSeconds * 1000L))
-                        Text(delta, style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
-                    }
+                Row(Modifier.align(Alignment.Center).offset(y = (-72).dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    val shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)
+                    val style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(shadow = shadow)
+                    Text(formatClock(swipe.targetSeconds * 1000L), color = Color.White, style = style)
+                    Text(delta, color = Color.White, style = style)
                 }
                 return@Box
             }

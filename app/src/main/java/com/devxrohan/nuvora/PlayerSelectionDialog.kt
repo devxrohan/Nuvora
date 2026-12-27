@@ -1,5 +1,12 @@
 package com.devxrohan.nuvora
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -15,8 +22,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import com.lingjhf.vlc_player.NativePlaybackState
 
 @Composable
@@ -58,10 +69,27 @@ internal fun PlayerSelectionDialog(
     var restoreSettingsButton by remember { mutableStateOf(false) }
     fun closeSettings() { showSubtitleSettings = false; restoreSettingsButton = true }
 
-    Dialog(onDismissRequest = { if (showSubtitleSettings) closeSettings() else onClose() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val dismiss = { if (showSubtitleSettings) closeSettings() else onClose() }
+    BackHandler(onBack = dismiss)
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        entered = true
+    }
+    val scrimAlpha by animateFloatAsState(if (entered) .32f else 0f, tween(170), label = "Player options scrim")
+    val panelTitle = appStringResource(if (sourcesMode) R.string.ui_player_source_title else R.string.ui_player_tracks_title)
+    val overlay = Modifier.graphicsLayer {
+        alpha = (scrimAlpha / .32f).coerceIn(0f, 1f)
+    }.pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent() }
+    }.focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+        .semantics { paneTitle = panelTitle }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = scrimAlpha))
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss))
         if (showSubtitleSettings) {
-            Surface(Modifier.fillMaxWidth(.90f).widthIn(max = 620.dp), shape = MaterialTheme.shapes.extraLarge) {
+            Surface(Modifier.widthIn(max = 620.dp).fillMaxWidth(.90f).then(overlay), shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         PlayerIcon(R.drawable.ic_player_back, appStringResource(R.string.setup_previous),
@@ -78,9 +106,9 @@ internal fun PlayerSelectionDialog(
                     settingsBackFocus.requestFocus()
                 }
             }
-            return@Dialog
+            return@Box
         }
-        Surface(Modifier.fillMaxWidth(.90f).widthIn(max = 960.dp), shape = MaterialTheme.shapes.extraLarge) {
+        Surface(Modifier.widthIn(max = 960.dp).fillMaxWidth(.90f).then(overlay), shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(appStringResource(if (sourcesMode) R.string.ui_player_source_title else R.string.ui_player_tracks_title), style = MaterialTheme.typography.titleLarge)
                 Row(Modifier.fillMaxWidth().heightIn(min = 104.dp, max = if (remote) 290.dp else 210.dp),
@@ -91,7 +119,7 @@ internal fun PlayerSelectionDialog(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 item {
                                     FilterChip(providerFilter == null, onClick = { providerFilter = null },
-                                        label = { ActionLabel(appTranslatedText("All providers")) }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
+                                        label = { ActionLabel(appStringResource(R.string.source_discovery_all_sources)) }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                                 items(sourceGroups.keys.toList(), key = { it }) { provider ->
                                     FilterChip(providerFilter == provider, onClick = { providerFilter = provider },
