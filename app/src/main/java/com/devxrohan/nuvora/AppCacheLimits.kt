@@ -23,8 +23,7 @@ private const val DefaultImageCacheMiB = 96
 private const val DefaultVideoCacheMiB = 416
 
 internal data class AppCacheLimits(val image: Int = DefaultImageCacheMiB, val video: Int = DefaultVideoCacheMiB, val other: Int = 128) {
-    val media3Bytes get() = video * CacheMiB * 5 / 9
-    val relayBytes get() = video * CacheMiB - media3Bytes
+    val media3Bytes get() = video * CacheMiB
     val repositoryBytes get() = other * CacheMiB / 8
     val scriptBytes get() = other * CacheMiB * 3 / 4
     val subtitleBytes get() = other * CacheMiB - repositoryBytes - scriptBytes - 4 * CacheMiB
@@ -57,13 +56,4 @@ internal data class AppCacheLimits(val image: Int = DefaultImageCacheMiB, val vi
     }
 }
 
-internal fun pruneTemporarySubtitles(context: Context) {
-    val directory = appTempDirectory(context, AppTempBucket.Subtitles)
-    val limit = AppCacheLimits.inUse(context).subtitleBytes
-    val protectedAfter = System.currentTimeMillis() - 86_400_000L
-    var remaining = limit
-    directory.listFiles()?.asSequence()?.filter(File::isFile)?.sortedByDescending(File::lastModified)?.forEach { file ->
-        if (file.lastModified() >= protectedAfter || file.length() <= remaining) remaining -= file.length()
-        else file.delete()
-    }
-}
+internal suspend fun pruneTemporarySubtitles(context: Context) = TemporarySubtitleCache.prune(context)

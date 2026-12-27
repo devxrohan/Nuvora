@@ -187,6 +187,7 @@ internal class TorrentPlaybackSession(context: Context) {
                 val token = next.ready.await() ?: throw IOException("The torrent engine stopped")
                 repeat(12) {
                     if (verify(token)) {
+                        configureCache(token)
                         next.token = token
                         return@withTimeoutOrNull token
                     }
@@ -204,6 +205,23 @@ internal class TorrentPlaybackSession(context: Context) {
 
     private fun unbind(connection: EngineConnection) {
         runCatching { app.unbindService(connection) }
+    }
+
+    private suspend fun configureCache(token: String) {
+        val client = localhost.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+        fun settingsRequest(json: JSONObject) = Request.Builder().url("$torrentLoopback/settings")
+            .header(torrentTokenHeader, token).post(json.toString().toRequestBody(jsonType)).build()
+        val settings = client.read(settingsRequest(JSONObject().put("action", "get"))) { response ->
+            if (!response.isSuccessful) throw IOException("Couldn't read torrent cache settings")
+            val text = readLimited(response.body.source(), 64 * 1024)
+                ?: throw IOException("Torrent cache settings are too large")
+            JSONObject(text)
+        }
+        val budget = AppCacheLimits.inUse(app).video * CacheMiB
+        if (!applyTorrentCachePolicy(settings, budget)) return
+        client.read(settingsRequest(JSONObject().put("action", "set").put("sets", settings))) { response ->
+            if (!response.isSuccessful) throw IOException("Couldn't apply torrent cache settings")
+        }
     }
 
     private suspend fun verify(token: String): Boolean {

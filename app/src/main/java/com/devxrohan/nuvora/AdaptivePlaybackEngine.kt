@@ -225,9 +225,8 @@ internal class AdaptivePlaybackEngine(
             }
         val cache = if (useCache) withContext(Dispatchers.IO) { getCache(context.applicationContext) } else null
         val mediaData = if (cache == null) upstreamData else {
-            val requestIdentity = playbackCacheKey(headers.toSortedMap(String.CASE_INSENSITIVE_ORDER).toString())
             val cached = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstreamData)
-                .setCacheKeyFactory { spec -> playbackCacheKey(requestIdentity + ":" + spec.uri) }
+                .setCacheKeyFactory { spec -> videoCacheKey(spec.uri.toString(), headers) }
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
             MediaCacheRoutingFactory(upstreamData, cached, progressiveUrl = publicUrl.takeIf { formatMime == null })
         }
@@ -661,6 +660,8 @@ internal class AdaptivePlaybackEngine(
             getCache(context)?.let { cache -> cache.keys.toList().forEach(cache::removeResource) }
         }
 
+        internal fun sharedVideoCache(context: Context): SimpleCache? = getCache(context)
+
         @Synchronized
         private fun getCache(context: Context): SimpleCache? = sharedCache ?: runCatching {
             SimpleCache(java.io.File(context.cacheDir, "adaptive-video"), LeastRecentlyUsedCacheEvictor(AppCacheLimits.inUse(context).media3Bytes),
@@ -726,6 +727,11 @@ private class MediaCacheRoutingFactory(
     private companion object {
         val mediaExtensions = setOf("mp4", "m4v", "m4s", "m4a", "ts", "aac", "webm", "mkv", "mp3")
     }
+}
+
+internal fun videoCacheKey(uri: String, headers: Map<String, String>): String {
+    val identity = playbackCacheKey(headers.toSortedMap(String.CASE_INSENSITIVE_ORDER).toString())
+    return playbackCacheKey("$identity:$uri")
 }
 
 private fun playbackCacheKey(value: String): String {

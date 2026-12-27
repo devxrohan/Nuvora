@@ -35,8 +35,11 @@ internal class LocalPlaybackRelay(context: android.content.Context, stream: Stre
     private val delegate = MediaRelay(
         requireNotNull(publicExtensionPage(stream.url)),
         stream.adaptiveMimeType().takeIf { canRelayAdaptiveSource(stream) },
-        validDownloadHeaders(stream),
-        if (usesSegmentCache) cachedClient(context) else MediaRelay.networkClient,
+        validDownloadHeaders(stream).withDefaultMediaUserAgent(),
+        if (usesSegmentCache) MediaRelay.networkClient.newBuilder()
+            .addInterceptor(RelayVideoCache(context.applicationContext,
+                validDownloadHeaders(stream).withDefaultMediaUserAgent())).build()
+        else MediaRelay.networkClient,
         onInvalidRequest = { AppLogger.warn("Playback relay rejected an invalid request") },
     )
 
@@ -44,19 +47,18 @@ internal class LocalPlaybackRelay(context: android.content.Context, stream: Stre
     override fun close() = delegate.close()
 
     companion object {
-        @Volatile private var sharedSegmentClient: okhttp3.OkHttpClient? = null
+        fun cacheBytes(context: android.content.Context): Long = legacyCache(context)
+            .listFiles().orEmpty().filter(java.io.File::isFile).sumOf(java.io.File::length)
 
-        fun cacheBytes(context: android.content.Context): Long = cachedClient(context).cache?.size() ?: 0L
+        fun clearVideoCache(context: android.content.Context) = cleanupLegacyCache(context)
 
-        fun clearVideoCache(context: android.content.Context) {
-            cachedClient(context).cache?.evictAll()
+        fun cleanupLegacyCache(context: android.content.Context) {
+            val directory = legacyCache(context)
+            if (!directory.isDirectory) return
+            runCatching { okhttp3.Cache(directory, 1L).use { it.evictAll() } }
         }
 
-        private fun cachedClient(context: android.content.Context): okhttp3.OkHttpClient =
-            sharedSegmentClient ?: synchronized(this) {
-                sharedSegmentClient ?: mediaSegmentClient(java.io.File(context.cacheDir, "playback-segments"), cacheBytes = AppCacheLimits.inUse(context).relayBytes)
-                    .also { sharedSegmentClient = it }
-            }
+        private fun legacyCache(context: android.content.Context) = java.io.File(context.cacheDir, "playback-segments")
     }
 }
 

@@ -223,6 +223,10 @@ internal fun PlaybackScreen(
     var subtitleExplicitOff by remember(currentItem.url) { mutableStateOf(false) }
     var selectedSidecar by remember(currentItem.url) { mutableStateOf<SidecarTrack?>(null) }
     var manualSidecars by remember(currentItem.url) { mutableStateOf<List<SidecarTrack>>(emptyList()) }
+    DisposableEffect(context, selectedSidecar?.url) {
+        val subtitleLease = TemporarySubtitleCache.retain(context.applicationContext, selectedSidecar?.url)
+        onDispose { subtitleLease.close() }
+    }
     val sourceSidecars = remember(activeStream) { activeStream.playerSidecars() }
     var sidecarTimeline by remember(selectedSidecar) { mutableStateOf<SubtitleTimeline?>(null) }
     var sidecarLoading by remember(selectedSidecar) { mutableStateOf(false) }

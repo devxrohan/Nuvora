@@ -4,15 +4,18 @@ import android.content.Context
 import android.net.Uri
 
 internal class SubtitleSearchService(context: Context, private val addons: AddonRepository) {
+    private val app = context.applicationContext
     private val service = OnlineSubtitleService(
-        { appTempDirectory(context, AppTempBucket.Subtitles).ensureTempDirectory() }, ::searchAddons,
+        { appTempDirectory(app, AppTempBucket.Subtitles).ensureTempDirectory() }, ::searchAddons,
     )
 
     suspend fun search(target: SubtitleSearchTarget, language: String, settings: SettingsState): SubtitleSearchOutcome =
         service.search(target, language, settings.subtitleKeys())
 
     suspend fun downloadAndPrepare(subtitle: OnlineSubtitle, season: Int?, episode: Int?, settings: SettingsState): Uri? =
-        service.downloadAndPrepare(subtitle, season, episode, settings.subtitleKeys())?.let(Uri::fromFile)
+        TemporarySubtitleCache.prepare(app) {
+            service.downloadAndPrepare(subtitle, season, episode, settings.subtitleKeys())
+        }?.let(Uri::fromFile)
 
     suspend fun resolveTarget(target: SubtitleSearchTarget, item: MediaItem, artwork: TmdbService, settings: SettingsState): SubtitleSearchTarget {
         if (target.imdbId != null) return target
