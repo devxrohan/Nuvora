@@ -50,6 +50,44 @@ Catalogs and playback sources are provided by the integrations you configure.
 | **Android TV** | Navigate catalogs, detail pages, source panels and player controls using a D-pad or remote. |
 | **App updates** | Check for updates and download a compatible signed APK through the built-in updater. |
 
+### More ways to make Nuvora yours
+
+| Feature | What you can do |
+| --- | --- |
+| **AI Studio** | Create recommendation lists from a prompt, discover similar titles and save suggestions to your watchlist. Configure a supported AI provider, model and your own credentials in Settings. |
+| **For You & Daily Picks** | Browse personalized recommendations on catalog Home screens, with optional AI-generated rows and catalog-based recommendations as a fallback. |
+| **Custom Home rows** | Show, hide and reorder rows, add rows from other installed catalogs or providers to catalog Home, and adjust card size, corner radius and portrait or landscape layouts. Continue Watching keeps its landscape layout. |
+| **Watch Party** | Create or join a room, synchronize playback, chat with members and manage host playback permissions from Settings or the player panel. |
+| **Account sync** | Connect a Nuvio account during onboarding or in Settings to sync supported settings, integrations, watchlists and viewing progress. Interface language remains a local preference. |
+| **Personal media servers** | Connect Jellyfin, Emby or Plex to browse your own library. |
+| **Catalog playback controls** | Choose your Home catalog, enable Catalog Only mode, hide Find In panels or open the player directly from catalog titles. |
+| **Combined source discovery** | Find compatible links from installed CloudStream, Nuvio and Stremio sources, with an All Sources view, quality groups and preferred quality and audio ordering. |
+| **Source priorities & limits** | Choose a preferred source family and a catalog/anime link limit: 100 by default, up to 400, or No limit with a device-load warning. |
+| **Play Rate & seeking** | Adjust playback speed, use swipe-to-seek on mobile and control playback with compatible TV remote media buttons. |
+| **Subtitle tools** | Search online, load a subtitle file and adjust subtitle appearance, position and timing. Optional tools include subtitles on rewind and local alignment of external subtitles against matching embedded text in downloaded videos. |
+| **Season & smart downloads** | Queue a season, enable smart downloads and follow season preparation through download notifications on supported devices. |
+| **Release alerts** | Subscribe to supported title and episode updates from the detail-page notification bell. |
+| **Appearance** | Choose theme colors, docked or floating navigation, title placement and card quality badges. |
+| **Continue Watching artwork** | Choose title artwork instead of episode or scene artwork, with a fallback when title artwork is unavailable. |
+| **Cache controls** | Set limits for image, video and temporary caches, manage downloaded update APKs and clear cached files without clearing saved downloads. |
+| **Content controls** | Optionally filter explicit adult content from supported browsing and search results. |
+| **Display & playback** | Use picture-in-picture on supported devices and optionally match the display frame rate when the device supports it. |
+| **Help translate Nuvora** | Open the translation contribution template directly from Settings. |
+
+AI services, account sync, media servers and third-party sources require their respective configuration. Availability depends on the integration, source and device; AI providers may apply their own access requirements or usage limits.
+
+### Source browsing and playback
+
+- **Categorized catalog search:** Nuvio, Stremio, catalog and anime searches organize supported results into content-type rows instead of one mixed list. The navigation search keeps its separate provider search behavior.
+- **Quality and audio preferences:** Source lists prioritize the selected quality and audio language, with technical badges and source details where the link supplies them.
+- **Progressive link results:** Links appear in small batches, with grouping and ranking processed away from the main interface to reduce large list updates.
+- **Return without starting over:** Cached links and selected episodes are retained when returning from playback. Continue Watching reopens the appropriate catalog link page or Find In panel.
+- **Stop unused searches:** Leaving discovery stops its active work. Enabling Hide Find In also stops hidden panel searches while preserving collected links and scans still used by a link page or player.
+- **Verification-aware discovery:** Catalog discovery skips sources that require verification. Opening a provider directly retains its verification flow.
+- **Lighter background work:** Banner artwork is reused, source searches use bounded queues and account sync avoids redundant requests.
+
+These details describe the current source on `main`; an installed release may not yet include every change.
+
 ## Getting started
 
 Nuvora requires **Android 8.0 or later (API 26)** on phones, tablets and compatible TVs.
