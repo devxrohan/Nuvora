@@ -23,8 +23,14 @@ internal class ExploreDiscoveryCache {
     val providerScans = android.util.LruCache<ProviderLinkKey, ProviderLinkScan>(12)
     val sourceSections = android.util.LruCache<Triple<String, String?, String?>,
         Pair<List<StreamResult>, List<LinkQualitySection>>>(12)
+    private val collapsedPanels = android.util.LruCache<Pair<String, Int>, Boolean>(96)
     private val seasons = android.util.LruCache<Pair<String, String>, Int>(48)
     private val episodes = android.util.LruCache<Triple<String, String, Int>, String>(96)
+
+    fun isPanelCollapsed(item: String, panel: Int): Boolean = collapsedPanels.get(item to panel) == true
+    fun setPanelCollapsed(item: String, panel: Int, collapsed: Boolean) {
+        if (collapsed) collapsedPanels.put(item to panel, true) else collapsedPanels.remove(item to panel)
+    }
 
     fun season(owner: String, title: String): Int? = seasons.get(owner to title)
     fun selectSeason(owner: String, title: String, season: Int) { seasons.put(owner to title, season) }
@@ -154,7 +160,6 @@ internal fun StreamDiscoveryCard(
     requested: Boolean,
     find: (() -> Unit)?,
     selection: DiscoveryEpisodes?,
-    resumeKey: Long? = null,
     play: (StreamResult, List<StreamResult>) -> Unit,
 ) {
     val linkListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -170,12 +175,18 @@ internal fun StreamDiscoveryCard(
     val selectedProvider = provider?.takeIf(groups::containsKey)
     val visibleSources = if (selectedProvider == null) stableStreams else groups.getValue(selectedProvider)
     val cache = LocalExploreDiscoveryCache.current
-    val sectionKey = Triple(item.url, selection?.episode?.url, name + ":" + selectedProvider.orEmpty())
+    var expanded by rememberSaveable(item.url, findingLabel) {
+        mutableStateOf(!cache.isPanelCollapsed(item.url, findingLabel))
+    }
+    val sectionKey = Triple(item.url, selection?.episode?.url, "$findingLabel:" + selectedProvider.orEmpty())
+    val initialSections = remember(sectionKey) {
+        cache.sourceSections.get(sectionKey)?.takeIf { it.first == visibleSources }
+            ?: (visibleSources to groupDiscoveryLinks(visibleSources))
+    }
     val sections by rememberLinkPresentation(
         identity = sectionKey,
         input = visibleSources,
-        initial = cache.sourceSections.get(sectionKey)?.takeIf { it.first == visibleSources }
-            ?: (emptyList<StreamResult>() to emptyList<LinkQualitySection>()),
+        initial = initialSections,
         deferWhileScrolling = linkListState,
         navigationPaused = { detailList?.isScrollInProgress == true },
         onPresentation = { cache.sourceSections.put(sectionKey, it) },
@@ -185,7 +196,10 @@ internal fun StreamDiscoveryCard(
         (groupedSections.flatMap(LinkQualitySection::streams) + stableStreams).distinctBy(StreamResult::sourceChoiceKey)
     }
     SourceSectionCard(name, stableStreams.size.takeIf { it > 0 }?.toString(), tonal = true, collapsible = true,
-        resumeKey = resumeKey) {
+        expanded = expanded, onExpandedChange = { open ->
+            expanded = open
+            cache.setPanelCollapsed(item.url, findingLabel, !open)
+        }) {
         selection?.let { DiscoveryEpisodeControls(it) }
         if (find != null) {
             DiscoveryActionButton(
@@ -218,8 +232,8 @@ internal fun StreamDiscoveryCard(
                     modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
             }
         }
-        if (visibleSources.isNotEmpty()) LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).then(linkListEntrance(groupedSections.isNotEmpty())),
+        if (groupedSections.isNotEmpty()) LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
             state = linkListState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -337,7 +351,6 @@ internal fun rememberNuvioDetailSources(
         requested = result != null,
         find = if (scrapers.isNotEmpty() && !waitingEpisode) ({ request++ }) else null,
         selection = selection,
-        resumeKey = resume?.timestamp,
     ) { picked, recoveryOrder ->
         val mapped = result?.nuvioTitle ?: return@StreamDiscoveryCard
         val base = item.copy(tmdbId = mapped.playbackTmdbId ?: item.tmdbId, imdbId = mapped.imdbId ?: item.imdbId,
@@ -483,7 +496,6 @@ internal fun rememberStremioDetailSources(
         requested = result != null,
         find = if (addons.isNotEmpty() && !waitingEpisode) ({ request++ }) else null,
         selection = selection,
-        resumeKey = resume?.timestamp,
     ) { picked, recoveryOrder ->
         val media = result?.stremioMedia ?: return@StreamDiscoveryCard
         val base = item.copy(imdbId = media.item.imdbId ?: item.imdbId, tmdbId = media.item.tmdbId ?: item.tmdbId,

@@ -29,13 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.rotate
@@ -49,22 +45,11 @@ internal fun SourceSectionCard(
     badge: String? = null,
     tonal: Boolean = false,
     collapsible: Boolean = false,
-    resumeKey: Long? = null,
+    expanded: Boolean = true,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    var expanded by rememberSaveable(title) { mutableStateOf(true) }
-    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    val detailList = LocalDetailListState.current
-    var lastReveal by rememberSaveable(title) { mutableStateOf<Long?>(null) }
-    LaunchedEffect(resumeKey) {
-        if (resumeKey != null && resumeKey != lastReveal) {
-            lastReveal = resumeKey
-            expanded = true
-            withFrameNanos { }
-            if (detailList?.isScrollInProgress != true) requester.bringIntoView()
-        }
-    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = if (tonal) colors.surfaceContainer else colors.surfaceContainerHighest.copy(alpha = .30f),
@@ -74,7 +59,7 @@ internal fun SourceSectionCard(
     ) {
         val contentGap = if (tonal) 12.dp else 8.dp
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth().bringIntoViewRequester(requester),
+            Row(Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -86,7 +71,7 @@ internal fun SourceSectionCard(
                 }
                 if (collapsible) {
                     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "Discovery panel arrow")
-                    IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(44.dp).tvIconFocus()) {
+                    IconButton(onClick = { onExpandedChange?.invoke(!expanded) }, modifier = Modifier.size(44.dp).tvIconFocus()) {
                         val label = appStringResource(if (expanded) R.string.source_discovery_collapse else R.string.source_discovery_expand)
                         Icon(painterResource(R.drawable.ic_action_chevron), label, Modifier.size(20.dp).rotate(rotation))
                     }

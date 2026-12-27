@@ -265,7 +265,6 @@ internal fun ProviderLinkPanel(
             scan = cache.providerLinks(discovery, title, episode, refresh = active != null)
         }) else null,
         selection = selection,
-        resumeKey = resume?.timestamp,
     ) { picked, recoveryOrder ->
         if (episode != null) cache.selectEpisode("cloudstream", item.url, episode)
         val base = item.copy(syncData = item.syncData - "catalogLinkPage" + mapOf("nuvoraDiscovery" to "cloudstream", "catalogSourcePanel" to "true"))
