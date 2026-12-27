@@ -28,11 +28,7 @@ class KeptWindows<W>(private val max: Int = MAX) {
     /** Takes [plugin]'s kept windows, newest first: Support shows them, and they're no longer kept until it puts them back ([putBack]). */
     fun take(plugin: File): List<W> = byPlugin.remove(plugin.absolutePath)?.map { it.window }.orEmpty()
 
-    /**
-     * Puts [window], which Support showed, back as the oldest of [plugin]'s (the spec's §7): whatever came while it
-     * showed stays newer. A kept window with the same words (a newer one), or no room, and it's returned for the
-     * caller to dismiss instead.
-     */
+
     fun putBack(plugin: File, window: W, title: String, words: List<String>): List<W> {
         val kept = byPlugin[plugin.absolutePath]
         if (kept != null && (kept.any { it.words == words } || kept.size >= max)) return listOf(window)

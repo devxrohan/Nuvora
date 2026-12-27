@@ -27,10 +27,7 @@ internal object Dialogs {
             .getOrNull()
     }
 
-    /**
-     * Back as Android's Back key reaches [dialog] without predictive back (Phase 7c's §3): its key listener gets Back's
-     * down and up. True when it took either: the dialog's own Back is then left alone.
-     */
+
     fun keyBack(dialog: Dialog): Boolean {
         val listener = runCatching { keyListener?.get(dialog) as? DialogInterface.OnKeyListener }.getOrNull() ?: return false
         val (down, up) = backKeys()

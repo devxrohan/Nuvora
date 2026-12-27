@@ -40,6 +40,6 @@ sealed interface Sorting {
     /** Anything else (support, donate, a promo, a notice): kept out of sight for the Support button (`popupKept`). */
     data object Keep : Sorting
 
-    /** A page in the background: parked out of sight, then sorted again in [afterMs] with [Popups.sortPage] (the spec's §7). */
+
     data class Later(val afterMs: Long) : Sorting
 }

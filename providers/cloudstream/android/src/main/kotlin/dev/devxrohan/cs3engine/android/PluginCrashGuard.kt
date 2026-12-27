@@ -5,15 +5,7 @@ import android.os.Looper
 import dev.devxrohan.cs3engine.host.HostHooks
 import dev.devxrohan.cs3engine.host.RestartRequested
 
-/**
- * Keeps a plugin's own threads and callbacks from crashing the app. Android kills the
- * process on any uncaught exception; the upstream host accepts that, but a plugin bug should not
- * take down the app that embeds the engine.
- *
- * Only errors whose stack runs through a plugin's classes are dropped (and logged): on a
- * background thread that thread ends, on the main thread the message loop continues.
- * Every other error still crashes the app.
- */
+
 internal object PluginCrashGuard {
     @Volatile
     private var installed = false

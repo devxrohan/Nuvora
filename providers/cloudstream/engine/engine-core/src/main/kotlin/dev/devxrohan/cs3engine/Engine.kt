@@ -142,14 +142,14 @@ class Engine(
     private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // The upstream host's app does this at startup; the library's YouTube extractors need it.
+
         NewPipeDownloader.install()
-        // The upstream host's app names its id keys at startup too; extensions' addMalId and the like write under them.
+
         Mappers.nameSyncKeys()
         // Bot checks: the app's browser clears them, and its clearances go with every request on
-        // The upstream host's shared clients.
+
         HostHooks.webView = RemoteWebViewHost
-        // The upstream host's WebViewResolver loads its pages there too, on every platform.
+
         WebViewResolverHost.resolver = PageResolver
         com.lagradost.cloudstream3.app.baseClient =
             com.lagradost.cloudstream3.app.baseClient.newBuilder()
@@ -214,7 +214,16 @@ class Engine(
         }
     }
 
-    suspend fun execute(method: String, params: JsonNode): Any? = when (method) {
+    suspend fun execute(method: String, params: JsonNode): Any? {
+        if (method in setOf("mainPage", "search", "load", "loadLinks")) {
+            return dev.devxrohan.cs3engine.host.VerificationRequirement.request(
+                pluginFile(provider(params)), params.path("rejectVerification").asBoolean(false)
+            ) { executeInternal(method, params) }
+        }
+        return executeInternal(method, params)
+    }
+
+    private suspend fun executeInternal(method: String, params: JsonNode): Any? = when (method) {
         "hello" -> hello()
         "loadPlugin" -> loadPlugin(File(params.text("path")), params.optText("url"))
         "unloadPlugin" -> unloadPlugin(File(params.text("path")))
@@ -358,7 +367,7 @@ class Engine(
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun loadBounded(file: File, url: String?): LoadedPlugin {
         // A call of the plugin's, as its searches are: a page its load() shows in the background and waits on is
-        // dropped (the spec's §7), not kept as a promotion while the load waits out its time.
+
         val loading = pluginScope.async { ui.call(file) { registry.load(file, url) } }
         return try {
             withTimeout(LOAD_TIMEOUT_MS) { loading.await() }
@@ -405,7 +414,7 @@ class Engine(
         }
     }
 
-    /** The app's repositories, each {url, name, iconUrl?}: what plugins see as the upstream host's list. */
+
     private fun setRepositories(list: JsonNode): Map<String, Any?> {
         RepositoryManager.setRepositories(
             list.map { RepositoryData(it.optText("iconUrl"), it.optText("name") ?: it.text("url"), it.text("url")) },
@@ -463,18 +472,12 @@ class Engine(
         Mappers.loadResponse(api.load(url) ?: error("${api.name} returned nothing for $url"))
     }
 
-    /**
-     * Links arrive through callbacks; whatever arrived before [timeoutMs], or before the plugin failed, is returned. A
-     * failure with no links is an error. While [plugin]'s full-screen window shows, the call's time stands still, and an
-     * answer that came as such a window went (`fullScreen`: within [quietEndMs]) ends a Play with no links quietly in the
-     * app (Phase 7c's §4): the window was the call, a game. One the extension went on from, a check before its links,
-     * leaves "No streams found" to say so.
-     */
+
     private suspend fun loadLinks(api: MainAPI, data: String, timeoutMs: Long, plugin: File?): Map<String, Any?> {
         val since = ui.now()
         val links = Collections.synchronizedList(mutableListOf<Map<String, Any?>>())
         val subtitles = Collections.synchronizedList(mutableListOf<Map<String, Any?>>())
-        val call = pluginScope.async {
+        val call = pluginScope.async(dev.devxrohan.cs3engine.host.VerificationRequirement.currentContext()) {
             api.loadLinks(data, false, { subtitles += Mappers.subtitle(it) }, { links += Mappers.link(it) })
         }
         var failure: Throwable? = null
@@ -500,13 +503,9 @@ class Engine(
         return answer
     }
 
-    /**
-     * Runs plugin code, giving up after [timeoutMs] even if it blocks its thread. Time the plugin spends waiting on the
-     * app's browser doesn't count ([BrokerClock]), nor, for a call the person waits on of [plugin]'s, the time its
-     * full-screen window shows (Phase 7c's §4).
-     */
+
     private suspend fun <T> pluginCall(timeoutMs: Long, plugin: File? = null, block: suspend () -> T): T {
-        val call: Deferred<T> = pluginScope.async { block() }
+        val call: Deferred<T> = pluginScope.async(dev.devxrohan.cs3engine.host.VerificationRequirement.currentContext()) { block() }
         return try {
             if (!BrokerClock.shared.await(call, timeoutMs, standStill = standStill(plugin))) throw TimeoutException("Timed out waiting for $timeoutMs ms")
             call.await()

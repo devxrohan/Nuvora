@@ -106,7 +106,7 @@ abstract class SyncAPI : AuthAPI() {
         var actors: List<ActorData>? = null,
     )
 
-    /** Upstream also lists the sortings the service supports; nothing here sorts a library. */
+
     data class LibraryMetadata(
         val allLibraryLists: List<LibraryList>,
     )

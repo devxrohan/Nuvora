@@ -3,7 +3,7 @@ package com.lagradost.cloudstream3.utils
 
 import android.content.Context
 
-/** Text for the app to show. Upstream can also name one of its string resources; Nuvora has none of them. */
+
 sealed class UiText {
     data class DynamicString(val value: String) : UiText() {
         override fun toString(): String = value

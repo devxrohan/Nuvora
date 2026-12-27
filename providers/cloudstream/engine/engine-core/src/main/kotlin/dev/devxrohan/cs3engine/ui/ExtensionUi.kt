@@ -15,19 +15,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Extension screens open in the app, one at a time (its sheet is modal): what the protocol's
- * `openSettings`, `openPopups`, `uiAction` and `closeUi` do, and the `ui`, `uiClosed` and `restartRequested`
- * events. It's also the spec's pop-up rules ([Popups]), which the platform asks about each window of an
- * extension with no screen open: shown in a screen of its own while the person waits on the extension (its
- * `load` or `loadLinks`, and [WAITING_GRACE_MS] after), a page as much as any window; else, in the background,
- * kept for the extension's Support button, a page only once [pageSortMs] have passed with no call of its
- * extension running (one still running waits on it: the page is dropped) (`uiOpened`, `popupDropped`,
- * `popupKept` and `popups`). While a screen the
- * person waits on is open, calls' clocks ([callClock]) stand still, as for the check sheet, for
- * [holdLimitMs] at most; while a window of an extension's that asks for the whole screen shows, the calls of that
- * extension the person waits on don't time out ([fullScreenShowing], Phase 7c's §4).
- */
+
 class ExtensionUi(
     private val host: ExtensionUiHost?,
     private val emit: (type: String, fields: Map<String, Any?>) -> Unit,
@@ -50,7 +38,7 @@ class ExtensionUi(
     /** Screens the person waits on that hold calls' clocks still. */
     private val holding: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
-    /** Extensions with a full-screen window showing now, by path, from what their screens published (Phase 7c's §4). */
+
     private val fullScreen: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** When each extension's full-screen window was last seen showing ([clock]). */
@@ -129,6 +117,7 @@ class ExtensionUi(
      * sheet's rule, the owner, 2026-10-03).
      */
     suspend fun <T> personCall(plugin: File?, call: suspend () -> T): T {
+        if (dev.devxrohan.cs3engine.host.VerificationRequirement.requiresNoninteractiveSource()) return call()
         val key = plugin?.absolutePath ?: return call()
         personCalls.merge(key, 1, Int::plus)
         try {
@@ -171,12 +160,7 @@ class ExtensionUi(
     /** Whether a window of [plugin]'s that asks for the whole screen shows now: its person calls don't time out meanwhile. */
     fun fullScreenShowing(plugin: File): Boolean = plugin.absolutePath in fullScreen
 
-    /**
-     * Whether a links call of [plugin]'s that began at [since] ended with its full-screen window: one showed during it, and
-     * still shows or went at most [withinMs] ago. A window that was the call itself (a game) goes as the call ends; one
-     * the extension went on from (a check before its links) doesn't, and finding no links then is the person's to hear
-     * (Phase 7c's §4; the owner's call, 2026-10-09). A window that went the moment the call began was the last call's.
-     */
+
     fun fullScreenEndedWith(plugin: File, since: Long, withinMs: Long): Boolean {
         if (fullScreenShowing(plugin)) return true
         val seen = fullScreenSeen[plugin.absolutePath] ?: return false
@@ -195,9 +179,13 @@ class ExtensionUi(
     }
 
     override fun sort(plugin: File, holdsPage: Boolean, unseen: Boolean): Sorting {
+        if (holdsPage && !unseen &&
+            dev.devxrohan.cs3engine.host.VerificationRequirement.rejectInteractiveSource(plugin)) {
+            return Sorting.Drop
+        }
         // One screen at a time: with another open, the window is the background's. So is one its extension made
         // invisible, the person waiting or not: Faselhd's link resolver and MyCima's cookie fetch show their scraper
-        // page in a 1×1 dialog (the final review, 2026-10-07).
+
         val waitingForPage = holdsPage && (browserCalls[plugin.absolutePath] ?: 0) > 0
         if (!unseen && (personWaiting(plugin) || waitingForPage) && sessions.values.none { !it.ended }) {
             val session = UiSession(nextId.getAndIncrement(), plugin, this)
@@ -234,11 +222,7 @@ class ExtensionUi(
 
     override fun escaped(plugin: File, why: String) = emit("popupEscaped", mapOf("plugin" to plugin.absolutePath, "why" to why))
 
-    /**
-     * Opens [plugin]'s kept windows as a screen, as its Support button does, and returns `{session}` once they're
-     * published. They're no longer kept while they show; closing one puts it back behind Support (the spec's §7).
-     * Fails when it has none.
-     */
+
     suspend fun openPopups(plugin: File): Map<String, Any?> {
         val host = host()
         for (open in sessions.values.toList()) {

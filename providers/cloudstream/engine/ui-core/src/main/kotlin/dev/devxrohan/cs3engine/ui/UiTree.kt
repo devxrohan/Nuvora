@@ -31,11 +31,7 @@ import androidx.recyclerview.widget.RecyclerView
  * resolve it (AnimeUnity's icon buttons), which the sheet would otherwise show.
  */
 class UiTree(val ids: NodeIds, private val references: (Int) -> CharSequence? = { null }) {
-    /**
-     * One window: its [id] and [kind] as the host names them, and its [root]'s tree. [fullScreen]: it asks for the whole
-     * screen; [keepScreenOn]: that the screen stays on; [orientation]: what its extension asked of the activity while it
-     * shows, as Android's `SCREEN_ORIENTATION_*` (Phase 7c's §1 and §5). Each key only when it says something.
-     */
+
     fun window(
         id: String,
         kind: String,

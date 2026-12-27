@@ -13,25 +13,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import java.io.IOException
 
-/**
- * On the upstream host's shared clients (`app` and `insecureApp`), so every extension request is
- * covered, and behind `CloudflareKiller` where an extension adds that:
- * - a cleared site's requests carry its clearance;
- * - a challenge is solved by the host's browser and the request sent again, the clearance it met
- *   the check with named, so the app doesn't hand that one back; one the app hands back that meets
- *   the check again is named in a second ask;
- * - a site that challenges even a clearance the browser just earned lets only the browser through:
- *   the request is sent from inside one of its pages, and so are its later ones. Behind
- *   `CloudflareKiller`, a 403 with none of a check's marks counts only if one of the site's pages
- *   gets past it.
- *
- * Block pages are left alone: no check clears them.
- *
- * What counts as a check: on the shared clients, what the app's triage recognises
- * ([isChallenge]); behind `CloudflareKiller`, which an extension adds, also any 403 from
- * Cloudflare that isn't a block page ([isRefusal]), as the upstream host's own `CloudflareKiller` treats
- * them.
- */
+
 object ClearanceInterceptor : Interceptor {
     /** Bytes of a 403, 429 or 503 read to tell a check from a block page or the site's own error. */
     private const val PEEK = 64 * 1024L
@@ -58,7 +40,10 @@ object ClearanceInterceptor : Interceptor {
         val asked = chain.request()
         var request = WebClearanceStore.followMove(asked)
         val pageFirst = WebClearanceStore.isBrowserOnly(request.url.host)
-        if (pageFirst) fromPage(request)?.let { return it }
+        if (pageFirst) {
+            VerificationRequirement.rejectIfRequired()
+            fromPage(request)?.let { return it }
+        }
         val response = try {
             chain.proceed(WebClearanceStore.apply(request))
         } catch (e: IOException) {
@@ -75,6 +60,12 @@ object ClearanceInterceptor : Interceptor {
         if (response.request.tag(Handled::class.java) != null || !isCheck(response)) return response
         // Only a site behind a check is a move worth following: other hosts send addresses elsewhere for
         // good for their own reasons (GitHub's raw host to github.com).
+        try {
+            VerificationRequirement.rejectIfRequired()
+        } catch (required: IOException) {
+            response.close()
+            throw required
+        }
         reportMove(asked, request, response)
         // The check is the site's where the request ended, after any redirect.
         val reached = response.request.url
@@ -243,10 +234,7 @@ object ClearanceInterceptor : Interceptor {
             response.headers("Set-Cookie").any { it.contains("ha-waf-") }
     }
 
-    /**
-     * Any 403 from Cloudflare but a block page, as the upstream host's own `CloudflareKiller` asks its browser. A 503 with
-     * none of a check's marks is the origin's own (overload, maintenance); one that is a check carries them.
-     */
+
     internal fun isRefusal(response: Response): Boolean {
         if (isChallenge(response)) return true
         if (response.code != 403) return false

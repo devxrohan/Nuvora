@@ -34,10 +34,7 @@ object HostHooks {
     @Volatile
     var webView: WebViewHost? = null
 
-    /**
-     * The agent the host's browser sends on its own, as configured by the WebView
-     * (`WebViewResolver.webViewUserAgent`); null where the upstream host never had one (its JVM resolver).
-     */
+
     @Volatile
     var browserAgent: () -> String? = { null }
 }

@@ -42,12 +42,7 @@ data class PluginWrapper(
     @JsonProperty("plugin") val plugin: SitePlugin,
 )
 
-/**
- * The part of the upstream host's repository manager that plugins call. The app owns the repository
- * list: the engine holds a copy ([setRepositories]) and hands on each repository a plugin adds
- * ([onAdded]). MegaRepo's plugin, for one, adds every repository in the upstream host's community list
- * each time it loads.
- */
+
 object RepositoryManager {
     val PREBUILT_REPOSITORIES: Array<RepositoryData> = emptyArray()
 

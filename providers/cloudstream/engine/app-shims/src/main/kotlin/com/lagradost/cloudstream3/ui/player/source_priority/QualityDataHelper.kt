@@ -9,19 +9,16 @@ import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.UiText
 import com.lagradost.cloudstream3.utils.txt
 
-/**
- * The priorities the upstream host's player sorts links by, per profile. Nuvora's player does not
- * read them; a plugin that sets them reads back what it set.
- */
+
 object QualityDataHelper {
     private const val VIDEO_SOURCE_PRIORITY = "video_source_priority"
     private const val VIDEO_QUALITY_PRIORITY = "video_quality_priority"
     private const val DEFAULT_SOURCE_PRIORITY = 1
 
-    /** Upstream's profile count. */
+
     private const val PROFILE_COUNT = 7
 
-    /** Upstream also ties profiles to a network (Wi-Fi, mobile data); nothing here does. */
+
     data class QualityProfile(
         val name: UiText,
         val id: Int,

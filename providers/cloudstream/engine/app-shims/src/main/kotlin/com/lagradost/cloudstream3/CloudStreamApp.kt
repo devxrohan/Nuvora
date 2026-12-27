@@ -24,7 +24,7 @@ open class CloudStreamApp {
                 com.lagradost.api.setContext(value)
             }
 
-        /** Set by the engine host; upstream does this in `Application.onCreate`. */
+
         fun installContext(value: Context?) {
             context = value
         }

@@ -6,11 +6,7 @@ import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import dev.devxrohan.cs3engine.host.HostHooks
 
-/**
- * the upstream host's library dropped this extractor in November 2025, its sites gone and the keys it
- * decoded with no longer published. Plugins built before then still register it, or extend it for
- * a site of their own, so it stays as an extractor that finds no links.
- */
+
 open class Chillx : ExtractorApi() {
     override val name = "Chillx"
     override val mainUrl = "https://chillx.top"

@@ -5,17 +5,7 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 
-/**
- * Keeps the ids an extension's layout gives its views. Android resolves a layout's attribute references through
- * the inflating context's resources, the app's (as the upstream host's do), so an extension's id that lands on an app
- * resource which is itself a reference takes that resource's id, and the extension's findViewById misses the view
- * (the test extension's `picked` landed on AppCompat's abc_search_url_text_selected, @android:color/black). Which
- * ids are hit moves with the app's own resources.
- *
- * The host activity installs it first on its inflater, and fragments' and dialogs' inflaters, cloned from it, keep
- * it. It makes each view through [create] (AppCompat's delegate, as AppCompat's own factory would), and gives one
- * whose id Android resolved elsewhere its layout's own. Every other view comes out as it was made.
- */
+
 internal class ExtensionLayoutIds(private val create: (View?, String, Context, AttributeSet) -> View?) : LayoutInflater.Factory2 {
     override fun onCreateView(parent: View?, name: String, context: Context, attrs: AttributeSet): View? {
         val own = own(attrs)

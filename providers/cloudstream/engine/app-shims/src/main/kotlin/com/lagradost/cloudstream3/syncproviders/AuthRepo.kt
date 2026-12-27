@@ -4,10 +4,7 @@ package com.lagradost.cloudstream3.syncproviders
 /** General-purpose repo */
 class PlainAuthRepo(api: AuthAPI) : AuthRepo(api)
 
-/**
- * A service with the app's accounts on it. Nuvora signs nobody in to the upstream host's services,
- * so plugins see what the upstream host shows a person who never signed in.
- */
+
 abstract class AuthRepo(open val api: AuthAPI) {
     val idPrefix get() = api.idPrefix
     val name get() = api.name

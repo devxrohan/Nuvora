@@ -33,11 +33,7 @@ class BrokerClock(private val now: () -> Long = { System.nanoTime() / 1_000_000 
     @Synchronized
     fun running(): Long = now() - pausedTotal - (if (waiting > 0) now() - pausedSince else 0L)
 
-    /**
-     * Waits for [call] for up to [timeoutMs] of running time, looking again at least every [checkMs] in case a wait began
-     * or ended. While [standStill] holds (its extension's full-screen window shows: Phase 7c's §4), the call's own time
-     * stands still too. True once it finished; false when the time ran out.
-     */
+
     suspend fun await(call: Deferred<*>, timeoutMs: Long, checkMs: Long = 1_000, standStill: () -> Boolean = { false }): Boolean {
         var used = 0L
         var last = running()

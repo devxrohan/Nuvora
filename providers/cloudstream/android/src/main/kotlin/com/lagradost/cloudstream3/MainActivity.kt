@@ -9,12 +9,7 @@ import dev.devxrohan.cs3engine.android.RestartGuard
 import dev.devxrohan.cs3engine.android.ui.ExtensionLayoutIds
 import dev.devxrohan.cs3engine.android.ui.RestoredFragments
 
-/**
- * The host app's activity must extend this: plugins cast their Context to the upstream host's
- * MainActivity or to AppCompatActivity when they open dialogs, and subscribe to its events.
- * Extensions can't restart the app through it (see RestartGuard; the application context is the
- * app's ExtensionHostApplication). Android restoring it leaves their fragments out (see RestoredFragments).
- */
+
 open class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super, which would install AppCompat's own: views are made through AppCompat's delegate, and an

@@ -7,13 +7,7 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.syncproviders.providers.AniListApi
 import com.lagradost.cloudstream3.syncproviders.providers.SimklApi
 
-/**
- * the upstream host's accounts. Nuvora signs nobody in to the upstream host's services (see [AuthRepo]),
- * so plugins that show a signed-in person's lists show none.
- *
- * Plugins built before the upstream host's 2025 account rework extend this through
- * [InAppAuthAPIManager] and keep their settings under an account index, as they did then.
- */
+
 abstract class AccountManager(private val defIndex: Int) {
     companion object {
         const val NONE_ID: Int = -1

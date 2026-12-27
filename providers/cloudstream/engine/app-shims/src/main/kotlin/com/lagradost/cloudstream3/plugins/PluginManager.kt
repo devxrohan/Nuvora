@@ -15,17 +15,11 @@ data class PluginData(
     @JsonProperty("version") val version: Int,
 )
 
-/**
- * The part of the upstream host's plugin manager that plugins call: mostly to find their own file.
- * The engine owns loading, so requests to load or unload plugins are declined.
- */
+
 object PluginManager {
     private val loaded = ConcurrentHashMap<String, Pair<PluginData, BasePlugin>>()
 
-    /**
-     * Called by the engine as plugins come and go. [url] is where the plugin was downloaded from;
-     * without one it counts as a local plugin, as a file the app was handed does upstream.
-     */
+
     fun onLoaded(file: File, internalName: String, version: Int, plugin: BasePlugin, url: String?) {
         loaded[file.absolutePath] = PluginData(internalName, url, url != null, file.absolutePath, version) to plugin
     }

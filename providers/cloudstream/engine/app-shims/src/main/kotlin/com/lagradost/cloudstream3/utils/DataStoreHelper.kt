@@ -11,13 +11,9 @@ import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.result.VideoWatchState
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 
-/**
- * The app's record of a person's watching: bookmarks, favourites, subscriptions, where each video
- * was left. Nuvora keeps its own and none of the upstream host's, so plugins find what a fresh
- * upstream installation has: nothing.
- */
+
 object DataStoreHelper {
-    /** The app's profile; Nuvora has one, the upstream host's first. */
+
     val currentAccount: String get() = "0"
 
     data class PosDur(

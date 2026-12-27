@@ -61,10 +61,7 @@ internal class AndroidUiHost(
         val cancelable get() = !staysOnBack && (owner.fragment?.isCancelable ?: true)
     }
 
-    /**
-     * [resources] are the extension's own, for the words its layouts left as raw references (UiTree). [support]:
-     * Support opened it ([openKept]); closing it, or one of its windows, puts back what it took (the spec's §7).
-     */
+
     private class Screen(
         val session: UiSession,
         resources: Resources?,
@@ -95,7 +92,7 @@ internal class AndroidUiHost(
     /** Background pages parked for their second sort ([Sorting.Later]), with their owner: one removed or forgotten meanwhile is never sorted. */
     private val parkedPages = HashMap<View, WindowOwners.Owner>()
 
-    /** Pages lent to the sheet's platform views (the spec's §9), by WebView: where each goes back to. */
+
     private val lent = HashMap<WebView, PageSlot>()
 
     // Set once, as the engine starts (on its thread); read on the main thread.
@@ -153,7 +150,7 @@ internal class AndroidUiHost(
             end(session, "closed")
             return@withContext
         }
-        // Support's own windows go back behind its button, the extension never told (the spec's §7); one that joined it
+
         // meanwhile (the pop-up's own sub-dialog, a page a call waits on) closes as any screen's window does.
         val screen = screenOf(session)
         val back = if (screen?.support == true) windows.filter { it.root in screen.fromKept } else emptyList()
@@ -183,7 +180,7 @@ internal class AndroidUiHost(
     }
 
     override suspend fun forgetKept(plugin: File) = withContext(Dispatchers.Main.immediate) {
-        // Pages still waiting for their sort go too (the spec's §7): sorted later, they'd be kept for an extension that's gone.
+
         parkedPages.entries.filter { it.value.plugin.absolutePath == plugin.absolutePath }.forEach { (root, owner) ->
             parkedPages.remove(root)
             forceOut(root, owner)
@@ -402,11 +399,7 @@ internal class AndroidUiHost(
         popups.kept(plugin, kept.titles(plugin), title)
     }
 
-    /**
-     * Puts Support's [windows] (top first) back behind its button, parked as they were kept (the spec's §7, the
-     * owner 2026-10-08): the extension is never told they closed, so Support opens them again. A page of theirs
-     * lent to the sheet goes back to its slot first. The screen ends once none is left.
-     */
+
     private fun putBack(session: UiSession, windows: List<Captured>) {
         val plugin = session.plugin
         for (window in windows) {
@@ -584,13 +577,7 @@ internal class AndroidUiHost(
         session.publish(trees)
     }
 
-    /**
-     * Closes [window] as Back does, or [force]d out at once. Back goes to the window's dialog itself: its own key listener
-     * first (Phase 7c's §3), then the dialog, which closes only if it's cancelable (as a key it would reach no dialog under
-     * Android 16's predictive back). A window still there once Back has settled isn't cancelable, and is published so,
-     * unless its key listener took Back. Forced, a dialog's window is dismissed through its dialog, so its extension hears
-     * it (a game's Play call ends); only one that stays is removed outright.
-     */
+
     private fun dismiss(window: Captured, force: Boolean) {
         val fragment = window.owner.fragment
         if (force) {

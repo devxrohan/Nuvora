@@ -34,6 +34,7 @@ object RemoteWebViewHost : WebViewHost {
     }
 
     override fun solveCloudflare(url: String, failed: WebClearance?): WebClearance? {
+        VerificationRequirement.rejectIfRequired()
         val asked = mutableMapOf<String, Any?>("op" to "solve", "url" to url)
         failed?.let { asked["failed"] = it.cookies }
         val answer = ask(asked) ?: return null
@@ -44,6 +45,7 @@ object RemoteWebViewHost : WebViewHost {
     }
 
     override fun fetchInPage(request: PageRequest): PageResponse? {
+        VerificationRequirement.rejectIfRequired()
         val answer = ask(
             mapOf(
                 "op" to "fetch",
@@ -122,12 +124,7 @@ object RemoteWebViewHost : WebViewHost {
     @Volatile
     var pageEvents: PageEvents? = null
 
-    /**
-     * Asks the app for a page shown at node [node] of screen [session], loading [url] with [headers] and [userAgent]
-     * (null: the browser's own), with [interfaces] (name to its one-way methods) and [answering] (name to its methods
-     * that answer the page, Phase 7c's §7). Returns its rid, which its events carry; nothing waits. [serve], when the app
-     * serves the page's folder (Phase 7c's §6): `name`, `folder`, `path` below it, and the folder's own `file` address.
-     */
+
     fun openPage(
         session: Int,
         node: Int,
@@ -146,7 +143,7 @@ object RemoteWebViewHost : WebViewHost {
         )
         // In a full-screen window: the app gives the page its extension's toasts, and a desktop its own close button.
         if (fullScreen) op["fullScreen"] = true
-        // A page of the extension's own files: the app serves its folder (Phase 7c's §6).
+
         if (serve != null) op["serve"] = serve
         if (answering.isNotEmpty()) op["answering"] = answering
         send(rid, op)
