@@ -30,9 +30,12 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.lingjhf.vlc_player.NativePlaybackState
 
+private data class PlayerSourceSection(val quality: String?, val entries: List<IndexedValue<StreamResult>>)
+
 @Composable
 internal fun PlayerSelectionDialog(
     sourcesMode: Boolean, data: PlayerPanelData, playbackState: NativePlaybackState, artwork: TmdbService,
+    qualityFilter: QualityFilterMode, audioLanguage: String,
     audioTracks: List<Pair<Int, String>>, subtitleTracks: List<Pair<Int, String>>,
     sidecarTracks: List<SidecarTrack>, selectedSidecar: SidecarTrack?,
     onFindMoreSources: (() -> Unit)?, loadingAdditionalSources: Boolean = false, onPickSource: (Int) -> Unit, onPickQuality: (Int?) -> Unit,
@@ -48,13 +51,40 @@ internal fun PlayerSelectionDialog(
     var sidecar by remember { mutableStateOf(selectedSidecar) }
     var quality by remember { mutableStateOf(data.qualityPick) }
     var providerFilter by remember { mutableStateOf<String?>(null) }
-    val sourceGroups = remember(data.sources) {
-        data.sources.groupBy { it.addonOrigin ?: it.providerName }
-    }
-    val visibleSources = remember(data.sources, providerFilter) {
-        data.sources.withIndex().filter { (_, stream) ->
-            providerFilter == null || (stream.addonOrigin ?: stream.providerName) == providerFilter
+    val catalogQuality = data.catalogQuality
+    val sourceFilters = remember(sourcesMode, data.sources, catalogQuality) {
+        when {
+            !sourcesMode -> emptyMap()
+            catalogQuality != null -> CatalogSource.entries.associate { it.name to it.label }
+            else -> data.sources.distinctBy(StreamResult::linkProviderKey)
+                .associate { it.linkProviderKey() to it.providerName }
         }
+    }
+    val sourceScroll = rememberLazyListState()
+    val sections = if (sourcesMode && catalogQuality != null) {
+        val grouped by rememberLinkPresentation(
+            identity = listOf(data.currentEpisode?.url, providerFilter, catalogQuality, qualityFilter, audioLanguage),
+            input = data.sources,
+            initial = emptyList<PlayerSourceSection>(),
+            deferWhileScrolling = sourceScroll,
+        ) { streams ->
+            val visible = streams.withIndex().filter { (_, stream) ->
+                providerFilter == null || stream.catalogSource().name == providerFilter
+            }
+            val indices = visible.associate { it.value.sourceChoiceKey() to it.index }
+            val ordered = orderDiscoverySources(visible.map { it.value }, catalogQuality, qualityFilter, audioLanguage)
+            groupDiscoveryLinks(ordered, audioLanguage).map { section ->
+                val entries = section.streams.groupBy(StreamResult::linkProviderKey).values.flatMap { provider ->
+                    provider.map { stream -> IndexedValue(indices.getValue(stream.sourceChoiceKey()), stream) }
+                }
+                PlayerSourceSection(section.quality, entries)
+            }
+        }
+        grouped
+    } else remember(sourcesMode, data.sources, providerFilter) {
+        if (!sourcesMode) emptyList() else listOf(PlayerSourceSection(null, data.sources.withIndex().filter { (_, stream) ->
+            providerFilter == null || stream.linkProviderKey() == providerFilter
+        }))
     }
     val subtitleList = remember(source, data.activeSource, data.sources, sidecarTracks) {
         if (source == data.activeSource) sidecarTracks
@@ -115,31 +145,41 @@ internal fun PlayerSelectionDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         if (!sourcesMode) Text(appStringResource(R.string.ui_player_video_title), style = MaterialTheme.typography.titleMedium)
-                        if (sourcesMode && sourceGroups.size > 1) {
+                        if (sourcesMode && sourceFilters.size > 1) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 item {
                                     FilterChip(providerFilter == null, onClick = { providerFilter = null },
                                         label = { ActionLabel(appStringResource(R.string.source_discovery_all_sources)) }, modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
-                                items(sourceGroups.keys.toList(), key = { it }) { provider ->
+                                items(sourceFilters.keys.toList(), key = { it }) { provider ->
                                     FilterChip(providerFilter == provider, onClick = { providerFilter = provider },
-                                        label = { ActionLabel(sourceGroups.getValue(provider).first().providerName) },
+                                        label = { ActionLabel(sourceFilters.getValue(provider)) },
                                         modifier = Modifier.tvFocusHighlight(androidx.compose.material3.FilterChipDefaults.shape, verticalInset = 8.dp))
                                 }
                             }
                         }
-                        LazyColumn {
+                        LazyColumn(state = sourceScroll) {
                             if (sourcesMode) {
                                 if (data.sources.isEmpty()) item { Text(appStringResource(R.string.app_text_looking_for_sources)) }
-                                items(visibleSources, key = { entry -> "${entry.index}:${entry.value.url}" }) { (index, stream) ->
-                                    val label = playerSourceLabel(stream)
-                                    PlayerRadioRow(label.title, source == index,
-                                        badges = { StreamFormatBadges(stream, artwork, size = label.size) }) {
-                                        if (source != index) {
-                                            source = index
-                                            subtitleChanged = false
-                                            subtitle = if (index == data.activeSource) playbackState.subtitleTrack else -1
-                                            sidecar = selectedSidecar?.takeIf { !it.fromSource || index == data.activeSource }
+                                for (section in sections) {
+                                    section.quality?.let { quality ->
+                                        item(key = "quality-$quality", contentType = "source-quality") {
+                                            Text(quality, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    items(section.entries, key = { entry -> "${entry.index}:${entry.value.url}" },
+                                        contentType = { "source" }) { (index, stream) ->
+                                        val label = playerSourceLabel(stream)
+                                        PlayerRadioRow(label.title, source == index,
+                                            badges = { StreamFormatBadges(stream, artwork, size = label.size) }) {
+                                            if (source != index) {
+                                                source = index
+                                                subtitleChanged = false
+                                                subtitle = if (index == data.activeSource) playbackState.subtitleTrack else -1
+                                                sidecar = selectedSidecar?.takeIf { !it.fromSource || index == data.activeSource }
+                                            }
                                         }
                                     }
                                 }

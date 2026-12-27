@@ -600,7 +600,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     var linkPageKey by remember { mutableStateOf<LinkPageKey?>(null) }
 
     fun replaySession(key: LinkPageKey, returnToDetail: ((PlaybackLaunch) -> Unit)?, position: Long?, catalog: Boolean): Boolean {
-        val saved = linkSessions.replay(key, position, catalog) ?: return false
+        val saved = linkSessions.replay(key, position, catalog, preferredQuality) ?: return false
         playbackReturnToDetail = returnToDetail
         playing = saved
         return true

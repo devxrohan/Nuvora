@@ -87,6 +87,9 @@ private fun resolveQuality(stream: StreamResult): StreamQuality {
 
 internal fun qualityBadge(stream: StreamResult) = quality(stream).tier.label
 
+internal fun StreamResult.matchesPreferredQuality(preference: QualityPreference): Boolean =
+    preference == QualityPreference.any || quality(this).tier.ordinal == preference.rank
+
 internal fun orderSources(
     streams: List<StreamResult>,
     preference: QualityPreference,

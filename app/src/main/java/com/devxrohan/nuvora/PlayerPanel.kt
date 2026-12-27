@@ -145,6 +145,7 @@ internal fun PlayerSidePanel(
         PlayerSelectionDialog(
             sourcesMode = selectedTab == PlayerPanelTab.Sources,
             data = data, playbackState = playbackState, artwork = artwork, audioTracks = audioTracks,
+            qualityFilter = settings.qualityFilter, audioLanguage = settings.audioLanguage,
             subtitleTracks = embeddedSubtitles, sidecarTracks = linkedSubtitles, selectedSidecar = selectedSidecar,
             onFindMoreSources = onFindMoreSources, loadingAdditionalSources = loadingAdditionalSources, onPickSource = onPickSource, onPickQuality = onPickQuality,
             onPickAudio = onPickAudio, onPickSubtitle = onPickSubtitle, onPickSidecar = onPickSidecar,

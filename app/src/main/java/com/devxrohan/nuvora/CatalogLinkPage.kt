@@ -13,9 +13,25 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class CatalogSource(val label: String) {
     Cloudstream("Cloudstream"), Nuvio("Nuvio"), Stremio("Stremio")
+}
+
+internal suspend fun Flow<Pair<List<StreamResult>, Boolean>>.firstCatalogPlaybackBatch(
+    preference: QualityPreference,
+): List<StreamResult> {
+    suspend fun matches(streams: List<StreamResult>) = withContext(Dispatchers.Default) {
+        streams.any { it.matchesPreferredQuality(preference) }
+    }
+    val (initial, finished) = first { (streams, done) -> done || streams.isNotEmpty() }
+    if (finished || preference == QualityPreference.any || matches(initial)) return initial
+    // Allow another provider batch to arrive without waiting for the whole scan.
+    return withTimeoutOrNull(700L) {
+        first { (streams, done) -> done || matches(streams) }.first.ifEmpty { initial }
+    } ?: initial
 }
 
 internal fun StreamResult.catalogSource(): CatalogSource = when {

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -156,6 +157,9 @@ internal class ContinuousProviderScan {
     fun finish() { state.value = state.value.copy(finished = true) }
 
     suspend fun first(): List<StreamResult> = state.first { it.finished || it.streams.isNotEmpty() }.streams
+
+    suspend fun firstWithPreferredQuality(quality: QualityPreference): List<StreamResult> =
+        state.map { it.streams to it.finished }.firstCatalogPlaybackBatch(quality)
 
     suspend fun updates(emit: (List<StreamResult>) -> Unit) {
         state.onEach { emit(it.streams) }.first { it.finished }

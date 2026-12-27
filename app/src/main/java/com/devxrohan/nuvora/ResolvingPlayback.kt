@@ -161,9 +161,10 @@ internal class LinkPageSession {
         ))
     }
 
-    fun replay(key: LinkPageKey, position: Long?, catalog: Boolean): PlaybackLaunch? {
+    fun replay(key: LinkPageKey, position: Long?, catalog: Boolean, quality: QualityPreference): PlaybackLaunch? {
         val saved = played.get(key) ?: return null
         if ((saved.item.syncData["catalogLinkPage"] == "true") != catalog) return null
+        if (catalog && saved.directCatalogQuality != quality) return null
         return saved.copy(startPositionMs = saved.startPositionMs ?: position)
     }
 
@@ -307,18 +308,19 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
         val moreSources = request.scanning || request.candidates.size > recoveryOrder.size ||
             (initial != null && initial !== request.candidates)
         play(launch.copy(stream = stream, candidates = recoveryOrder,
+            directCatalogQuality = quality.takeIf { request.autoSelectSource && request.catalogPage != null },
             skipFindingScreen = true, preferNextSourceOnStartup = true, refreshSources = null,
             additionalSources = null,
             streamAdditionalSources = if (moreSources) ({ emit ->
-                appendCatalogLinks(request, recoveryOrder, quality, settings, emit)
+                appendCatalogLinks(request, recoveryOrder, quality, settings, !request.autoSelectSource, emit)
             }) else null, autoLoadAdditionalSources = moreSources))
     }
     LaunchedEffect(request, ready, request.hasCandidates, request.scanning) {
         if (!request.autoSelectSource || request.openedPlayer || ready == null || handingOff || closing) return@LaunchedEffect
-        val initial = request.candidates
+        val initial = snapshotFlow { request.candidates to !request.scanning }.firstCatalogPlaybackBatch(quality)
         val ordered = withContext(Dispatchers.Default) {
             orderDiscoverySources(initial.filter(StreamResult::canPlayInApp),
-                quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
+                quality, settings.qualityFilter, settings.audioLanguage)
         }.take(request.playbackSourceLimit)
         val first = ordered.firstOrNull()
         if (first != null) startSelectedSource(first, ordered, initial)
@@ -529,7 +531,7 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
 
 private suspend fun appendCatalogLinks(
     request: PendingPlayback, initial: List<StreamResult>, quality: QualityPreference,
-    settings: SettingsState, emit: (List<StreamResult>) -> Unit,
+    settings: SettingsState, audioFirst: Boolean, emit: (List<StreamResult>) -> Unit,
 ) {
     val delivered = initial.mapTo(hashSetOf(), StreamResult::sourceChoiceKey)
     var previous: List<StreamResult>? = null
@@ -540,7 +542,7 @@ private suspend fun appendCatalogLinks(
         previous = snapshot
         val additions = withContext(Dispatchers.Default) {
             orderDiscoverySources(snapshot.filter { it.sourceChoiceKey() !in delivered },
-                quality, settings.qualityFilter, settings.audioLanguage, audioFirst = true)
+                quality, settings.qualityFilter, settings.audioLanguage, audioFirst = audioFirst)
         }
         val batches = additions.take(request.playbackSourceLimit - delivered.size).chunked(6)
         for ((index, batch) in batches.withIndex()) {

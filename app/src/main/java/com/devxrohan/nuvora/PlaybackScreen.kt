@@ -296,6 +296,15 @@ internal fun PlaybackScreen(
     val starvedVideoWatch = remember { StarvedVideoWatch() }
     val adaptiveSource = remember(activeStream.url, activeStream.streamType) { activeStream.adaptiveMimeType() != null }
     val triedSources = remember(currentItem.url) { mutableSetOf(activeSourceIndex) }
+    fun nextPreferredSource(excluded: Set<Int>): Int? {
+        val next = nextFailoverIndex(activeSourceIndex, candidates.size, excluded) ?: return null
+        val preference = launch.directCatalogQuality?.takeUnless { it == QualityPreference.any } ?: return next
+        for (step in 1..candidates.size) {
+            val index = (activeSourceIndex + step) % candidates.size
+            if (index !in excluded && candidates[index].matchesPreferredQuality(preference)) return index
+        }
+        return next
+    }
 
     val playerFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
@@ -684,12 +693,13 @@ internal fun PlaybackScreen(
             try {
                 if (player.state.value.state in setOf("playing", "buffering")) player.pause()
                 val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
-                val pref = if (metered) settings.mobileQuality else settings.wifiQuality
+                val directQuality = launch.directCatalogQuality
+                val pref = directQuality ?: if (metered) settings.mobileQuality else settings.wifiQuality
                 val progressive = launch.streamEpisodeSources
                 val discoveryEpisode = currentItem.syncData["catalogSourcePanel"] == "true"
                 fun rankEpisodeLinks(streams: List<StreamResult>): List<StreamResult> =
                     if (discoveryEpisode) orderDiscoverySources(streams, pref, settings.qualityFilter,
-                        settings.audioLanguage, audioFirst = true)
+                        settings.audioLanguage, audioFirst = directQuality == null)
                     else orderSources(streams, pref, settings.qualityFilter)
                 val prefetched = nextPrefetch?.takeIf { it.first == target }?.second.orEmpty()
                 val scan = if (progressive == null || prefetched.isNotEmpty()) null else ContinuousProviderScan()
@@ -711,9 +721,12 @@ internal fun PlaybackScreen(
                     activeStream.addonOrigin?.startsWith("nuvio:") == true
                 val scanTimeout = if (discoveryEpisode) 40_000L else 25_000L
                 val episodeLinks = if (nuvio || scan != null) kotlinx.coroutines.withTimeoutOrNull(scanTimeout) {
-                    scan?.first() ?: episodeSources(target)
+                    if (scan == null) episodeSources(target)
+                    else if (directQuality == null) scan.first() else scan.firstWithPreferredQuality(directQuality)
                 }.orEmpty() else episodeSources(target)
-                val resolved = rankEpisodeLinks(episodeLinks.filter(StreamResult::canPlayInApp))
+                val resolved = withContext(Dispatchers.Default) {
+                    rankEpisodeLinks(episodeLinks.filter(StreamResult::canPlayInApp))
+                }
                 if (resolved.isEmpty()) {
                     episodeScanJob?.cancel()
                     failure = "No playback sources found for S${target.season} E${target.episode}"
@@ -721,7 +734,8 @@ internal fun PlaybackScreen(
                     return@launch
                 }
                 recoveryLabel = "Checking playback sources…"
-                val firstIndex = if (resolved.first().hasDeclaredPlayableFormat() || resolved.first().playbackLicense() != null) 0 else chooseStartupSource(resolved)
+                val firstIndex = if (directQuality != null || resolved.first().hasDeclaredPlayableFormat() ||
+                    resolved.first().playbackLicense() != null) 0 else chooseStartupSource(resolved)
                 stopScrobble()
                 reported = null
                 trackingSession = java.util.UUID.randomUUID().toString()
@@ -772,7 +786,7 @@ internal fun PlaybackScreen(
         fallbackRunning, recovering, episodeScanJob, currentItem.url) {
         if (recovering || switchingEpisode || episodeRetry != null) return@LaunchedEffect
         if (waitingForLinks == null && (!extraSourcesRequested || failure == null)) return@LaunchedEffect
-        val next = nextFailoverIndex(activeSourceIndex, candidates.size, triedSources)
+        val next = nextPreferredSource(triedSources)
         if (next != null) {
             switchSource(next, keepPicture = false)
             return@LaunchedEffect
@@ -927,7 +941,7 @@ internal fun PlaybackScreen(
             val noRanges = sourceChecks[activeSourceIndex] == SourceReachability.NoRanges
             val cannotResume = !isLive && pos > 0L && (noRanges || hadFrames && !playback.isSeekable)
             val unsuitable = if (pos > 0L && !isLive) sourceChecks.filterValues { it == SourceReachability.NoRanges }.keys else emptySet()
-            val nextIdx = nextFailoverIndex(activeSourceIndex, candidates.size, triedSources + unsuitable)
+            val nextIdx = nextPreferredSource(triedSources + unsuitable)
             val invalidLicense = stream.playbackLicense() != null &&
                 reason in setOf("ERROR_CODE_DRM_DEVICE_REVOKED", "ERROR_CODE_DRM_CONTENT_ERROR", "ERROR_CODE_DRM_SCHEME_UNSUPPORTED")
             val invalidSource = invalidLicense || rejectedStatus ||
@@ -2561,6 +2575,9 @@ internal fun PlaybackScreen(
                     activeSourceHasPicture = hadFrames, failedSources = failedSources, playedSources = playedSources,
                     sourceChecks = sourceChecks, qualityLadder = qualityLadder, qualityPick = qualityPick,
                     episodes = episodes, currentEpisode = currentEpisode,
+                    catalogQuality = launch.directCatalogQuality ?: QualityPreference.any.takeIf {
+                        currentItem.syncData["catalogLinkPage"] == "true"
+                    },
                 ),
                 playbackState = state,
                 loadingAdditionalSources = loadingAdditionalSources || fallbackRunning || episodeScanJob != null,
