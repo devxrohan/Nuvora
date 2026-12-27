@@ -88,7 +88,10 @@ internal class PlaybackPip(private val activity: MainActivity) {
             button(Command.Forward, R.drawable.ic_forward_10, "Forward 10 seconds").apply { isEnabled = state.isSeekable },
         )
         val params = PictureInPictureParams.Builder().setActions(controls)
-        if (Build.VERSION.SDK_INT >= 31) params.setAutoEnterEnabled(autoEnter)
+        if (Build.VERSION.SDK_INT >= 31) {
+            params.setAutoEnterEnabled(autoEnter)
+            params.setSeamlessResizeEnabled(true)
+        }
         if (state.videoWidth > 0 && state.videoHeight > 0) {
             val ratio = (state.videoWidth.toDouble() / state.videoHeight).coerceIn(1 / 2.38, 2.38)
             params.setAspectRatio(Rational((ratio * 10_000).roundToInt(), 10_000))

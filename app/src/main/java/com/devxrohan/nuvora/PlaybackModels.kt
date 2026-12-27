@@ -15,6 +15,7 @@ internal data class PlaybackLaunch(
     val startPlaybackSpeed: Float = 1f,
     val startAudioDelayUs: Long = 0L,
     val startVolume: Int = 100,
+    val startResizeMode: ResizeMode? = null,
     val additionalSources: (suspend () -> List<StreamResult>)? = null,
     val streamAdditionalSources: (suspend ((List<StreamResult>) -> Unit) -> Unit)? = null,
     val autoLoadAdditionalSources: Boolean = false,

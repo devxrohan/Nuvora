@@ -1196,6 +1196,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     }
     var playbackInstance by remember { mutableIntStateOf(0) }
     val currentVideo = playing
+    var mountedPlaybackInstance by remember(currentVideo != null) { mutableIntStateOf(-1) }
+    val playerMounted = currentVideo != null && mountedPlaybackInstance == playbackInstance
     val playerOpening = currentVideo != null || pendingPlayback?.opensPlayerDirectly == true || checkingResume != null
     SideEffect { setPlaybackActive(playerOpening) }
     val owner = LocalContext.current.findActivity() as? androidx.lifecycle.LifecycleOwner
@@ -1203,6 +1205,14 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val inPip by pip.inPip.collectAsState()
     val started = lifecycleState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) != false
     val resumed = lifecycleState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) != false
+    var pipExitGrace by remember { mutableStateOf(false) }
+    LaunchedEffect(inPip) {
+        if (inPip) pipExitGrace = true
+        else if (pipExitGrace) {
+            delay(400L)
+            pipExitGrace = false
+        }
+    }
     var pauseGrace by remember { mutableStateOf(true) }
     LaunchedEffect(started, resumed, inPip) {
         if (resumed || inPip) {
@@ -1271,8 +1281,9 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     DisposableEffect(scanOwner) {
         onDispose { scanOwner?.stopScan() }
     }
-    val links = pendingPlayback?.takeIf { it.chooseSource && !it.autoSelectSource && !inPip && (!handingOffSource || !landscapeReady) }
-    val rotating = !landscapeReady && !inPip
+    // A PiP exit can report portrait bounds before the landscape layout arrives.
+    val rotating = !landscapeReady && !inPip && !playerMounted
+    val links = pendingPlayback?.takeIf { it.chooseSource && !it.autoSelectSource && !inPip && (!handingOffSource || rotating) }
     val rotatingFromDetail = rotating && links == null &&
         (selected != null || providerTitle != null || addonTitle != null || nuvioTitle != null)
     if (rotating && !rotatingFromDetail) {
@@ -1286,7 +1297,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         links?.let { linksOverlay(it) }
         return
     }
-    if (!started && !inPip && playerOpening) return
+    if (!started && !inPip && playerOpening && !(playerMounted && pipExitGrace)) return
     val keepTvDetailBehindPlayer = television && !inPip && !rotating && playerOpening &&
         (selected != null || providerTitle != null || addonTitle != null || nuvioTitle != null)
     val playbackContent: @Composable () -> Unit = playbackContent@{
@@ -1309,6 +1320,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         }
         if (currentVideo != null && !rotating) {
             key(playbackInstance) {
+                SideEffect { mountedPlaybackInstance = playbackInstance }
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     PlaybackScreen(currentVideo, history, catalog, settings, repository, subtitleSearch, pip, tracking.debrid,
                         smartDownloadRepository = downloads,

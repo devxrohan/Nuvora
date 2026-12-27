@@ -113,7 +113,7 @@ internal fun PlaybackScreen(
                 "--adaptive-logic=predictive",
                 "--adaptive-maxheight=$adaptiveDeviceHeight",
             ) + settings.subtitleVlcOptions() + PlayerDebugFlags.vlcOptions,
-            fit = settings.resizeMode.vlcFit,
+            fit = (launch.startResizeMode ?: settings.resizeMode).vlcFit,
         )
     }
     val frameRate by player.frameRate.collectAsState()
@@ -203,7 +203,7 @@ internal fun PlaybackScreen(
     val density = LocalDensity.current
     var controlsLocked by remember { mutableStateOf(false) }
     var lockEscapeDeadlineMs by remember { mutableLongStateOf(0L) }
-    var fitIndex by remember { mutableIntStateOf(settings.resizeMode.ordinal) }
+    var fitIndex by remember { mutableIntStateOf((launch.startResizeMode ?: settings.resizeMode).ordinal) }
 
     val gestureStatus = remember { PlayerTransientMessage() }
     var recoveryLabel by remember { mutableStateOf<String?>(null) }
@@ -1120,6 +1120,7 @@ internal fun PlaybackScreen(
                 startPlaybackSpeed = desiredSpeed,
                 startAudioDelayUs = desiredAudioDelay,
                 startVolume = latest.volume,
+                startResizeMode = ResizeMode.entries[fitIndex],
                 additionalSources = launch.additionalSources.takeIf { currentItem.url == launch.item.url },
                 streamAdditionalSources = launch.streamAdditionalSources.takeIf { currentItem.url == launch.item.url },
             ))
@@ -1952,6 +1953,7 @@ internal fun PlaybackScreen(
             startPlaybackSpeed = desiredSpeed,
             startAudioDelayUs = desiredAudioDelay,
             startVolume = latest.volume,
+            startResizeMode = ResizeMode.entries[fitIndex],
         ))
     }
     fun togglePlayback() = command {

@@ -45,12 +45,10 @@ internal fun PlaybackLandscapeReady(active: Boolean, television: Boolean): Boole
     if (!active || television) return true
     val activity = LocalView.current.context.findActivity() ?: return true
     val configuration = LocalConfiguration.current
-    if (activity.isInMultiWindowMode) return true
-    val orientation = configuration.orientation
     DisposableEffect(activity) {
         val previous = activity.requestedOrientation
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose { activity.requestedOrientation = previous }
     }
-    return orientation == Configuration.ORIENTATION_LANDSCAPE
+    return activity.isInMultiWindowMode || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 }
