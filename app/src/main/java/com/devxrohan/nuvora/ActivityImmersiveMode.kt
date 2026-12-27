@@ -34,7 +34,7 @@ internal fun ActivityImmersiveMode(enabled: Boolean) {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             controller.systemBarsBehavior = behavior
-            if (visible != 0) controller.show(visible)
+            controller.show(visible or status)
         }
     }
 }
