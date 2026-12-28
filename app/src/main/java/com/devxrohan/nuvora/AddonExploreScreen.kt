@@ -223,7 +223,7 @@ internal fun AddonExploreScreen(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 internal fun AddonCatalogGrid(
     active: CatalogRow, store: AddonRepository, artwork: TmdbService, genre: String?, year: String?,
     open: (AddonMedia) -> Unit, close: () -> Unit,
