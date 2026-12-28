@@ -56,7 +56,6 @@ internal data class SettingsState(
     val hideCatalogLinkPage: Boolean = false,
     val catalogSourceLimit: Int = 100,
     val catalogSourcePriority: CatalogSourcePriority = CatalogSourcePriority.Balanced,
-    val hideFindInPanels: Boolean = false,
     val recordHistory: Boolean = true,
     val episodesOldestFirst: Boolean = true,
     val playbackDiagnostics: Boolean = false,
@@ -154,7 +153,6 @@ internal class SettingsRepository(context: Context) {
     fun setHideCatalogLinkPage(value: Boolean) = edit { putBoolean("hide_catalog_link_page", value) }
     fun setCatalogSourceLimit(value: Int) = edit { putInt("catalog_source_limit", if (value == 0) 0 else value.coerceIn(100, 400)) }
     fun setCatalogSourcePriority(value: CatalogSourcePriority) = edit { putString("catalog_source_priority", value.name) }
-    fun setHideFindInPanels(value: Boolean) = edit { putBoolean("hide_find_in_panels", value) }
     fun setTitlePosition(position: CatalogTitlePlacement) = edit { putString("title_position", position.id) }
     fun setStartScreen(value: StartScreen) = edit { putString("default_home_screen", value.route) }
     fun setTelevisionFullscreen(enabled: Boolean) = edit { putBoolean("tv_fullscreen", enabled) }
@@ -306,7 +304,6 @@ internal class SettingsRepository(context: Context) {
         catalogSourcePriority = CatalogSourcePriority.entries.firstOrNull {
             it.name == preferences.getString("catalog_source_priority", null)
         } ?: CatalogSourcePriority.Balanced,
-        hideFindInPanels = preferences.getBoolean("hide_find_in_panels", false),
         recordHistory = preferences.getBoolean("watch_history_enabled", true),
         startScreen = StartScreen.choices.firstOrNull { it.route == preferences.getString("default_home_screen", null) }
             ?: StartScreen.Home,

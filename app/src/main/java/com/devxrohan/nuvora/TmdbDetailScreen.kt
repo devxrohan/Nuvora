@@ -48,9 +48,6 @@ internal fun TmdbDetailDialog(
     openRecommendation: (TmdbTitle) -> Unit,
     play: (MediaItem, StreamResult) -> Unit,
     close: () -> Unit,
-    discovery: DetailDiscovery,
-    discoveryResume: HistoryItem? = null,
-    showSourceDiscovery: Boolean = true,
 ) {
     val language = settings.exploreLanguage
     val downloadEntries = rememberDownloadEntries(downloads)
@@ -145,7 +142,6 @@ internal fun TmdbDetailDialog(
         ?: if (ascending) 0 else (rangeCount - 1).coerceAtLeast(0)
     val rangeStart = rangeIndex * TmdbEpisodeRangeSize
     val range = activeEpisodes?.let { it.subList(rangeStart, minOf(rangeStart + TmdbEpisodeRangeSize, it.size)) }
-    var selectedEpisodeNumber by rememberSaveable(current.key, seasonNumber) { mutableStateOf<Int?>(null) }
     var pickingSeason by remember(current.key) { mutableStateOf(false) }
     var pickingRange by remember(current.key, seasonNumber) { mutableStateOf(false) }
     DetailsScreenDialog(close) {
@@ -210,20 +206,6 @@ internal fun TmdbDetailDialog(
                     }
                 }
             }
-            if (showSourceDiscovery) item(key = "cross-catalog-sources") {
-                val sourceItem = current.toMediaItem().copy(kind = if (series) MediaKind.series else MediaKind.movie, episodes = if (series && activeSeason != null) {
-                    activeEpisodes.orEmpty().map { catalogSourceEpisode(activeSeason, it) }
-                } else emptyList())
-                Box(Modifier.padding(horizontal = inset)) {
-                    TmdbSourcePanels(discovery, sourceItem, current, initialSeason = seasonNumber,
-                        initialEpisode = selectedEpisodeNumber, resume = discoveryResume,
-                        seasons = seasons.map(TmdbSeason::number), foreground = foreground, catalogEpisodes = { number ->
-                            val target = seasons.firstOrNull { it.number == number }
-                            if (current.anilist || target == null) emptyList()
-                            else catalog.episodes(current, number, settings.tmdbKey, language).map { catalogSourceEpisode(target, it) }
-                        })
-                }
-            }
             if (!television && showActions) item(key = "primary-actions", contentType = "actions") { primaryActions() }
         }, episodes = {
             if (series && activeSeason != null) {
@@ -267,7 +249,6 @@ internal fun TmdbDetailDialog(
                         play = {
                             selectSeason(activeSeason.number)
                             chooseRange(rangeIndex)
-                            selectedEpisodeNumber = it.episode.number
                             saveEpisodeScroll()
                             requestPlayback(current, it, details?.logo)
                         },

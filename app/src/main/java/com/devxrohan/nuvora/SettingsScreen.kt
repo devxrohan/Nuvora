@@ -276,9 +276,6 @@ internal fun SettingsScreen(
                     SettingsSwitchRow(appStringResource(R.string.settings_catalog_only_home) + " (" + appStringResource(R.string.feature_beta) + ")", settings.catalogOnlyHome,
                         repository::setCatalogOnlyHome, appStringResource(R.string.settings_catalog_only_home_description))
                     HorizontalDivider()
-                    SettingsSwitchRow(appStringResource(R.string.settings_hide_find_in), settings.hideFindInPanels,
-                        repository::setHideFindInPanels, appStringResource(R.string.settings_hide_find_in_description))
-                    HorizontalDivider()
                     SettingsSwitchRow(appStringResource(R.string.hide_catalog_link_page), settings.hideCatalogLinkPage,
                         repository::setHideCatalogLinkPage, appStringResource(R.string.hide_catalog_link_page_description))
                     HorizontalDivider()

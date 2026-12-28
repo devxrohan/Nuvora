@@ -1,6 +1,5 @@
 package com.devxrohan.nuvora
 
-import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,11 +41,6 @@ internal class ProviderLinkScan {
     @Synchronized
     fun release() {
         if (--consumers == 0 && progress.value.running) cancel()
-    }
-
-    @Synchronized
-    fun cancelIfUnobserved() {
-        if (consumers == 0 && progress.value.running) cancel()
     }
 
     fun fresh(): Boolean {
@@ -211,88 +205,16 @@ private suspend fun <T> providerAttempt(timeout: Long? = null, request: suspend 
     catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { null }
 
-private fun DetailDiscovery.rank(links: List<StreamResult>) =
-    orderDiscoverySources(links, quality, settings.qualityFilter, settings.audioLanguage)
-
-@Composable
-internal fun ProviderLinkPanel(
-    discovery: DetailDiscovery, item: MediaItem, title: TmdbTitle, existingMedia: AddonMedia?,
-    selection: DiscoveryEpisodes?, foreground: Boolean, resume: HistoryItem?,
-) {
-    val cache = LocalExploreDiscoveryCache.current
-    val episode = selection?.episode
-    val waiting = selection != null && episode == null
-    val available = discovery.providers.isNotEmpty()
-    val key = discovery.linkKey(title, episode)
-    var scan by remember(key) {
-        mutableStateOf(cache.providerScans.get(key)?.takeIf { it.fresh() || it.state.value.streams.isNotEmpty() })
-    }
-    val active = scan
-    val enabled = !discovery.settings.hideFindInPanels
-    DisposableEffect(active, foreground, enabled) {
-        val visibleScan = active?.takeIf { foreground && enabled }
-        visibleScan?.retain()
-        onDispose { visibleScan?.release() }
-    }
-    val progress = if (active == null) null else active.state.collectAsState().value
-    val streams by rememberLinkPresentation(
-        identity = listOf(key, discovery.quality, discovery.settings.qualityFilter, discovery.settings.audioLanguage),
-        input = progress?.streams.orEmpty(),
-        initial = progress?.streams.orEmpty(),
-    ) { discovery.rank(it) }
-    LaunchedEffect(key, foreground, resume, waiting, enabled) {
-        if (!enabled || !foreground || !available || waiting) return@LaunchedEffect
-        val cached = cache.providerScans.get(key)
-        if (cached != null && cached.state.value.streams.isNotEmpty()) {
-            scan = cached
-        } else if (resume != null && scan == null) {
-            scan = cache.providerLinks(discovery, title, episode)
-        }
-    }
-    StreamDiscoveryCard(
-        name = appStringResource(R.string.source_discovery_find_providers),
-        findingLabel = R.string.source_discovery_finding_providers,
-        item = item, artwork = discovery.artwork, streams = streams,
-        loading = progress?.running == true,
-        emptyMessage = when {
-            !available -> appStringResource(R.string.catalog_no_cloudstream_providers)
-            waiting -> appStringResource(R.string.app_text_select) + " · " + appStringResource(R.string.source_discovery_episode)
-            else -> appStringResource(R.string.no_links_found)
-        },
-        icon = { link -> discovery.providers.firstOrNull { it.name == link.providerName }?.iconUrl },
-        requested = active != null,
-        find = if (enabled && available && !waiting && foreground) ({
-            scan = cache.providerLinks(discovery, title, episode, refresh = active != null)
-        }) else null,
-        selection = selection,
-    ) { picked, recoveryOrder ->
-        if (episode != null) cache.selectEpisode("cloudstream", item.url, episode)
-        val base = item.copy(syncData = item.syncData - "catalogLinkPage" + mapOf("nuvoraDiscovery" to "cloudstream", "catalogSourcePanel" to "true"))
-        val target = episode?.let { episodeMediaItem(base, it) } ?: base
-        suspend fun load(ep: MediaEpisode, emit: (List<StreamResult>) -> Unit): List<StreamResult> =
-            cache.providerLinks(discovery, title, ep).collectLinks { emit(discovery.rank(it)) }
-        discovery.play(PlaybackLaunch(
-            target, picked, recoveryOrder, initialEpisode = episode, episodeProgressParentUrl = item.parentPlaybackUrl,
-            skipFindingScreen = true, preferNextSourceOnStartup = true, episodeListComplete = false,
-            catalogFallback = { ep, emit -> discovery.fallbackLinks(title, item, existingMedia, ep, emit = emit) },
-            resolveEpisodeSources = if (episode == null) null else ({ ep -> load(ep) {} }),
-            streamEpisodeSources = if (episode == null) null else ::load,
-        ))
-    }
-}
-
 internal suspend fun DetailDiscovery.fallbackLinks(
     title: TmdbTitle, item: MediaItem, existingMedia: AddonMedia?, episode: MediaEpisode?,
     log: DiscoveryLog? = null,
-    rankBatches: Boolean = true,
     budget: CatalogSearchBudget? = null,
-    cache: ExploreDiscoveryCache? = null,
     onSourceFinished: ((CatalogSource) -> Unit)? = null,
     emit: (List<StreamResult>) -> Unit,
 ) = supervisorScope {
     fun emitPlayable(streams: List<StreamResult>) {
         val playable = streams.filter(StreamResult::canPlayInApp)
-        if (playable.isNotEmpty()) emit(if (rankBatches) rank(playable) else playable)
+        if (playable.isNotEmpty()) emit(playable)
     }
     val scrapers = nuvio.repositories.value.sourceScrapers(title.kind).sortedByDescending { nuvio.sourceUsage(it.second.id) }
     val owner = addons.installed.value.firstOrNull { it.enabled && it.hasResource("stream") }
@@ -312,15 +234,11 @@ internal suspend fun DetailDiscovery.fallbackLinks(
                     log?.record("Nuvio", "Missing TMDB match")
                     return@providerAttempt
                 }
-                val cacheKey = nuvioDiscoveryKey(item.url, episode,
-                    nuvio.repositories.value.sourceScrapers(title.kind).map { (repo, scraper) -> repo.url to scraper },
-                    settings.nuvioTmdbKey)
                 var delivered = 0
                 discoverNuvioLinks(nuvio, runtime, scrapers, mapped, episode, settings.nuvioTmdbKey, workers = if (priority.prefers(CatalogSource.Nuvio)) 3 else 2, log = log, budget = budget) {
                     val streams = it.streams
-                    if (streams.isNotEmpty()) cache?.write(cacheKey, DiscoveryResult(streams, nuvioTitle = mapped))
                     if (streams.size > delivered) {
-                        emitPlayable(if (rankBatches) streams else streams.subList(delivered, streams.size))
+                        emitPlayable(streams.subList(delivered, streams.size))
                         delivered = streams.size
                     }
                 }
@@ -343,16 +261,8 @@ internal suspend fun DetailDiscovery.fallbackLinks(
                     existingMedia != null -> episode.url
                     else -> "${media.id}:${episode.season}:${episode.episode}"
                 }
-                val versions = addons.installed.value.filter { it.enabled && it.hasResource("stream") }
-                    .map { it.address to it.manifest.optString("version") }
-                val cacheKey = stremioDiscoveryKey(item.url, episode, versions, settings.tmdbKey,
-                    settings.exploreLanguage, settings.filterExplicitContent)
                 addons.allSources(media, token, episode?.season, episode?.episode, workers = if (priority.prefers(CatalogSource.Stremio)) 3 else 2, log = log, budget = budget,
-                    onBatch = if (rankBatches) null else ::emitPlayable,
-                    onProgress = { _, _, links ->
-                        if (links.isNotEmpty()) cache?.write(cacheKey, DiscoveryResult(links, stremioMedia = media))
-                        if (rankBatches) emitPlayable(links)
-                    })
+                    onBatch = ::emitPlayable)
             }
         } finally { onSourceFinished?.invoke(CatalogSource.Stremio) }
     }

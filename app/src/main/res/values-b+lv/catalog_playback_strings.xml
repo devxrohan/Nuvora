@@ -4,8 +4,6 @@
     <string name="player_playback_speed">Atskaņošanas ātrums</string>
     <string name="settings_catalog_only_home">Sākumlapā tikai katalogs</string>
     <string name="settings_catalog_only_home_description">Tiek rādīts tikai izvēlētais katalogs. Instalētie avoti joprojām ir pieejami atskaņošanai.</string>
-    <string name="settings_hide_find_in">Paslēpt avotu meklēšanas paneļus</string>
-    <string name="settings_hide_find_in_description">Atskaņošanas poga un sērijas izvēle atver saišu lapu.</string>
     <string name="catalog_search_addons">Meklēt papildinājumos</string>
     <string name="catalog_search_named">Meklēt šeit: %1$s</string>
     <string name="catalog_search_anime">Meklēt anime</string>

@@ -151,7 +151,7 @@ internal class LinkPageSession {
 
     fun rememberPlayback(launch: PlaybackLaunch, directCatalog: Boolean) {
         val provider = launch.item.source == "cloudstream" && launch.item.syncData["catalogSourcePanel"] != "true"
-        if ((!provider && !directCatalog) || launch.stream.appLocalMedia) return
+        if ((!provider && !directCatalog) || launch.stream.appLocalMedia || launch.catalogResumeHistory != null) return
         val key = LinkPageKey(launch.item)
         played.put(key, launch.copy(
             startPaused = false, resumeOnPlay = false, resumeFraction = null,
@@ -165,7 +165,7 @@ internal class LinkPageSession {
         val saved = played.get(key) ?: return null
         if ((saved.item.syncData["catalogLinkPage"] == "true") != catalog) return null
         if (catalog && saved.directCatalogQuality != quality) return null
-        return saved.copy(startPositionMs = saved.startPositionMs ?: position)
+        return saved.copy(startPositionMs = position ?: saved.startPositionMs)
     }
 
     fun restore(key: LinkPageKey, request: PendingPlayback, resumePosition: Long?) {
@@ -191,7 +191,7 @@ internal class LinkPageSession {
         val links = request.candidates
         if (links.isEmpty()) return
         val saved = prepared.copy(candidates = links, additionalSources = null,
-            streamAdditionalSources = null, autoLoadAdditionalSources = false)
+            streamAdditionalSources = null, autoLoadAdditionalSources = false, catalogResumeHistory = null)
         val catalog = request.catalogPage
         val page = Page(saved, request.provider, request.cachedPresentation,
             if (catalog == null) null else request.playbackSourceLimit to request.sourcePriority)
@@ -290,11 +290,13 @@ internal fun ResolvingPlayback(request: PendingPlayback, artwork: TmdbService, s
     fun dismissPage() {
         if (handingOff || closing) return
         request.stopScan()
+        request.onCloseLinks?.invoke()
         closing = true
     }
     val transition = remember(request) { androidx.compose.animation.core.Animatable(if (request.openedPlayer) 1f else 0f) }
     LaunchedEffect(request, closing) {
         if (!request.chooseSource) return@LaunchedEffect
+        if (closing && request.onCloseLinks != null) withFrameNanos { }
         transition.animateTo(if (closing) 0f else 1f,
             androidx.compose.animation.core.tween(durationMillis = if (closing) 185 else 235))
         if (closing) close()

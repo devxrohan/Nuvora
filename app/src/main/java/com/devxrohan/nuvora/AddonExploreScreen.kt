@@ -315,7 +315,6 @@ internal fun AddonExploreDetails(
     download: (MediaItem, StreamResult) -> Unit,
     bookmarked: Boolean = false,
     bookmark: ((MediaItem, Boolean) -> Unit)? = null,
-    discoveryContent: (@Composable (AddonMedia, MediaItem, Int?) -> Unit)? = null,
     requestCatalogPlayback: ((AddonMedia, MediaItem, MediaEpisode?, HistoryItem?) -> Unit)? = null,
     catalogDownloadPage: ((AddonMedia, MediaItem, MediaEpisode?) -> CatalogLinkPage)? = null,
     audioLanguage: String = "",
@@ -482,11 +481,6 @@ internal fun AddonExploreDetails(
                         issue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         if (!television && loaded == null && issue == null) DetailMetadataPlaceholder()
                         if (loaded == null && issue != null) TextButton(onClick = { issue = null; retry++ }) { ActionLabel(appStringResource(R.string.setup_retry)) }
-                    }
-                }
-                if (discoveryContent != null) item(key = "catalog-source-discovery") {
-                    Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        discoveryContent(media, item, season)
                     }
                 }
                 if (!television && showActions) item(key = "primary-actions", contentType = "actions") { primaryActions() }

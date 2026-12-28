@@ -80,6 +80,7 @@ internal class CatalogLinkPage(
     private val position: Long? = null,
     private val existingMedia: AddonMedia? = null,
     private val animeEpisodes: (suspend () -> List<MediaEpisode>)? = null,
+    val resumeHistory: HistoryItem? = null,
 ) {
     val budget = CatalogSearchBudget()
     private val sourceLimit = catalogSourceLimit(discovery.settings.catalogSourceLimit)
@@ -127,9 +128,6 @@ internal class CatalogLinkPage(
 
     fun sources(target: MediaEpisode?, refresh: Boolean = false, diagnostics: DiscoveryLog = DiscoveryLog()): Flow<List<StreamResult>> {
         return channelFlow {
-            if (target != null) {
-                listOf("cloudstream", "nuvio", "stremio").forEach { cache.selectEpisode(it, parent.url, target) }
-            }
             val updates = Channel<Unit>(Channel.CONFLATED)
             val links = linkedMapOf<Triple<String, String, Map<String, String>>, StreamResult>()
             val counts = mutableMapOf<CatalogSource, Int>()
@@ -172,7 +170,7 @@ internal class CatalogLinkPage(
                         }
                         launch {
                             discovery.fallbackLinks(title, parent, existingMedia, target, diagnostics,
-                                rankBatches = false, budget = budget, cache = cache,
+                                budget = budget,
                                 onSourceFinished = ::finished, emit = ::add)
                         }
                     }
@@ -214,6 +212,7 @@ internal class CatalogLinkPage(
             return links
         }
         return PlaybackLaunch(playbackItem, picked, candidates, initialEpisode = episode,
+            catalogResumeHistory = resumeHistory,
             episodeProgressParentUrl = parent.parentPlaybackUrl, episodeListComplete = false,
             startPositionMs = position, explicitResume = position != null,
             skipFindingScreen = true, preferNextSourceOnStartup = true,

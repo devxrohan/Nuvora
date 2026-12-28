@@ -18,8 +18,8 @@ internal fun HistoryItem.playbackDiscovery(): String? =
         else -> null
     }
 
-internal fun HistoryItem.usesDiscoveryPanel() =
-    item.syncData["catalogSourcePanel"] == "true" && item.syncData["catalogLinkPage"] != "true"
+internal fun HistoryItem.usesCatalogPlayback() =
+    item.syncData["catalogLinkPage"] == "true" || item.syncData["catalogSourcePanel"] == "true"
 
 internal fun HistoryItem.catalogEpisodeSelection(): TmdbEpisodeSelection? {
     val number = episode ?: item.playbackEpisode ?: return null
@@ -28,6 +28,29 @@ internal fun HistoryItem.catalogEpisodeSelection(): TmdbEpisodeSelection? {
     return TmdbEpisodeSelection(
         TmdbSeason(seasonNumber, "Season $seasonNumber"),
         TmdbEpisode(number, name, null, episodePosterUrl, null, null),
+    )
+}
+
+private fun HistoryItem.matchesPlaybackEpisode(target: MediaItem): Boolean =
+    (season ?: item.playbackSeason) == target.playbackSeason &&
+        (episode ?: item.playbackEpisode) == target.playbackEpisode
+
+internal fun HistoryItem.catalogProgressItem(target: MediaItem, video: MediaEpisode?): MediaItem =
+    if (matchesPlaybackEpisode(target)) item
+    else video?.let { episodeMediaItem(parentItem(), it) } ?: parentItem()
+
+internal fun HistoryItem.withCatalogProgress(progress: HistoryItem, video: MediaEpisode?): HistoryItem {
+    val sameEpisode = matchesPlaybackEpisode(progress.item)
+    val originalItem = catalogProgressItem(progress.item, video)
+    // Catalog sources can be unrelated to the provider used by the original history entry.
+    return if (sameEpisode) copy(position = progress.position, duration = progress.duration, timestamp = progress.timestamp)
+    else progress.copy(
+        item = originalItem,
+        lastStreamUrl = null,
+        lastEpisodeUrl = originalItem.url.takeIf { originalItem.playbackEpisode != null },
+        resumeEpisodeToken = video?.url?.takeIf { item.source != "cloudstream" },
+        stream = null,
+        detailParentUrl = detailParentUrl,
     )
 }
 

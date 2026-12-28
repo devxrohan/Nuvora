@@ -160,9 +160,6 @@ internal fun PlaybackScreen(
     var activeStream by remember(launch) { mutableStateOf(launch.stream) }
     var extraSourcesRequested by remember(launch) { mutableStateOf(launch.autoLoadAdditionalSources) }
     var loadingAdditionalSources by remember(launch) { mutableStateOf(false) }
-    var catalogFallbackRequested by remember(currentItem.url) { mutableStateOf(false) }
-    var waitingForLinks by remember(currentItem.url) { mutableStateOf<String?>(null) }
-    var fallbackRunning by remember(currentItem.url) { mutableStateOf(false) }
     val sourceIndex = remember(launch) { PlaybackSourceIndex() }
     fun appendSources(streams: List<StreamResult>) {
         candidates = sourceIndex.append(candidates, streams)
@@ -327,11 +324,15 @@ internal fun PlaybackScreen(
         rewindSubtitleId = null
     }
     val watchRevision by history.episodeWatchUpdates.collectAsState()
+    val originalHistory = launch.catalogResumeHistory
     val completion = remember(currentItem.url, currentEpisode, openGeneration) { EpisodeCompletionCheck() }
     val endProgress = remember(player) { PlaybackEndProgress() }
     var completedHistoryUrl by remember(launch) { mutableStateOf<String?>(null) }
-    val episodeProgress: (MediaEpisode) -> EpisodeWatchState = remember(currentItem, watchRevision) {
-        { episode -> history.episodeWatchState(episodeMediaItem(currentItem, episode), episode) }
+    val episodeProgress: (MediaEpisode) -> EpisodeWatchState = remember(currentItem, originalHistory, watchRevision) {
+        { episode ->
+            val target = episodeMediaItem(currentItem, episode)
+            history.episodeWatchState(originalHistory?.catalogProgressItem(target, episode) ?: target, episode)
+        }
     }
     val episodes = remember(currentItem, currentEpisode) { effectiveEpisodes(currentItem, currentEpisode) }
     val hasEpisodePanel = (episodes.size > 1 || launch.hydrateEpisodes != null ||
@@ -441,23 +442,24 @@ internal fun PlaybackScreen(
         if (!live && (latest.duration <= 0 || latest.position <= 0)) return
         val summary = snapshotItem.copy(episodes = emptyList(), streams = emptyList(), recommendations = emptyList())
         val ep = if (snapshotItem.url == currentItem.url) currentEpisode else currentEpisodeOf(snapshotItem)
-        history.saveProgress(
-            HistoryItem(
-                summary,
-                if (live) 0L else latest.position.coerceAtMost(latest.duration),
-                if (live) 0L else latest.duration,
-                lastStreamUrl = snapshotStream.url,
-                lastEpisodeUrl = snapshotItem.url.takeIf { snapshotItem.playbackEpisode != null },
-                resumeEpisodeToken = ep?.url,
-                season = snapshotItem.playbackSeason,
-                episode = snapshotItem.playbackEpisode,
-                episodeTitle = ep?.name,
-                episodePosterUrl = ep?.posterUrl,
-                episodePosterHeaders = ep?.headers.orEmpty(),
-                stream = snapshotStream,
-            ),
-            episodeProgressParentUrl = launch.episodeProgressParentUrl,
+        val progress = HistoryItem(
+            summary,
+            if (live) 0L else latest.position.coerceAtMost(latest.duration),
+            if (live) 0L else latest.duration,
+            lastStreamUrl = snapshotStream.url,
+            lastEpisodeUrl = snapshotItem.url.takeIf { snapshotItem.playbackEpisode != null },
+            resumeEpisodeToken = ep?.url,
+            season = snapshotItem.playbackSeason,
+            episode = snapshotItem.playbackEpisode,
+            episodeTitle = ep?.name,
+            episodePosterUrl = ep?.posterUrl,
+            episodePosterHeaders = ep?.headers.orEmpty(),
+            stream = snapshotStream,
         )
+        val record = originalHistory?.withCatalogProgress(progress, ep) ?: progress
+        val parentUrl = if (originalHistory == null) launch.episodeProgressParentUrl
+            else originalHistory.detailParentUrl ?: record.item.parentPlaybackUrl
+        history.saveProgress(record, episodeProgressParentUrl = parentUrl)
     }
 
     val preferVlc = remember(launch) { mutableSetOf<String>() }
@@ -637,7 +639,6 @@ internal fun PlaybackScreen(
         }
         resumeTargetMs = pos
         val next = candidates[index]
-        waitingForLinks = null
         val capture = manual && keepPicture && sourceSwitchPosition == null && activeStream.playbackLicense() == null
         if (manual || sourceSwitchPosition != null) {
             sourceSwitchPosition = if (isLiveSource(currentItem, next.url)) 0L else pos
@@ -676,7 +677,6 @@ internal fun PlaybackScreen(
     fun switchEpisode(target: MediaEpisode) {
         if (launch.resolveEpisodeSources == null || switchingEpisode || target.url.isBlank()) return
         episodeScanJob?.cancel()
-        waitingForLinks = null
         sourceSwitch?.cancel()
         sourceSwitchPosition = null
         heldSwitchFrame = null
@@ -754,7 +754,8 @@ internal fun PlaybackScreen(
                 sameSourceRetries = 0
                 sessionReopens = 0
                 endedCardVisible = false
-                resumeTargetMs = history.resumeFor(nextItem) ?: 0L
+                val historyItem = originalHistory?.catalogProgressItem(nextItem, target) ?: nextItem
+                resumeTargetMs = history.resumeFor(historyItem) ?: 0L
                 resumeHintMs = resumeTargetMs
                 resumeHintDismissed = false
                 recoveryLabel = null
@@ -776,32 +777,10 @@ internal fun PlaybackScreen(
         }
     }
 
-    LaunchedEffect(currentItem.url, catalogFallbackRequested) {
-        val fallback = launch.catalogFallback ?: return@LaunchedEffect
-        if (!catalogFallbackRequested) return@LaunchedEffect
-        try { fallback(currentEpisode, ::appendSources) }
-        finally { fallbackRunning = false }
-    }
-    LaunchedEffect(extraSourcesRequested, candidates.size, failure, waitingForLinks,
-        fallbackRunning, recovering, episodeScanJob, currentItem.url) {
+    LaunchedEffect(extraSourcesRequested, candidates.size, failure, recovering, episodeScanJob, currentItem.url) {
         if (recovering || switchingEpisode || episodeRetry != null) return@LaunchedEffect
-        if (waitingForLinks == null && (!extraSourcesRequested || failure == null)) return@LaunchedEffect
-        val next = nextPreferredSource(triedSources)
-        if (next != null) {
-            switchSource(next, keepPicture = false)
-            return@LaunchedEffect
-        }
-        val reason = waitingForLinks ?: return@LaunchedEffect
-        episodeScanJob?.join()
-        if (nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null) return@LaunchedEffect
-        if (!catalogFallbackRequested) {
-            catalogFallbackRequested = true
-            fallbackRunning = true
-        } else if (!fallbackRunning) {
-            waitingForLinks = null
-            recoveryLabel = null
-            failure = reason
-        }
+        if (!extraSourcesRequested || failure == null) return@LaunchedEffect
+        nextPreferredSource(triedSources)?.let { switchSource(it, keepPicture = false) }
     }
 
     fun completeHistory() {
@@ -812,18 +791,19 @@ internal fun PlaybackScreen(
         }
         if (!settings.recordHistory || completedHistoryUrl == currentItem.url) return
         val series = currentItem.kind == MediaKind.series || currentItem.kind == MediaKind.anime
+        val historyItem = originalHistory?.catalogProgressItem(currentItem, currentEpisode) ?: currentItem
         if (currentItem.playbackEpisode != null || currentEpisode != null) {
-            history.setEpisodeWatched(currentItem, currentEpisode, watched = true)
+            history.setEpisodeWatched(historyItem, currentEpisode, watched = true)
         }
         val next = nextEpisode
         when {
             next != null && next.url.isNotBlank() && launch.resolveEpisodeSources != null -> {
                 persist()
-                history.advanceToNextEpisode(currentItem, next)
+                history.advanceToNextEpisode(historyItem, next)
             }
             series && next == null && currentEpisode != null && launch.episodeListComplete &&
-                launch.resolveEpisodeSources != null && episodes.any { it == currentEpisode } -> history.remove(currentItem.parentPlaybackUrl)
-            !series && currentItem.kind == MediaKind.movie -> history.remove(currentItem.parentPlaybackUrl)
+                launch.resolveEpisodeSources != null && episodes.any { it == currentEpisode } -> history.remove(historyItem.parentPlaybackUrl)
+            !series && currentItem.kind == MediaKind.movie -> history.remove(historyItem.parentPlaybackUrl)
             else -> return
         }
         completedHistoryUrl = currentItem.url
@@ -843,7 +823,7 @@ internal fun PlaybackScreen(
 
     fun canSwitchQuickly(): Boolean =
         !isLive && !activeStream.appLocalMedia && !isTorrentAddress(activeStream.url) &&
-            (launch.catalogFallback != null || nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null)
+            nextFailoverIndex(activeSourceIndex, candidates.size, triedSources) != null
 
     suspend fun recoverPlayback(reason: String, keepPicture: Boolean, resumeAtMs: Long?, checkSource: Boolean) {
         if (sourceSwitch?.isActive == true || torrentOpening || recovering || switchingEpisode || endedCardVisible || episodeRetry != null) return
@@ -981,9 +961,6 @@ internal fun PlaybackScreen(
                     if (!moveOn) delay(400)
                     if (generation != openGeneration || stream != activeStream || switchingEpisode) return
                     switchSource(nextIdx, keepPicture = false)
-                } else if (launch.catalogFallback != null && (!catalogFallbackRequested || fallbackRunning)) {
-                    waitingForLinks = reason
-                    recoveryLabel = "Checking playback sources…"
                 } else if (loadingAdditionalSources && currentItem.url == launch.item.url) {
                     failure = reason
                     recoveryLabel = null
@@ -1016,7 +993,7 @@ internal fun PlaybackScreen(
 
     var recoveryJob by remember(launch) { mutableStateOf<Job?>(null) }
     fun triggerRecovery(reason: String, keepPicture: Boolean, resumeAtMs: Long? = null, checkSource: Boolean = false) {
-        if (recoveryJob?.isActive == true || waitingForLinks != null) return
+        if (recoveryJob?.isActive == true) return
         val generation = openGeneration
         val stream = activeStream
         recoveryJob = scope.launch {
@@ -1483,7 +1460,7 @@ internal fun PlaybackScreen(
         }
     }
 
-    val monitorPlayback = !inPip && !endedCardVisible && failure == null && waitingForLinks == null &&
+    val monitorPlayback = !inPip && !endedCardVisible && failure == null &&
         state.state in setOf("opening", "buffering", "playing")
     LaunchedEffect(openGeneration, activeStream, currentItem.url, monitorPlayback) {
         if (!monitorPlayback) {
@@ -2580,7 +2557,7 @@ internal fun PlaybackScreen(
                     },
                 ),
                 playbackState = state,
-                loadingAdditionalSources = loadingAdditionalSources || fallbackRunning || episodeScanJob != null,
+                loadingAdditionalSources = loadingAdditionalSources || episodeScanJob != null,
                 onFindMoreSources = if ((launch.additionalSources != null || launch.streamAdditionalSources != null) && !extraSourcesRequested) ({ extraSourcesRequested = true }) else null,
                 onPickQuality = { height ->
                     if (height == qualityPick) closePanel()
@@ -2603,7 +2580,7 @@ internal fun PlaybackScreen(
                 settingsRepository = settingsRepository,
                 subtitleSearch = subtitleSearch,
                 onPickSource = { idx ->
-                    if (idx == activeSourceIndex && failure == null && waitingForLinks == null) closePanel()
+                    if (idx == activeSourceIndex && failure == null) closePanel()
                     else {
                         closePanel(resumePlayback = false)
                         switchSource(idx, keepPicture = true, manual = true)

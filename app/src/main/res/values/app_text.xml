@@ -11,8 +11,6 @@
     <string name="player_playback_speed">Play rate</string>
     <string name="settings_catalog_only_home">Catalog-only Home</string>
     <string name="settings_catalog_only_home_description">Show only the selected Home catalog. Installed sources are still available when you play a title.</string>
-    <string name="settings_hide_find_in">Hide Find in panels</string>
-    <string name="settings_hide_find_in_description">Hide provider search panels on details. Play and episode buttons still open the links page.</string>
     <string name="catalog_search_addons">Search add-ons</string>
     <string name="catalog_search_named">Search %1$s</string>
     <string name="catalog_search_anime">Search anime</string>
