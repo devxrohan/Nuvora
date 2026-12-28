@@ -193,6 +193,10 @@ internal fun SettingsScreen(
                             SettingsSwitchRow(appStringResource(R.string.app_text_full_screen_browsing), settings.televisionFullscreen,
                                 repository::setTelevisionFullscreen, appStringResource(R.string.app_text_hide_system_bars_while_browsing_on_tv))
                             HorizontalDivider()
+                        } else if (!isTelevision(context)) {
+                            SettingsSwitchRow(appStringResource(R.string.app_text_full_screen_browsing), settings.mobileFullscreen,
+                                repository::setMobileFullscreen, appStringResource(R.string.mobile_full_screen_description))
+                            HorizontalDivider()
                         }
                         SettingsTile(appStringResource(R.string.ui_clear_history), appStringResource(R.string.app_text_remove_saved_playback_progress)) { clearingHistory = true }
                     }

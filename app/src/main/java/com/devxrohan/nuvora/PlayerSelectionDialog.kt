@@ -52,6 +52,7 @@ internal fun PlayerSelectionDialog(
     var quality by remember { mutableStateOf(data.qualityPick) }
     var providerFilter by remember { mutableStateOf<String?>(null) }
     val catalogQuality = data.catalogQuality
+    val groupedQuality = catalogQuality ?: data.addonLinkQuality
     val sourceFilters = remember(sourcesMode, data.sources, catalogQuality) {
         when {
             !sourcesMode -> emptyMap()
@@ -61,18 +62,18 @@ internal fun PlayerSelectionDialog(
         }
     }
     val sourceScroll = rememberLazyListState()
-    val sections = if (sourcesMode && catalogQuality != null) {
+    val sections = if (sourcesMode && groupedQuality != null) {
         val grouped by rememberLinkPresentation(
-            identity = listOf(data.currentEpisode?.url, providerFilter, catalogQuality, qualityFilter, audioLanguage),
+            identity = listOf(data.currentEpisode?.url, providerFilter, groupedQuality, qualityFilter, audioLanguage),
             input = data.sources,
             initial = emptyList<PlayerSourceSection>(),
             deferWhileScrolling = sourceScroll,
         ) { streams ->
             val visible = streams.withIndex().filter { (_, stream) ->
-                providerFilter == null || stream.catalogSource().name == providerFilter
+                providerFilter == null || (if (catalogQuality != null) stream.catalogSource().name else stream.linkProviderKey()) == providerFilter
             }
             val indices = visible.associate { it.value.sourceChoiceKey() to it.index }
-            val ordered = orderDiscoverySources(visible.map { it.value }, catalogQuality, qualityFilter, audioLanguage)
+            val ordered = orderDiscoverySources(visible.map { it.value }, groupedQuality, qualityFilter, audioLanguage)
             groupDiscoveryLinks(ordered, audioLanguage).map { section ->
                 val entries = section.streams.groupBy(StreamResult::linkProviderKey).values.flatMap { provider ->
                     provider.map { stream -> IndexedValue(indices.getValue(stream.sourceChoiceKey()), stream) }

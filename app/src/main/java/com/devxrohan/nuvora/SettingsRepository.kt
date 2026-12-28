@@ -60,6 +60,7 @@ internal data class SettingsState(
     val episodesOldestFirst: Boolean = true,
     val playbackDiagnostics: Boolean = false,
     val televisionFullscreen: Boolean = false,
+    val mobileFullscreen: Boolean = false,
     val tvOverscanDp: Int = 0,
     val dns: AppDnsSettings = AppDnsSettings(),
     val startScreen: StartScreen = StartScreen.Home,
@@ -156,6 +157,7 @@ internal class SettingsRepository(context: Context) {
     fun setTitlePosition(position: CatalogTitlePlacement) = edit { putString("title_position", position.id) }
     fun setStartScreen(value: StartScreen) = edit { putString("default_home_screen", value.route) }
     fun setTelevisionFullscreen(enabled: Boolean) = edit { putBoolean("tv_fullscreen", enabled) }
+    fun setMobileFullscreen(enabled: Boolean) = edit { putBoolean("mobile_fullscreen", enabled) }
     fun setEpisodesOldestFirst(value: Boolean) = edit { putBoolean("episodes_oldest_first", value) }
     fun setRecordHistory(enabled: Boolean) = edit { putBoolean("watch_history_enabled", enabled) }
     fun setPlaybackDiagnostics(enabled: Boolean) = edit { putBoolean("dev_playback_diagnostics", enabled) }
@@ -273,6 +275,7 @@ internal class SettingsRepository(context: Context) {
 
     private fun read() = SettingsState(
         televisionFullscreen = preferences.getBoolean("tv_fullscreen", false),
+        mobileFullscreen = preferences.getBoolean("mobile_fullscreen", false),
         tvOverscanDp = preferences.getInt("tv_overscan_dp", 0).coerceIn(0, 100),
         dns = AppDnsSettings(
             preferences.getBoolean("doh_enabled", false),

@@ -295,7 +295,8 @@ internal fun PlaybackScreen(
     val triedSources = remember(currentItem.url) { mutableSetOf(activeSourceIndex) }
     fun nextPreferredSource(excluded: Set<Int>): Int? {
         val next = nextFailoverIndex(activeSourceIndex, candidates.size, excluded) ?: return null
-        val preference = launch.directCatalogQuality?.takeUnless { it == QualityPreference.any } ?: return next
+        val preference = (launch.directCatalogQuality ?: launch.addonLinkQuality)
+            ?.takeUnless { it == QualityPreference.any } ?: return next
         for (step in 1..candidates.size) {
             val index = (activeSourceIndex + step) % candidates.size
             if (index !in excluded && candidates[index].matchesPreferredQuality(preference)) return index
@@ -693,13 +694,13 @@ internal fun PlaybackScreen(
             try {
                 if (player.state.value.state in setOf("playing", "buffering")) player.pause()
                 val metered = context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
-                val directQuality = launch.directCatalogQuality
-                val pref = directQuality ?: if (metered) settings.mobileQuality else settings.wifiQuality
+                val preferredLinkQuality = launch.directCatalogQuality ?: launch.addonLinkQuality
+                val pref = preferredLinkQuality ?: if (metered) settings.mobileQuality else settings.wifiQuality
                 val progressive = launch.streamEpisodeSources
                 val discoveryEpisode = currentItem.syncData["catalogSourcePanel"] == "true"
                 fun rankEpisodeLinks(streams: List<StreamResult>): List<StreamResult> =
-                    if (discoveryEpisode) orderDiscoverySources(streams, pref, settings.qualityFilter,
-                        settings.audioLanguage, audioFirst = directQuality == null)
+                    if (discoveryEpisode || preferredLinkQuality != null) orderDiscoverySources(streams, pref, settings.qualityFilter,
+                        settings.audioLanguage, audioFirst = preferredLinkQuality == null)
                     else orderSources(streams, pref, settings.qualityFilter)
                 val prefetched = nextPrefetch?.takeIf { it.first == target }?.second.orEmpty()
                 val scan = if (progressive == null || prefetched.isNotEmpty()) null else ContinuousProviderScan()
@@ -722,7 +723,7 @@ internal fun PlaybackScreen(
                 val scanTimeout = if (discoveryEpisode) 40_000L else 25_000L
                 val episodeLinks = if (nuvio || scan != null) kotlinx.coroutines.withTimeoutOrNull(scanTimeout) {
                     if (scan == null) episodeSources(target)
-                    else if (directQuality == null) scan.first() else scan.firstWithPreferredQuality(directQuality)
+                    else if (preferredLinkQuality == null) scan.first() else scan.firstWithPreferredQuality(preferredLinkQuality)
                 }.orEmpty() else episodeSources(target)
                 val resolved = withContext(Dispatchers.Default) {
                     rankEpisodeLinks(episodeLinks.filter(StreamResult::canPlayInApp))
@@ -734,7 +735,7 @@ internal fun PlaybackScreen(
                     return@launch
                 }
                 recoveryLabel = "Checking playback sources…"
-                val firstIndex = if (directQuality != null || resolved.first().hasDeclaredPlayableFormat() ||
+                val firstIndex = if (preferredLinkQuality != null || resolved.first().hasDeclaredPlayableFormat() ||
                     resolved.first().playbackLicense() != null) 0 else chooseStartupSource(resolved)
                 stopScrobble()
                 reported = null
@@ -1124,8 +1125,23 @@ internal fun PlaybackScreen(
                 activeRelay?.close()
             }
             if (leavingPlayer) {
-                // Give the returning screen time to draw before main-thread player release.
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(closeResources, 32L)
+                // Let the destination draw before releasing the video surface and decoder.
+                val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                var cleanedUp = false
+                val cleanup = Runnable {
+                    if (!cleanedUp) {
+                        cleanedUp = true
+                        closeResources.run()
+                    }
+                }
+                val frames = android.view.Choreographer.getInstance()
+                handler.postDelayed(cleanup, 160L)
+                frames.postFrameCallback {
+                    frames.postFrameCallback {
+                        handler.removeCallbacks(cleanup)
+                        handler.post(cleanup)
+                    }
+                }
             } else closeResources.run()
         }
     }
@@ -2555,6 +2571,7 @@ internal fun PlaybackScreen(
                     catalogQuality = launch.directCatalogQuality ?: QualityPreference.any.takeIf {
                         currentItem.syncData["catalogLinkPage"] == "true"
                     },
+                    addonLinkQuality = launch.addonLinkQuality,
                 ),
                 playbackState = state,
                 loadingAdditionalSources = loadingAdditionalSources || episodeScanJob != null,

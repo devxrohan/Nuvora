@@ -56,7 +56,7 @@ internal fun CatalogBrowseFrame(
         return
     }
 
-    val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val inset = browsingStatusBarInsets().asPaddingValues().calculateTopPadding()
     val fadeDistance = with(LocalDensity.current) { 108.dp.toPx().coerceAtLeast(1f) }
     val scrollShade by remember(listState, fadeDistance) {
         derivedStateOf {
@@ -107,7 +107,7 @@ internal fun CatalogToolbar(solid: Boolean, scrollShade: Float = 0f, title: Stri
                         1f to background.copy(alpha = fraction),
                     ))
                 }
-                .statusBarsPadding().height(56.dp).padding(horizontal = 16.dp),
+                .browsingStatusBarPadding().height(56.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -140,7 +140,7 @@ internal fun CatalogSearchIcon(open: () -> Unit) {
 
 @Composable
 internal fun MissingCatalogHero() {
-    if (!usesTelevisionLayout()) Spacer(Modifier.statusBarsPadding().height(56.dp))
+    if (!usesTelevisionLayout()) Spacer(Modifier.browsingStatusBarPadding().height(56.dp))
 }
 
 @Composable

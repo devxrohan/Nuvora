@@ -149,20 +149,20 @@ internal fun TmdbDetailDialog(
         val inset = if (wide) 32.dp else 16.dp
         Column(Modifier.fillMaxSize()) {
         DetailNavigationBar(close, bookmarked, current.toMediaItem()) { bookmark(current, !bookmarked) }
-        val showActions = resumePlayback != null || !series || !current.anilist
+        val firstEpisode = activeEpisodes?.firstOrNull()
+        val showActions = resumePlayback != null || !series || activeSeason != null && firstEpisode != null
         val primaryActions: @Composable () -> Unit = {
             Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val playAction = {
                     if (resumePlayback != null) {
                         (resumePlayback.season ?: resumePlayback.item.playbackSeason)?.let(selectSeason)
                         requestResume(current, resumePlayback)
-                    } else if (series && activeSeason != null) {
-                        val first = activeEpisodes?.firstOrNull()
-                        if (first != null) requestPlayback(current, TmdbEpisodeSelection(activeSeason, first), details?.logo)
+                    } else if (series && activeSeason != null && firstEpisode != null) {
+                        requestPlayback(current, TmdbEpisodeSelection(activeSeason, firstEpisode), details?.logo)
                     } else if (!series) requestPlayback(current, null, details?.logo)
                 }
                 if (television) TelevisionDetailActions(bookmarked, { bookmark(current, !bookmarked) },
-                    play = playAction, resume = resumePlayback, releaseItem = current.toMediaItem())
+                    play = playAction.takeIf { showActions }, resume = resumePlayback, releaseItem = current.toMediaItem())
                 else DetailPlayButton(resumePlayback, play = playAction)
                 if (!series) {
                     DetailWatchProgress(resumePlayback)

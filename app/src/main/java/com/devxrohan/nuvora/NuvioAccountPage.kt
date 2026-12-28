@@ -128,7 +128,7 @@ internal fun NuvioAccountPage(
 
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.fillMaxSize().background(onboardingBackground()).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(onboardingBackground()).browsingSafeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight()
             .padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,

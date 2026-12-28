@@ -11,6 +11,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -107,23 +110,29 @@ internal fun AddonExploreScreen(
         scopedProvider = main?.let { SearchProviderOption(it.address, it.name, it.manifest.text("logo")) },
         scopedSearch = if (!scopedToCatalog) ({ term, _, keys, order -> ExplorePage(store.search(term, keys, providerOrder = order), false) }) else null,
         open = open) { _, openSearch ->
-        val state = rememberLazyListState()
-        var refresh by remember { mutableIntStateOf(0) }
-        var refreshing by remember { mutableStateOf(false) }
-        val featured by produceState<List<AddonMedia>?>(null, rows, genre, year, refresh) {
-            refreshing = refresh > 0
-            if (refresh == 0) value = null
-            try {
-                for (row in rows.take(4)) {
-                    val titles = loadAddonShelf(store, row, genre, year, refresh = refresh > 0)
-                    if (!titles.isNullOrEmpty()) {
-                        value = titles.take(5)
-                        return@produceState
+        val state = key(mainKey) { rememberLazyListState() }
+        var refresh by remember(mainKey) { mutableIntStateOf(0) }
+        var handledRefresh by remember(mainKey) { mutableIntStateOf(0) }
+        var refreshing by remember(mainKey) { mutableStateOf(false) }
+        val featured by key(mainKey) {
+            produceState<List<AddonMedia>?>(null, rows, genre, year, refresh) {
+                val requested = refresh
+                val force = requested != handledRefresh
+                refreshing = force
+                if (!force) value = null
+                try {
+                    for (row in rows.take(4)) {
+                        val titles = loadAddonShelf(store, row, genre, year, refresh = force)
+                        if (!titles.isNullOrEmpty()) {
+                            value = titles.take(5)
+                            return@produceState
+                        }
                     }
+                    value = emptyList()
+                } finally {
+                    handledRefresh = requested
+                    refreshing = false
                 }
-                if (value == null) value = emptyList()
-            } finally {
-                refreshing = false
             }
         }
         val homeCatalogs = LocalHomeCatalogChoices.current.takeIf { catalogOverride != null }
@@ -214,18 +223,35 @@ internal fun AddonExploreScreen(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun AddonCatalogGrid(
     active: CatalogRow, store: AddonRepository, artwork: TmdbService, genre: String?, year: String?,
     open: (AddonMedia) -> Unit, close: () -> Unit,
 ) {
     BackHandler { close() }
     key(active.key) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            key(genre, year) {
+        val remote = usesTelevisionLayout()
+        val refreshState = rememberPullToRefreshState()
+        var refresh by remember(genre, year) { mutableIntStateOf(0) }
+        var refreshing by remember(genre, year) { mutableStateOf(false) }
+        val modifier = if (remote) Modifier else Modifier.pullToRefresh(isRefreshing = refreshing, state = refreshState, onRefresh = {
+            if (!refreshing) {
+                refreshing = true
+                refresh++
+            }
+        })
+        Box(Modifier.fillMaxSize().browsingStatusBarPadding().then(modifier)) {
+            key(genre, year, refresh) {
+                val generation = refresh
                 var offset by remember { mutableIntStateOf(0) }
                 var lastPage by remember { mutableStateOf(emptySet<String>()) }
                 ExploreGrid(active.title, null, AddonMedia::key, load = {
-                    val titles = store.browse(active.addon, active.catalog, skip = offset, genre = genre, year = year)
+                    val titles = try {
+                        store.browse(active.addon, active.catalog, skip = offset, genre = genre, year = year,
+                            refresh = generation > 0 && offset == 0)
+                    } finally {
+                        if (refresh == generation) refreshing = false
+                    }
                     val next = titles.map(AddonMedia::key).toSet()
                     val hasMore = active.catalog.pageable && next.isNotEmpty() && next != lastPage
                     offset += titles.size
@@ -235,6 +261,11 @@ internal fun AddonCatalogGrid(
                     AddonPoster(title, artwork, focus.fillMaxWidth(), catalogCard = true) { open(title) }
                 }
             }
+            if (!remote) PullToRefreshDefaults.LoadingIndicator(
+                isRefreshing = refreshing, state = refreshState, modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }
@@ -431,7 +462,8 @@ internal fun AddonExploreDetails(
             val visible = groups[season].orEmpty()
             val television = usesTelevisionLayout()
             val movieOrLive = item.kind == MediaKind.movie || item.kind == MediaKind.livestream
-            val showActions = resumePlayback != null || movieOrLive || standaloneTitle
+            val showActions = resumePlayback != null || movieOrLive || standaloneTitle ||
+                requestCatalogPlayback != null && visible.isNotEmpty()
             val primaryActions: @Composable () -> Unit = {
                 Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val playAction: (() -> Unit)? = when {

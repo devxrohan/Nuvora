@@ -77,7 +77,7 @@ internal fun <T> ExploreCatalogSearch(
     }
 
     BackHandler(searching && !navbarSearch, onBack = ::back)
-    Column(Modifier.fillMaxSize().pageEntrance(showSearch).then(if (showSearch) Modifier.statusBarsPadding() else Modifier)) {
+    Column(Modifier.fillMaxSize().pageEntrance(showSearch).then(if (showSearch) Modifier.browsingStatusBarPadding() else Modifier)) {
         if (!showSearch) {
             Box(Modifier.weight(1f)) { browse(::submit) { searching = true } }
             return@Column

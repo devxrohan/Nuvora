@@ -83,6 +83,8 @@ internal class CatalogLinkPage(
     val resumeHistory: HistoryItem? = null,
 ) {
     val budget = CatalogSearchBudget()
+    val hasInlineStremioSources get() = existingMedia?.inlineStreamRows?.isNotEmpty() == true
+    fun hasNuvioSources(repositories: List<NuvioManifest>) = repositories.sourceScrapers(title.kind).isNotEmpty()
     private val sourceLimit = catalogSourceLimit(discovery.settings.catalogSourceLimit)
     private val priority = discovery.settings.catalogSourcePriority
     private val language = discovery.settings.exploreLanguage

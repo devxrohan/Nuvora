@@ -85,6 +85,7 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
     val television = usesTelevisionLayout()
     val focus = rememberTelevisionDetailFocus(television)
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        BrowsingDialogStatusBar()
         val view = LocalView.current
         val windowFocused = LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(focus, windowFocused) {
@@ -107,10 +108,10 @@ internal fun DetailsScreenDialog(close: () -> Unit, content: @Composable BoxWith
         }, color = MaterialTheme.colorScheme.background) {
             Box(Modifier.pageEntrance(Unit)) {
                 CompositionLocalProvider(LocalTelevisionDetailFocus provides focus, LocalDetailClose provides close) {
-                    BoxWithConstraints(Modifier.fillMaxSize().then(if (television) Modifier else Modifier.safeDrawingPadding()),
+                    BoxWithConstraints(Modifier.fillMaxSize().then(if (television) Modifier else Modifier.browsingSafeDrawingPadding()),
                         content = content)
                 }
-                if (!television) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                if (!television) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(browsingStatusBarInsets())
                     .background(MaterialTheme.colorScheme.surfaceContainer))
             }
         }

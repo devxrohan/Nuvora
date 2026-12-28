@@ -78,6 +78,7 @@
     <string name="app_text_filter_sources">"Filter sources"</string>
     <string name="app_text_finding_links">"Finding links…"</string>
     <string name="app_text_full_screen_browsing">"Full-screen browsing"</string>
+    <string name="mobile_full_screen_description">Hide the phone status bar while keeping the browsing layout and navigation in place.</string>
     <string name="app_text_gestures_decoding_quality">"Gestures, decoding &amp; quality"</string>
     <string name="app_text_hide_system_bars_while_browsing_on_tv">"Hide system bars while browsing on TV"</string>
     <string name="app_text_https_resolver_url">"HTTPS resolver URL"</string>

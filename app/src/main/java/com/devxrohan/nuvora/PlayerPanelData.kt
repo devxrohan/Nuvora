@@ -12,6 +12,7 @@ internal data class PlayerPanelData(
     val episodes: List<MediaEpisode>,
     val currentEpisode: MediaEpisode?,
     val catalogQuality: QualityPreference? = null,
+    val addonLinkQuality: QualityPreference? = null,
 ) {
     fun playbackStatus(index: Int): String? = when {
         index == activeSource && activeSourceHasPicture -> "Playing"

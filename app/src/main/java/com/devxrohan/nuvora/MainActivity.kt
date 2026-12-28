@@ -211,6 +211,8 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 LocalAppResources provides context.resources,
                 LocalAppNotices provides notices,
                 LocalBrowseLayout provides preferences.browseLayout,
+                LocalMobileFullscreen provides (preferences.setupComplete && preferences.mobileFullscreen &&
+                    preferences.browseLayout != BrowseLayout.Television && !isTelevision(context, localizedConfig)),
                 LocalDetailSettings provides repository,
                 LocalTvOverscan provides preferences.tvOverscanDp.dp,
                 LocalCatalogTitlePlacement provides preferences.titlePosition,
@@ -1238,11 +1240,24 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
     val television = usesTelevisionLayout()
     val waitingWindow by providers.extensionScreens.waiting.collectAsState()
     val providerWindowOpen = waitingWindow != null
-    ActivityImmersiveMode(!providerWindowOpen && wantsImmersiveMode(playerOpening, television, settings.televisionFullscreen))
+    ActivityImmersiveMode(
+        !providerWindowOpen && wantsImmersiveMode(playerOpening, television, settings.televisionFullscreen),
+        hideStatusBar = !providerWindowOpen && LocalMobileFullscreen.current,
+    )
     val handingOffSource = currentVideo != null
     val landscapeReady = PlaybackLandscapeReady(playerOpening, isTelevision(context))
     val sourcePage: @Composable (PendingPlayback) -> Unit = { request ->
-        ResolvingPlayback(request, catalog, scope, preferredQuality, settings, providerIcon = { stream ->
+        val catalogPage = request.catalogPage
+        val catalogSources = remember(catalogPage, installedProviders, nuvioRepos, installedAddons) {
+            if (catalogPage == null) emptyList() else buildList {
+                if (installedProviders.isNotEmpty()) add(CatalogSource.Cloudstream)
+                if (catalogPage.hasNuvioSources(nuvioRepos)) add(CatalogSource.Nuvio)
+                if (catalogPage.hasInlineStremioSources || installedAddons.any { it.enabled && it.hasResource("stream") }) {
+                    add(CatalogSource.Stremio)
+                }
+            }
+        }
+        ResolvingPlayback(request, catalog, scope, preferredQuality, settings, catalogSources, providerIcon = { stream ->
             when (stream.catalogSource()) {
                 CatalogSource.Cloudstream -> providerRefs.firstOrNull { it.name == stream.providerName }?.iconUrl
                 CatalogSource.Nuvio -> nuvioRepos.asSequence().flatMap { it.scrapers.asSequence() }
@@ -1274,7 +1289,8 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         onDispose { scanOwner?.stopScan() }
     }
     // A PiP exit can report portrait bounds before the landscape layout arrives.
-    val rotating = !landscapeReady && !inPip && !playerMounted
+    val linkHandoff = handingOffSource && pendingPlayback?.let { it.chooseSource && !it.autoSelectSource } == true
+    val rotating = !landscapeReady && !inPip && !playerMounted && !linkHandoff
     val links = pendingPlayback?.takeIf { it.chooseSource && !it.autoSelectSource && !inPip && (!handingOffSource || rotating) }
     val rotatingFromDetail = rotating && links == null &&
         (selected != null || providerTitle != null || addonTitle != null || nuvioTitle != null)
@@ -1483,7 +1499,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         val navScrollKey = Triple(page, browseMode, canCompactNav)
         var compactNav by remember(navScrollKey) { mutableStateOf(false) }
         val navScroll = rememberScrollDirection(navScrollKey, threshold = 28.dp) { compactNav = it }
-        val systemInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.statusBars)
+        val systemInsets = ScaffoldDefaults.contentWindowInsets.exclude(browsingStatusBarInsets())
         val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val floatingEndSpace = if (floatingBottomBar && !keyboardVisible) 68.dp + navigationInset else 0.dp
         val window = LocalContext.current.findActivity()?.window
@@ -1502,7 +1518,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = if (floatingBottomBar) systemInsets.exclude(WindowInsets.navigationBars) else systemInsets,
-            snackbarHost = { AppNoticeOverlay(notices, wide) },
+            snackbarHost = { AppNoticeOverlay(notices, wide, bottomSpace = floatingEndSpace) },
             bottomBar = {
                 if (!wide && !floatingNav) CompactNavigation(primary, navigationPage, floating = false, pick = pick)
             },
@@ -1558,7 +1574,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                     val ownHeader = page in setOf(Destination.Home, Destination.Explore)
                     val showTitle = page !in setOf(Destination.Home, Destination.Explore, Destination.Search,
                         Destination.CloudStream, Destination.Stremio, Destination.Nuvio, Destination.NuvioAccount)
-                    val inset = if (!ownHeader && !showTitle && page != Destination.NuvioAccount) Modifier.statusBarsPadding() else Modifier
+                    val inset = if (!ownHeader && !showTitle && page != Destination.NuvioAccount) Modifier.browsingStatusBarPadding() else Modifier
                     val homeDiscovery: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (settings.personalizedHome) HomeCardRow("home:for-you", "catalog") {
@@ -1647,6 +1663,7 @@ private fun NuvoraApp(settings: SettingsState, repository: SettingsRepository, c
                         )
                         Column(Modifier.weight(1f).fillMaxWidth().then(entrance).then(inset)) {
                             if (showTitle) TopAppBar(
+                                windowInsets = TopAppBarDefaults.windowInsets.union(browsingStatusBarInsets()),
                                 title = { Text(appStringResource(page.label), maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                 navigationIcon = {

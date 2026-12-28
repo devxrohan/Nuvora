@@ -17,6 +17,7 @@ internal data class PlaybackLaunch(
     val startVolume: Int = 100,
     val startResizeMode: ResizeMode? = null,
     val directCatalogQuality: QualityPreference? = null,
+    val addonLinkQuality: QualityPreference? = null,
     val catalogResumeHistory: HistoryItem? = null,
     val additionalSources: (suspend () -> List<StreamResult>)? = null,
     val streamAdditionalSources: (suspend ((List<StreamResult>) -> Unit) -> Unit)? = null,

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -32,9 +33,9 @@ internal class AppNotices {
 internal val LocalAppNotices = staticCompositionLocalOf<AppNotices> { error("Missing app notices") }
 
 @Composable
-internal fun AppNoticeOverlay(notices: AppNotices, wide: Boolean) {
+internal fun AppNoticeOverlay(notices: AppNotices, wide: Boolean, bottomSpace: Dp = 0.dp) {
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = if (wide) 24.dp else 16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = if (wide) 24.dp else 16.dp).padding(bottom = bottomSpace),
         contentAlignment = if (wide) Alignment.BottomEnd else Alignment.BottomCenter,
     ) {
         SnackbarHost(notices.host, Modifier.widthIn(max = 420.dp)) { entry ->
