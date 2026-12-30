@@ -1,17 +1,26 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <meta name="robots" content="noindex">
-  <title>Return to Nuvora</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Return to Nuvora · MyAnimeList</title>
+<link rel="stylesheet" href="../../assets/account.css">
+<script src="../return.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>Return to Nuvora</h1>
-    <p>Open Nuvora to check your MyAnimeList connection. If it did not complete, use Settings to start the sign-in again on the device where Nuvora is installed.</p>
-    <p><a href="../../privacy.html">Privacy policy</a></p>
-  </main>
+<main class="callback">
+<header><img src="../../assets/mark.png" alt="">Nuvora</header>
+<h1>Return to Nuvora</h1>
+<p id="status">Open the same copy of Nuvora you used to start MyAnimeList sign-in to finish connecting your account.</p>
+<div class="actions">
+<a id="open" class="primary" data-package="com.devxrohan.nuvora" hidden>Open Nuvora</a>
+<a id="debug" data-package="com.devxrohan.nuvora.kotlin" hidden>Open debug copy</a>
+<button type="button" id="copy" hidden>Copy redirect</button>
+</div>
+<footer><a href="../../privacy.html">Privacy policy</a></footer>
+</main>
 </body>
 </html>
